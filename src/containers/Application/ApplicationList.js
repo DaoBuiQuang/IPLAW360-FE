@@ -6,6 +6,7 @@ import { exportToExcel } from "../../components/ExportFile/ExportExcel";
 import FieldSelector from "../../components/FieldSelector";
 import dayjs from "dayjs";
 import { useSelector } from "react-redux";
+import { openTraineeRequestModal } from "../../utils/traineeRequestHelper";
 import { DatePicker, Modal, Spin, Pagination } from "antd";
 import { useTranslation } from "react-i18next";
 import SearchCreatableSelect from "../../components/commom/SearchCreatableSelect";
@@ -327,7 +328,7 @@ function ApplicationList() {
     { value: "2", label: "Cấp bằng" },
     { value: "3", label: "Từ chối" },
     { value: "4", label: "Rút đơn" },
-    { value: "6", label: "Ngừng theo đuổi" },
+    { value: "6", label: "Không theo đuổi" },
     { value: "5", label: "Đóng đơn" }
   ];
   const allFieldOptions = [
@@ -1294,6 +1295,9 @@ function ApplicationList() {
                           case "5":
                             text = "Đóng đơn";
                             break;
+                          case "6":
+                            text = "Không theo đuổi";
+                            break;
                           default:
                             text = "Không xác định";
                             break;
@@ -1511,6 +1515,33 @@ function ApplicationList() {
                             </button>
                           </div>
                         )}
+                      {role === "trainee" && (
+                        <div
+                          className="hidden group-hover:flex gap-2 absolute right-2 top-1/2 -translate-y-1/2 bg-white p-1 rounded shadow-md z-10"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            className="px-3 py-1 bg-amber-100 text-amber-700 rounded-md hover:bg-amber-200"
+                            title="Gửi yêu cầu xóa lên Admin"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openTraineeRequestModal({
+                                actionType: "DELETE",
+                                moduleName: "APPLICATION_VN",
+                                targetId: String(app.maDonDangKy),
+                                targetLabel: `Đơn ĐK VN: ${app.soDon || app.maHoSoVuViec || app.maDonDangKy}`,
+                                requestPayload: {
+                                  endpoint: "/application/delete",
+                                  method: "post",
+                                  body: { maDonDangKy: app.maDonDangKy },
+                                },
+                              });
+                            }}
+                          >
+                            🗑️
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                   );

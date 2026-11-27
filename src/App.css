@@ -229,8 +229,6 @@ tbody tr td {
   color: #333333;
 }
 
-.text-input {}
-
 input {
   font-weight: 600;
   color: #333333 !important;
@@ -326,4 +324,107 @@ input {
 @page {
   size: A4;
   margin: 10mm;
+}
+
+/* ===== Global Table Horizontal Scroll & Sticky Row Actions ===== */
+/* Khắc phục xung đột overflow-x-auto + overflow-hidden khiến bảng bị cắt cột/nút bên phải */
+div.overflow-x-auto.overflow-hidden {
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+}
+
+.overflow-x-auto table {
+  overflow: visible !important;
+}
+
+/* Giữ dòng đang hover nằm trên các dòng lân cận nhưng dưới Header sticky (z-30) */
+.overflow-x-auto table tbody tr.group:hover {
+  position: relative;
+  z-index: 15;
+}
+
+/* Ghim ô thao tác cuối dòng vào mép phải khung nhìn bảng để không bị che khi mở MenuLeft */
+.overflow-x-auto table tbody tr.group > td:last-child:has(.absolute) {
+  position: sticky !important;
+  right: 0 !important;
+  z-index: 12;
+  background: transparent;
+}
+
+.overflow-x-auto table tbody tr.group:hover > td:last-child:has(.absolute) {
+  z-index: 20;
+}
+
+/* Đảm bảo cụm nút thao tác nổi luôn nằm gọn 1 dòng bên trong mép phải */
+.overflow-x-auto table tbody tr.group > td:last-child:has(.absolute) > div.absolute {
+  right: 8px !important;
+  white-space: nowrap;
+  flex-wrap: nowrap;
+  width: max-content;
+}
+
+.overflow-x-auto table tbody tr.group > td:last-child:has(.absolute) > div.absolute button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Con trỏ kéo ngang CHỈ hiện ở vùng trống không có chữ; di vào chữ hiện con trỏ nhập liệu (text) để bôi đen */
+.overflow-x-auto.has-horizontal-overflow.can-pan-here {
+  cursor: grab;
+}
+
+.overflow-x-auto.has-horizontal-overflow.is-over-text {
+  cursor: text;
+}
+
+.overflow-x-auto.has-horizontal-overflow button,
+.overflow-x-auto.has-horizontal-overflow a {
+  cursor: pointer;
+}
+
+.overflow-x-auto.has-horizontal-overflow input,
+.overflow-x-auto.has-horizontal-overflow textarea {
+  cursor: text;
+}
+
+.overflow-x-auto.has-horizontal-overflow select {
+  cursor: pointer;
+}
+
+body.is-table-panning,
+body.is-table-panning * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+/* Thanh trượt ngang nổi dính sát đáy khung nhìn khi bảng dài bị tràn ngang */
+.global-floating-table-scrollbar {
+  position: fixed;
+  bottom: 0;
+  z-index: 25;
+  overflow-x: auto;
+  overflow-y: hidden;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.94);
+  border-top: 1px solid #d1d5db;
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08);
+  backdrop-filter: blur(4px);
+}
+
+.global-floating-table-scrollbar::-webkit-scrollbar {
+  height: 11px;
+}
+
+.global-floating-table-scrollbar::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+.global-floating-table-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #009999;
+  border-radius: 9999px;
+  border: 2px solid #f1f5f9;
+}
+
+.global-floating-table-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #007a7a;
 }

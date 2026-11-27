@@ -14,6 +14,7 @@ function BrandBasicForm({
   isEditOnly,
   isViewOnly,
   brands = [],
+  laDonTiepNhan = false,
 }) {
   const [imageError, setImageError] = React.useState("");
   const [isReuseExisting, setIsReuseExisting] = React.useState(false);
@@ -89,7 +90,7 @@ function BrandBasicForm({
       )}
       {showSelectExisting && !isViewOnly && !isEditOnly && (
         <div className="">
-          <label className="block text-gray-700 text-left mb-1">Chọn nhãn hiệu có sẵn <span className="text-red-500">*</span></label>
+          <label className="block text-gray-700 text-left mb-1">Chọn nhãn hiệu có sẵn {!laDonTiepNhan && <span className="text-red-500">*</span>}</label>
           <Select
             options={formatOptions(brands, "maNhanHieu", "tenNhanHieu")}
             value={
@@ -137,7 +138,7 @@ function BrandBasicForm({
         <div className="col-span-2 flex gap-4">
           <div className="w-1/2">
             <label className="block text-gray-700 text-left">
-              Tên nhãn hiệu <span className="text-red-500">*</span>
+              Tên nhãn hiệu {!laDonTiepNhan && <span className="text-red-500">*</span>}
             </label>
             <input
               type="text"

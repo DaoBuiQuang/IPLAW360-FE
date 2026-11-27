@@ -104,8 +104,9 @@ function BrandList() {
                 </div>
             </div>
 
-            <Spin spinning={loading}>
-                <table className="w-full border-collapse bg-white text-sm mt-4 overflow-hidden rounded-lg border shadow">
+            <div className="overflow-x-auto mt-4 rounded-lg border shadow">
+              <Spin spinning={loading}>
+                <table className="w-full border-collapse bg-white text-sm overflow-hidden rounded-lg border shadow">
                     <thead>
                         <tr className=" text-[#667085] text-center font-normal">
                             <th className="p-2 text-table">STT</th>
@@ -178,6 +179,7 @@ function BrandList() {
                     </tbody>
                 </table>
             </Spin>
+      </div>
 
             {/* Pagination */}
             <div className="mt-4 flex flex-col items-center space-y-2">

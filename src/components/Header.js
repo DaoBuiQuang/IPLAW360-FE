@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { clearAuth } from "../../src/features/authSlice";
-import { isTimesheetOnlyRole } from "../features/accountRoles";
+import { isTimesheetOnlyRole, isAdminRole } from "../features/accountRoles";
 import callAPI from "../utils/api";
 import { Menu, Bell } from "lucide-react";
 import i18n from "../components/MultiLang/i18n.js";
@@ -18,10 +18,34 @@ function Header({ toggleMenu, isMenuOpen }) {
   const [showLangModal, setShowLangModal] = useState(false);
   const [currentLang, setCurrentLang] = useState(i18n.language || "vi");
   const authId = useSelector((state) => state.auth.authId);
-  const timesheetOnly = isTimesheetOnlyRole(useSelector((state) => state.auth.role));
+  const role = useSelector((state) => state.auth.role);
+  const timesheetOnly = isTimesheetOnlyRole(role);
+  const isAdmin = isAdminRole(role);
+  const [traineePendingCount, setTraineePendingCount] = useState(0);
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { t } = useTranslation();
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    let active = true;
+    const fetchPending = async () => {
+      try {
+        const res = await callAPI({ method: "get", endpoint: "/trainee-requests/pending-count" });
+        if (active) setTraineePendingCount(Number(res?.pendingCount || 0));
+      } catch {
+        // Im lặng nếu BE chưa sẵn sàng
+      }
+    };
+    fetchPending();
+    const timer = setInterval(fetchPending, 60000);
+    window.addEventListener("trainee:requests-updated", fetchPending);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener("trainee:requests-updated", fetchPending);
+    };
+  }, [isAdmin]);
 
   useEffect(() => {
     // Lấy token và username như trước
@@ -63,21 +87,16 @@ function Header({ toggleMenu, isMenuOpen }) {
   };
   return (
     <>
-      <header
-        className="bg-white shadow-md px-6 py-3 flex items-center justify-between"
-        style={{
-          width:
-            isMenuOpen && window.innerWidth >= 1024
-              ? "calc(100vw - 280px)"
-              : "100vw",
-        }}
-      >
+      <header className="sticky top-0 z-30 w-full shrink-0 bg-white shadow-md px-6 py-3 flex items-center justify-between">
         {/* <div className="p-1">
           <img src="https://ipac.vn/image/catalog/Logo-Slogan-PNG.png" alt="Logo" className="w-1" />
         </div> */}
         <button
-          className="text-gray-600 hover:text-gray-800"
+          type="button"
+          className="p-1.5 -ml-1.5 rounded-md text-gray-600 hover:text-gray-800 hover:bg-gray-100 transition"
           onClick={toggleMenu}
+          title={isMenuOpen ? "Thu gọn thanh bên" : "Mở rộng thanh bên"}
+          aria-label={isMenuOpen ? "Thu gọn thanh bên" : "Mở rộng thanh bên"}
         >
           <Menu size={24} color="#009999" />
         </button>
@@ -93,6 +112,20 @@ function Header({ toggleMenu, isMenuOpen }) {
               </>
             ) : (
               <span className="text-gray-700 font-medium">{username}</span>
+            )}
+
+            {isAdmin && traineePendingCount > 0 && (
+              <button
+                type="button"
+                onClick={() => navigate("/trainee-management")}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 text-xs font-semibold transition"
+                title="Có yêu cầu Xóa / Xuất file từ thực tập sinh đang chờ duyệt"
+              >
+                <span>🎓 TTS chờ duyệt</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[11px] leading-none">
+                  {traineePendingCount}
+                </span>
+              </button>
             )}
 
             {!timesheetOnly && <div className="relative cursor-pointer">

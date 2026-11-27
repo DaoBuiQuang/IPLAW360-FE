@@ -4,6 +4,11 @@ import dayjs from "dayjs";
 import { Spin, Modal, Radio, DatePicker, Input } from "antd";
 import callAPI from "../../utils/api";
 import { showSuccess, showError, showWarning } from "../../components/commom/Notification";
+import {
+    isTraineeRestrictedHere,
+    openTraineeRequestModal,
+    tryConsumeApprovedExport,
+} from "../../utils/traineeRequestHelper";
 
 const FLAG_VN = "https://upload.wikimedia.org/wikipedia/commons/2/21/Flag_of_Vietnam.svg";
 const FLAG_KH = "https://upload.wikimedia.org/wikipedia/commons/8/83/Flag_of_Cambodia.svg";
@@ -108,6 +113,8 @@ function CQSHDetailCore({ country = "VN" }) {
     const [approvalDate, setApprovalDate] = useState(dayjs().format("YYYY-MM-DD"));
     const [rejectDate, setRejectDate] = useState(dayjs().format("YYYY-MM-DD"));
     const [rejectReason, setRejectReason] = useState("");
+    const [approvalSoQuyetDinh, setApprovalSoQuyetDinh] = useState("");
+    const [approvalNgayQuyetDinh, setApprovalNgayQuyetDinh] = useState(null);
     const [saving, setSaving] = useState(false);
 
     const [roundOpen, setRoundOpen] = useState(false);
@@ -187,6 +194,10 @@ function CQSHDetailCore({ country = "VN" }) {
             rec.ngayTuChoi ? dayjs(rec.ngayTuChoi).format("YYYY-MM-DD") : dayjs().format("YYYY-MM-DD")
         );
         setRejectReason(rec.lyDoTuChoi || "");
+        setApprovalSoQuyetDinh(rec.soQuyetDinh || "");
+        setApprovalNgayQuyetDinh(
+            rec.ngayQuyetDinh ? dayjs(rec.ngayQuyetDinh).format("YYYY-MM-DD") : null
+        );
         setApprovalOpen(true);
     };
 
@@ -207,6 +218,8 @@ function CQSHDetailCore({ country = "VN" }) {
                     ngayChapThuan: targetState === 1 ? approvalDate : null,
                     ngayTuChoi: targetState === 2 ? rejectDate : null,
                     lyDoTuChoi: targetState === 2 ? rejectReason : null,
+                    soQuyetDinh: targetState === 0 ? null : (approvalSoQuyetDinh.trim() || null),
+                    ngayQuyetDinh: targetState === 0 ? null : (approvalNgayQuyetDinh || null),
                 },
             });
             await showSuccess("Thành công", "Đã cập nhật trạng thái xét duyệt!");
@@ -267,6 +280,20 @@ function CQSHDetailCore({ country = "VN" }) {
     };
 
     const handleDeleteRound = (roundId) => {
+        if (isTraineeRestrictedHere()) {
+            openTraineeRequestModal({
+                actionType: "DELETE",
+                moduleName: isKH ? "CQSH_NH_KH_PHAN_HOI" : "CQSH_NH_VN_PHAN_HOI",
+                targetId: String(roundId),
+                targetLabel: `Vòng thông báo CQSH #${roundId}`,
+                requestPayload: {
+                    endpoint: `${apiPrefix}/phan-hoi/delete`,
+                    method: "post",
+                    body: { id: roundId },
+                },
+            });
+            return;
+        }
         Modal.confirm({
             title: "Xác nhận xóa vòng thông báo?",
             content: "Hạn trả lời hiện hành của tờ khai sẽ được tự động cập nhật lại.",
@@ -289,8 +316,23 @@ function CQSHDetailCore({ country = "VN" }) {
         });
     };
 
-    const downloadDataUrl = (url, name) => {
+    const downloadDataUrl = async (url, name) => {
         if (!url) return;
+        if (isTraineeRestrictedHere()) {
+            const check = await tryConsumeApprovedExport({
+                moduleName: window.location.pathname,
+                targetLabel: name || "tai_lieu",
+            });
+            if (!check.allowed) {
+                openTraineeRequestModal({
+                    actionType: "EXPORT",
+                    moduleName: window.location.pathname,
+                    targetLabel: name || "tai_lieu",
+                    requestPayload: { exportKind: "ATTACHMENT", fileName: name || "tai_lieu", path: window.location.pathname },
+                });
+                return;
+            }
+        }
         const a = document.createElement("a");
         a.href = url;
         a.download = name || "tai_lieu";
@@ -325,6 +367,16 @@ function CQSHDetailCore({ country = "VN" }) {
                                 <span>
                                     Ngày ghi nhận: <b>{fmtDate(rec.ngayGhiNhanCQ || rec.ngayChapThuan)}</b>
                                 </span>
+                                {rec.soQuyetDinh && (
+                                    <span>
+                                        | Số quyết định: <b>{rec.soQuyetDinh}</b>
+                                    </span>
+                                )}
+                                {rec.ngayQuyetDinh && (
+                                    <span>
+                                        | Ngày quyết định: <b>{fmtDate(rec.ngayQuyetDinh)}</b>
+                                    </span>
+                                )}
                                 {rec.maDonDangKy && (
                                     <span>
                                         | Đơn sau chuyển quyền:{" "}
@@ -344,7 +396,7 @@ function CQSHDetailCore({ country = "VN" }) {
                     {st === 2 && (
                         <div className="mb-4 p-4 rounded-lg border border-red-300 bg-red-50 text-red-900 text-left">
                             <div className="font-semibold text-base flex items-center gap-2 flex-wrap">
-                                <span>❌ Bị từ chối</span>
+                                <span>❌ Từ chối cuối cùng</span>
                                 {rec.tuDongTuChoi && (
                                     <span className="px-2 py-0.5 text-xs rounded-full bg-red-200 text-red-800">
                                         Tự động từ chối do quá hạn
@@ -353,11 +405,21 @@ function CQSHDetailCore({ country = "VN" }) {
                             </div>
                             <div className="text-sm mt-1 space-y-0.5">
                                 <div>
-                                    Ngày từ chối: <b>{fmtDate(rec.ngayTuChoi)}</b>
+                                    Ngày từ chối cuối cùng: <b>{fmtDate(rec.ngayTuChoi)}</b>
+                                    {rec.soQuyetDinh && (
+                                        <>
+                                            {" "}| Số quyết định: <b>{rec.soQuyetDinh}</b>
+                                        </>
+                                    )}
+                                    {rec.ngayQuyetDinh && (
+                                        <>
+                                            {" "}| Ngày quyết định: <b>{fmtDate(rec.ngayQuyetDinh)}</b>
+                                        </>
+                                    )}
                                 </div>
                                 {rec.lyDoTuChoi && (
                                     <div>
-                                        Lý do: <span className="italic">{rec.lyDoTuChoi}</span>
+                                        Lý do từ chối cuối cùng: <span className="italic">{rec.lyDoTuChoi}</span>
                                     </div>
                                 )}
                             </div>
@@ -811,7 +873,7 @@ function CQSHDetailCore({ country = "VN" }) {
                     >
                         <Radio value={0}>⏳ Chưa chấp thuận</Radio>
                         <Radio value={1}>✅ Được chấp thuận</Radio>
-                        <Radio value={2}>❌ Từ chối</Radio>
+                        <Radio value={2}>❌ Từ chối cuối cùng</Radio>
                     </Radio.Group>
 
                     {Number(approvalStatus) === 1 && (
@@ -837,13 +899,55 @@ function CQSHDetailCore({ country = "VN" }) {
                                     className="w-full"
                                 />
                             </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    Số quyết định
+                                </label>
+                                <Input
+                                    value={approvalSoQuyetDinh}
+                                    onChange={(e) => setApprovalSoQuyetDinh(e.target.value)}
+                                    placeholder="Nhập số quyết định"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    Ngày quyết định
+                                </label>
+                                <DatePicker
+                                    value={approvalNgayQuyetDinh ? dayjs(approvalNgayQuyetDinh) : null}
+                                    onChange={(d) => setApprovalNgayQuyetDinh(d ? d.format("YYYY-MM-DD") : null)}
+                                    format="DD/MM/YYYY"
+                                    className="w-full"
+                                />
+                            </div>
                         </div>
                     )}
 
                     {Number(approvalStatus) === 2 && (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Ngày từ chối</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    Số quyết định
+                                </label>
+                                <Input
+                                    value={approvalSoQuyetDinh}
+                                    onChange={(e) => setApprovalSoQuyetDinh(e.target.value)}
+                                    placeholder="Nhập số quyết định"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    Ngày quyết định
+                                </label>
+                                <DatePicker
+                                    value={approvalNgayQuyetDinh ? dayjs(approvalNgayQuyetDinh) : null}
+                                    onChange={(d) => setApprovalNgayQuyetDinh(d ? d.format("YYYY-MM-DD") : null)}
+                                    format="DD/MM/YYYY"
+                                    className="w-full"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Ngày từ chối cuối cùng</label>
                                 <DatePicker
                                     value={rejectDate ? dayjs(rejectDate) : null}
                                     onChange={(d) => setRejectDate(d ? d.format("YYYY-MM-DD") : null)}
@@ -852,11 +956,11 @@ function CQSHDetailCore({ country = "VN" }) {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Lý do từ chối</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Lý do từ chối cuối cùng</label>
                                 <Input
                                     value={rejectReason}
                                     onChange={(e) => setRejectReason(e.target.value)}
-                                    placeholder="Nhập lý do từ chối"
+                                    placeholder="Nhập lý do từ chối cuối cùng"
                                 />
                             </div>
                         </div>

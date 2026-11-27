@@ -93,7 +93,7 @@ function ContactPersonList() {
         </div>
       </div>
 
-      <div className="mt-4">
+      <div className="overflow-x-auto mt-4 rounded-lg border shadow">
         <table className="w-full border-collapse bg-white text-sm overflow-hidden rounded-lg border shadow">
           <thead>
             <tr className="text-[#667085] text-center font-normal">

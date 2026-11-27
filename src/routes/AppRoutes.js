@@ -172,6 +172,10 @@ import DsCongViecAdd from "../containers/DsCongViec/DsCongViecAdd";
 import DsCongViecEdit from "../containers/DsCongViec/DsCongViecEdit";
 import DsCongViecDetail from "../containers/DsCongViec/DsCongViecDetail";
 import TeamManagement from "../containers/Team/TeamManagement";
+import TraineeManagement from "../containers/Trainee/TraineeManagement";
+import TraineeMyRequests from "../containers/Trainee/TraineeMyRequests";
+import TraineeRequestGlobalHost from "../components/commom/TraineeRequestGlobalHost";
+import GlobalTableScrollEnhancer from "../components/commom/GlobalTableScrollEnhancer";
 
 const timesheetAccountRoutes = [
   TIMESHEET_HOME, "/timesheet/matter",
@@ -204,27 +208,25 @@ const MainLayout = ({ notification, setNotification }) => {
   }
 
   return (
-    <div className="flex h-screen overflow-x-hidden">
+    <div className="flex h-screen overflow-hidden">
       <div
-        className={`fixed top-0 left-0 h-full w-[280px] bg-white shadow-md transform transition-transform duration-300 
+        className={`fixed top-0 left-0 h-full w-[280px] z-20 bg-white shadow-md transform transition-transform duration-300 
         ${isMenuOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
         <MenuLeft />
       </div>
 
-      <div className={`flex flex-col flex-1 transition-all duration-300 ${isMenuOpen ? "ml-[280px]" : "ml-0"}`}>
+      <div
+        id="main-scroll-container"
+        className={`flex flex-col flex-1 min-w-0 h-screen overflow-y-auto overflow-x-hidden transition-all duration-300 ${
+          isMenuOpen ? "lg:ml-[280px] ml-0" : "ml-0"
+        }`}
+      >
         <Header
           toggleMenu={() => setIsMenuOpen(!isMenuOpen)}
           isMenuOpen={isMenuOpen}
         />
-        <main
-          className="flex-1 p-4 bg-gray-100"
-          style={{
-            width: window.innerWidth >= 1024
-              ? (isMenuOpen ? 'calc(100vw - 280px)' : '100vw')
-              : '100vw'
-          }}
-        >
+        <main className="flex-1 p-4 bg-gray-100 min-w-0 w-full">
           <Outlet />
         </main>
         {!timesheetOnly && notification && (
@@ -235,6 +237,8 @@ const MainLayout = ({ notification, setNotification }) => {
             onClose={() => setNotification(null)}
           />
         )}
+        <TraineeRequestGlobalHost />
+        <GlobalTableScrollEnhancer scrollContainerId="main-scroll-container" />
       </div>
     </div>
   );
@@ -461,6 +465,8 @@ const AppRoutes = ({ notification, setNotification }) => {
           <Route path="/timesheet/officework" element={<TimesheetOfficework />} />
           <Route path="/teamlist" element={<TeamManagement />} />
           <Route path="/team/list" element={<TeamManagement />} />
+          <Route path="/trainee-management" element={<TraineeManagement />} />
+          <Route path="/trainee/my-requests" element={<TraineeMyRequests />} />
 
           {/* DANH SÁCH CÔNG VIỆC THƯỜNG NHẬT */}
           <Route path="/dscongviec_list" element={<DsCongViecList />} />

@@ -145,7 +145,8 @@ function PowerOfAttorneyList() {
         {t("Tìm thấy")} <b className="text-blue-600">{totalItems}</b> {t("kết quả")}
       </div>
 
-      <table className="w-full border-collapse bg-white text-sm mt-4 overflow-hidden rounded-lg border shadow">
+      <div className="overflow-x-auto mt-4 rounded-lg border shadow">
+        <table className="w-full border-collapse bg-white text-sm overflow-hidden rounded-lg border shadow">
         <thead>
           <tr className="text-[#667085] text-center font-normal">
             <th className="p-2 text-table">STT</th>
@@ -298,6 +299,7 @@ function PowerOfAttorneyList() {
           )}
         </tbody>
       </table>
+      </div>
 
       <div className="mt-4 flex flex-col items-center space-y-2">
         {totalItems > 0 && (

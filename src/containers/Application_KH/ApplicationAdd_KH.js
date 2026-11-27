@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import dayjs from 'dayjs';
 import callAPI from "../../utils/api.js";
 import Select from "react-select";
@@ -15,6 +15,10 @@ import FormHoSo from "../../components/commom/FormHoSo.js";
 import DSVuViec from "../../components/VuViecForm/DSVuViec.js";
 function ApplicationAdd_KH() {
     const navigate = useNavigate();
+    const location = useLocation();
+    const navState = location.state || {};
+    const fromFlow = navState.fromFlow || null; // "SD" | "CQ" | null
+    const isChiDinhNghiepVu = Boolean(navState.isChiDinhNghiepVu);
 
     const isAddOnly = true
     const [maHoSoVuViec, setMaHoSoVuViec] = useState("");
@@ -26,7 +30,7 @@ function ApplicationAdd_KH() {
     const [clientsRef, setClientsRef] = useState("");
     const [ngayTiepNhan, setNgayTiepNhan] = useState(null);
     const [ngayXuLy, setNgayXuLy] = useState(null);
-    const [trangThaiVuViec, setTrangThaiVuViec] = useState("");
+    const [trangThaiVuViec, setTrangThaiVuViec] = useState(navState.defaultStatus || "");
     const [nhanSuVuViec, setNhanSuVuViec] = useState("");
     const [nguoiXuLyChinh, setNguoiXuLyChinh] = useState("");
     const [nguoiXuLyPhu, setNguoiXuLyPhu] = useState("");
@@ -73,19 +77,16 @@ function ApplicationAdd_KH() {
     const [brands, setBrands] = useState([]);
     const [productAndService, setProductAndService] = useState([]);
     const isKH = true;
-    const [laDonTiepNhan, setLaDonTiepNhan] = useState(false);
+    const [laDonTiepNhan, setLaDonTiepNhan] = useState(Boolean(navState.autoTiepNhan));
     const [errors, setErrors] = useState({});
     const hasTenNhanHieu =
         (tenNhanHieu || "").trim() !== "" || String(maNhanHieuOld || "").trim() !== "";
     const hasSPDV = Array.isArray(maSPDVList) && maSPDVList.length > 0;
     const hasSoDon = (soDon || "").trim() !== "";
-    const hasTrangThaiVuViec =
-        trangThaiVuViec !== null &&
-        trangThaiVuViec !== undefined &&
-        String(trangThaiVuViec).trim() !== "";
 
+    // Khi là Đơn chuyển đại diện cho IPAC: trường bắt buộc duy nhất là Số đơn
     const isFormValid = laDonTiepNhan
-        ? hasSoDon && hasTrangThaiVuViec && hasSPDV && hasTenNhanHieu
+        ? hasSoDon
         : (maHoSoVuViec || "").trim() !== "" && hasTenNhanHieu && hasSPDV;
 
     const validateField = (field, value) => {
@@ -95,13 +96,13 @@ function ApplicationAdd_KH() {
                 error = "Mã hồ sơ vụ việc không được để trống";
             }
         }
-        if (field === "tenNhanHieu" || field === "maNhanHieu") {
+        if ((field === "tenNhanHieu" || field === "maNhanHieu") && !laDonTiepNhan) {
             if (!value || typeof value !== "string" || value.trim() === "") {
                 if (field === "tenNhanHieu") error = "Tên nhãn hiệu không được để trống";
             }
         }
 
-        if (field === "maSPDVList") {
+        if (field === "maSPDVList" && !laDonTiepNhan) {
             if (!Array.isArray(value) || value.length === 0) {
                 error = "Sản phẩm dịch vụ không được để trống";
             }
@@ -212,11 +213,12 @@ function ApplicationAdd_KH() {
 
     const handleApplication = async () => {
         try {
-            await callAPI({
+            const response = await callAPI({
                 method: "post",
                 endpoint: "/application_kh/add",
                 data: {
                     laDonTiepNhan: laDonTiepNhan,
+                    laDonChiDinhNghiepVu: isChiDinhNghiepVu,
                     maHoSo: maHoSoVuViec?.trim() || null,
                     idKhachHang: idKhachHang || null,
                     // maKhachHang: maKhachHang,
@@ -234,7 +236,7 @@ function ApplicationAdd_KH() {
                     ngayRutHS: ngayRutHS,
 
                     soDon: soDon?.trim() || "",
-                    maNhanHieu: maNhanHieuOld,
+                    maNhanHieu: maNhanHieuOld || null,
                     maSPDVList: maSPDVList,
                     trangThaiDon: trangThaiDon,
                     buocXuLy: buocXuLy,
@@ -264,7 +266,20 @@ function ApplicationAdd_KH() {
                 },
             });
             await showSuccess("Thành công!", "Thêm đơn đăng ký nhãn hiệu thành công!");
-            navigate(-1);
+            const createdMaDon = response?.don?.maDonDangKy || response?.maDonDangKy || response?.data?.maDonDangKy;
+            if (fromFlow === "SD" && createdMaDon) {
+                navigate(`/application_sd_nh_kh_add/${createdMaDon}`, {
+                    replace: true,
+                    state: { khongCoDonGocIPAC: isChiDinhNghiepVu },
+                });
+            } else if (fromFlow === "CQ" && createdMaDon) {
+                navigate(`/application_cq_nh_kh_add/${createdMaDon}`, {
+                    replace: true,
+                    state: { khongCoDonGocIPAC: isChiDinhNghiepVu },
+                });
+            } else {
+                navigate(-1);
+            }
         } catch (error) {
             showError("Thất bại!", "Đã xảy ra lỗi.", error);
             console.error("Lỗi khi thêm đơn đăng ký!", error);
@@ -299,21 +314,28 @@ function ApplicationAdd_KH() {
                     <input
                         id="laDonTiepNhanKH"
                         type="checkbox"
-                        checked={laDonTiepNhan}
+                        checked={isChiDinhNghiepVu ? true : laDonTiepNhan}
+                        disabled={isChiDinhNghiepVu}
                         onChange={(e) => {
+                            if (isChiDinhNghiepVu) return;
                             const checked = e.target.checked;
                             setLaDonTiepNhan(checked);
                             if (checked) {
                                 setErrors((prev) => ({
                                     ...prev,
                                     maHoSoVuViec: "",
+                                    tenNhanHieu: "",
+                                    maSPDVList: "",
                                 }));
                             }
                         }}
-                        className="h-4 w-4 accent-[#009999] cursor-pointer"
+                        className={`h-4 w-4 accent-[#009999] ${isChiDinhNghiepVu ? "cursor-not-allowed opacity-80" : "cursor-pointer"}`}
                     />
-                    <label htmlFor="laDonTiepNhanKH" className="cursor-pointer font-semibold text-gray-800 select-none">
-                        Đơn tiếp nhận
+                    <label
+                        htmlFor="laDonTiepNhanKH"
+                        className={`${isChiDinhNghiepVu ? "cursor-not-allowed" : "cursor-pointer"} font-semibold text-gray-800 select-none`}
+                    >
+                        {isChiDinhNghiepVu ? "Đơn được chỉ định nghiệp vụ cho IPAC" : "Đơn chuyển đại diện cho IPAC"}
                     </label>
                 </div>
                 <FormHoSo
@@ -421,7 +443,7 @@ function ApplicationAdd_KH() {
                                 </div>
 
                                 <div>
-                                    <label className="block text-gray-700 text-left">Danh sách sản phẩm dịch vụ <span className="text-red-500">*</span></label>
+                                    <label className="block text-gray-700 text-left">Danh sách sản phẩm dịch vụ {!laDonTiepNhan && <span className="text-red-500">*</span>}</label>
                                     <Select
                                         options={formatOptions(productAndService, "maSPDV", "tenSPDV")}
                                         value={
@@ -468,6 +490,7 @@ function ApplicationAdd_KH() {
                                 setErrors={setErrors}
                                 validateField={validateField}
                                 brands={brands}
+                                laDonTiepNhan={laDonTiepNhan}
                             />
                         </div>
                     </div>

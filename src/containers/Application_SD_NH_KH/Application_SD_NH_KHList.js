@@ -9,6 +9,8 @@ import { useSelector } from "react-redux";
 import { DatePicker, Modal, Spin, Pagination, Radio, Input } from "antd";
 import { useTranslation } from "react-i18next";
 import SearchCreatableSelect from "../../components/commom/SearchCreatableSelect";
+import CreateFollowUpAppModal from "../../components/commom/CreateFollowUpAppModal";
+import { openTraineeRequestModal } from "../../utils/traineeRequestHelper";
 import { showInfo, showSuccess, showError } from "../../components/commom/Notification";
 
 const FILTER_STORAGE_KEY_SD_KH = "applicationSdNhKhListFilters";
@@ -25,6 +27,7 @@ function Application_SD_NH_KHList() {
   const [applications, setApplications] = useState([]);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [applicationToDelete, setApplicationToDelete] = useState(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedTrangThaiDuyetFilter, setSelectedTrangThaiDuyetFilter] = useState(null);
   const [approvalModalOpen, setApprovalModalOpen] = useState(false);
   const [approvalRecord, setApprovalRecord] = useState(null);
@@ -33,6 +36,8 @@ function Application_SD_NH_KHList() {
   const [approvalDate, setApprovalDate] = useState(dayjs().format("YYYY-MM-DD"));
   const [rejectDate, setRejectDate] = useState(dayjs().format("YYYY-MM-DD"));
   const [rejectReason, setRejectReason] = useState("");
+  const [approvalSoQuyetDinh, setApprovalSoQuyetDinh] = useState("");
+  const [approvalNgayQuyetDinh, setApprovalNgayQuyetDinh] = useState(null);
   const [approvalNote, setApprovalNote] = useState("");
   const [submittingApproval, setSubmittingApproval] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -482,6 +487,10 @@ function Application_SD_NH_KHList() {
       app.ngayTuChoi ? dayjs(app.ngayTuChoi).format("YYYY-MM-DD") : dayjs().format("YYYY-MM-DD")
     );
     setRejectReason(app.lyDoTuChoi || "");
+    setApprovalSoQuyetDinh(app.soQuyetDinh || "");
+    setApprovalNgayQuyetDinh(
+      app.ngayQuyetDinh ? dayjs(app.ngayQuyetDinh).format("YYYY-MM-DD") : null
+    );
     setApprovalNote(app.moTaSuaDoi || app.moTa || "");
     setApprovalModalOpen(true);
   };
@@ -507,6 +516,8 @@ function Application_SD_NH_KHList() {
           ngayGhiNhanSuaDoi: st === 1 ? approvalDate : null,
           ngayTuChoi: st === 2 ? rejectDate : null,
           lyDoTuChoi: st === 2 ? rejectReason : null,
+          soQuyetDinh: st === 0 ? null : (approvalSoQuyetDinh.trim() || null),
+          ngayQuyetDinh: st === 0 ? null : (approvalNgayQuyetDinh || null),
           moTa: approvalNote,
         },
       });
@@ -590,9 +601,7 @@ function Application_SD_NH_KHList() {
             </button>
             <button
               type="button"
-              onClick={() =>
-                showInfo("Thông báo", "Vui lòng sửa đổi đơn trong danh sách Đơn đăng ký.")
-              }
+              onClick={() => setShowCreateModal(true)}
               className="bg-[#009999] hover:bg-[#007a7a] text-white px-5 py-3 rounded-lg shadow-md transition"
             >
               Thêm mới
@@ -689,13 +698,13 @@ function Application_SD_NH_KHList() {
                 options={[
                   { value: 0, label: "⏳ Chưa chấp thuận" },
                   { value: 1, label: "✅ Được chấp thuận" },
-                  { value: 2, label: "❌ Từ chối" },
+                  { value: 2, label: "❌ Từ chối cuối cùng" },
                 ]}
                 value={
                   [
                     { value: 0, label: "⏳ Chưa chấp thuận" },
                     { value: 1, label: "✅ Được chấp thuận" },
-                    { value: 2, label: "❌ Từ chối" },
+                    { value: 2, label: "❌ Từ chối cuối cùng" },
                   ].find((opt) => opt.value === selectedTrangThaiDuyetFilter) || null
                 }
                 onChange={(selectedOption) =>
@@ -971,7 +980,7 @@ function Application_SD_NH_KHList() {
                               )}
                               {st === 2 && (
                                 <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-red-100 text-red-700 border border-red-300">
-                                  ❌ Từ chối{app.tuDongTuChoi ? " (Quá hạn)" : ""}
+                                  ❌ Từ chối cuối cùng{app.tuDongTuChoi ? " (Quá hạn)" : ""}
                                 </span>
                               )}
                               {st === 2 && app.lyDoTuChoi && (
@@ -1024,7 +1033,7 @@ function Application_SD_NH_KHList() {
                             text = "Đóng đơn";
                             break;
                           case "6":
-                            text = "Ngừng theo đuổi";
+                            text = "Không theo đuổi";
                             break;
                           default:
                             text = "Không xác định";
@@ -1168,48 +1177,71 @@ function Application_SD_NH_KHList() {
                       );
                     })}
                     <td className="p-2 text-table">
-                      {(role === "admin" || role === "staff") && (
-                        <div className="hidden group-hover:flex gap-2 absolute right-2 top-1/2 -translate-y-1/2 bg-white p-1 rounded shadow-md z-10">
-                          {(app.idDonSuaDoi || app.id) && (
-                            <button
-                              className="px-3 py-1 bg-teal-100 text-teal-700 rounded-md hover:bg-teal-200"
-                              onClick={() =>
-                                navigate(`/application_sd_nh_kh_detail/${app.idDonSuaDoi || app.id}`)
-                              }
-                              title="Xem chi tiết tờ khai sửa đổi"
-                            >
-                              👁️
-                            </button>
-                          )}
+                      <div className="hidden group-hover:flex gap-2 absolute right-2 top-1/2 -translate-y-1/2 bg-white p-1 rounded shadow-md z-10">
+                        {(app.idDonSuaDoi || app.id) && (
                           <button
-                            className="px-3 py-1 bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200"
-                            onClick={() => openApprovalModal(app)}
-                            title="Cập nhật kết quả xét duyệt của Cục"
+                            className="px-3 py-1 bg-teal-100 text-teal-700 rounded-md hover:bg-teal-200"
+                            onClick={() =>
+                              navigate(`/application_sd_nh_kh_detail/${app.idDonSuaDoi || app.id}`)
+                            }
+                            title="Xem chi tiết tờ khai sửa đổi"
                           >
-                            ⚖️ Duyệt
+                            👁️
                           </button>
-                          {(app.idDonSuaDoi || app.id) && (
+                        )}
+                        {(role === "admin" || role === "staff") && (
+                          <>
                             <button
-                              className="px-3 py-1 bg-gray-200 rounded-md hover:bg-gray-300"
-                              onClick={() =>
-                                navigate(`/application_sd_nh_kh_edit/${app.idDonSuaDoi || app.id}`)
-                              }
-                              title="Chỉnh sửa tờ khai sửa đổi"
+                              className="px-3 py-1 bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200"
+                              onClick={() => openApprovalModal(app)}
+                              title="Cập nhật kết quả xét duyệt của Cục"
                             >
-                              📝
+                              ⚖️ Duyệt
                             </button>
-                          )}
+                            {(app.idDonSuaDoi || app.id) && (
+                              <button
+                                className="px-3 py-1 bg-gray-200 rounded-md hover:bg-gray-300"
+                                onClick={() =>
+                                  navigate(`/application_sd_nh_kh_edit/${app.idDonSuaDoi || app.id}`)
+                                }
+                                title="Chỉnh sửa tờ khai sửa đổi"
+                              >
+                                📝
+                              </button>
+                            )}
+                            <button
+                              className="px-3 py-1 bg-red-200 text-red-600 rounded-md hover:bg-red-300"
+                              onClick={() => {
+                                setApplicationToDelete(app);
+                                setShowDeleteModal(true);
+                              }}
+                            >
+                              🗑️
+                            </button>
+                          </>
+                        )}
+                        {role === "trainee" && (
                           <button
-                            className="px-3 py-1 bg-red-200 text-red-600 rounded-md hover:bg-red-300"
-                            onClick={() => {
-                              setApplicationToDelete(app);
-                              setShowDeleteModal(true);
-                            }}
+                            className="px-3 py-1 bg-amber-100 text-amber-700 rounded-md hover:bg-amber-200"
+                            title="Gửi yêu cầu xóa lên Admin"
+                            onClick={() =>
+                              openTraineeRequestModal({
+                                actionType: "DELETE",
+                                moduleName: "SD_NH_KH",
+                                targetId: String(app.idDonSuaDoi || app.id || app.maDonDangKy),
+                                targetLabel: `Đơn sửa đổi KH: ${app.soDonSD || app.soDon || app.maHoSoVuViec || app.idDonSuaDoi}`,
+                                requestPayload: {
+                                  endpoint: "/application_sd_nh_kh/delete",
+                                  method: "post",
+                                  body: { id: app.idDonSuaDoi || app.id, maDonDangKy: app.maDonDangKy },
+                                },
+                              })
+                            }
                           >
                             🗑️
                           </button>
-                        </div>
-                      )}
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -1295,7 +1327,7 @@ function Application_SD_NH_KHList() {
               >
                 <Radio value={0}>⏳ Chưa chấp thuận</Radio>
                 <Radio value={1}>✅ Được chấp thuận</Radio>
-                <Radio value={2}>❌ Từ chối</Radio>
+                <Radio value={2}>❌ Từ chối cuối cùng</Radio>
               </Radio.Group>
             </div>
 
@@ -1322,6 +1354,27 @@ function Application_SD_NH_KHList() {
                     className="w-full"
                   />
                 </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Số quyết định
+                  </label>
+                  <Input
+                    value={approvalSoQuyetDinh}
+                    onChange={(e) => setApprovalSoQuyetDinh(e.target.value)}
+                    placeholder="Nhập số quyết định"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Ngày quyết định
+                  </label>
+                  <DatePicker
+                    value={approvalNgayQuyetDinh ? dayjs(approvalNgayQuyetDinh) : null}
+                    onChange={(d) => setApprovalNgayQuyetDinh(d ? d.format("YYYY-MM-DD") : null)}
+                    format="DD/MM/YYYY"
+                    className="w-full"
+                  />
+                </div>
               </div>
             )}
 
@@ -1329,7 +1382,28 @@ function Application_SD_NH_KHList() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Ngày từ chối
+                    Số quyết định
+                  </label>
+                  <Input
+                    value={approvalSoQuyetDinh}
+                    onChange={(e) => setApprovalSoQuyetDinh(e.target.value)}
+                    placeholder="Nhập số quyết định"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Ngày quyết định
+                  </label>
+                  <DatePicker
+                    value={approvalNgayQuyetDinh ? dayjs(approvalNgayQuyetDinh) : null}
+                    onChange={(d) => setApprovalNgayQuyetDinh(d ? d.format("YYYY-MM-DD") : null)}
+                    format="DD/MM/YYYY"
+                    className="w-full"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Ngày từ chối cuối cùng
                   </label>
                   <DatePicker
                     value={rejectDate ? dayjs(rejectDate) : null}
@@ -1340,12 +1414,12 @@ function Application_SD_NH_KHList() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Lý do từ chối
+                    Lý do từ chối cuối cùng
                   </label>
                   <Input
                     value={rejectReason}
                     onChange={(e) => setRejectReason(e.target.value)}
-                    placeholder="Nhập lý do từ chối"
+                    placeholder="Nhập lý do từ chối cuối cùng"
                   />
                 </div>
               </div>
@@ -1379,6 +1453,13 @@ function Application_SD_NH_KHList() {
       >
         <p>Bạn có chắc chắn muốn xóa đơn sửa đổi này không?</p>
       </Modal>
+
+      <CreateFollowUpAppModal
+        open={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        flowType="SD"
+        country="KH"
+      />
     </div>
   );
 }

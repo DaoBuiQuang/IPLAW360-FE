@@ -119,6 +119,7 @@ function CustomerAdd() {
                     maNhanSu: maNhanSu,
                 },
             });
+            localStorage.removeItem("customerListState");
             await showSuccess(t("successTitle"), t("themKhachHangThanhCong"));
             navigate(-1);
         } catch (error) {

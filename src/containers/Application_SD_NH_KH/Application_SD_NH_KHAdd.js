@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import dayjs from 'dayjs';
 import callAPI from "../../utils/api.js";
 import Select from "react-select";
@@ -24,6 +24,9 @@ import DSVuViec from "../../components/VuViecForm/DSVuViec.js";
 import ThongTinHoSo from "../../components/commom/ThongTinHoSo.js";
 function Application_SD_NH_KHAdd() {
     const navigate = useNavigate();
+    const location = useLocation();
+    const [khongCoDonGocIPAC, setKhongCoDonGocIPAC] = useState(Boolean(location.state?.khongCoDonGocIPAC));
+    const [khongTheoDuoiDonGoc, setKhongTheoDuoiDonGoc] = useState(false);
     const [loading, setLoading] = useState(false);
     const isViewOnly = true
     const { maDonDangKy } = useParams();
@@ -118,6 +121,8 @@ function Application_SD_NH_KHAdd() {
     const [duocGhiNhanSuaDoi, setDuocGhiNhanSuaDoi] = useState(false);
     const [trangThaiDuyet, setTrangThaiDuyet] = useState(0);
     const [ngayTuChoi, setNgayTuChoi] = useState(null);
+    const [soQuyetDinh, setSoQuyetDinh] = useState("");
+    const [ngayQuyetDinh, setNgayQuyetDinh] = useState(null);
     const [lyDoTuChoi, setLyDoTuChoi] = useState("");
     const [moTaSuaDoi, setMoTaSuaDoi] = useState("");
     const [suaDoiDaiDien, setSuaDoiDaiDien] = useState(false);
@@ -372,6 +377,10 @@ function Application_SD_NH_KHAdd() {
                 setSoDienThoai(response.khachHang?.sdt || "");
 
                 setSoDon(response.soDon);
+                setTrangThaiVuViec(response.trangThaiVuViec || "");
+                if (!location.state?.khongCoDonGocIPAC && String(response.trangThaiVuViec) === "6") {
+                    setKhongTheoDuoiDonGoc(true);
+                }
                 setIdKhachHang(response.idKhachHang || response.khachHang?.id || null);
                 setIdGUQ(response.idGUQ || null);
                 setMaNhanHieu(response.nhanHieu?.maNhanHieu || "");
@@ -459,6 +468,8 @@ function Application_SD_NH_KHAdd() {
                     trangThaiDuyet: Number(trangThaiDuyet),
                     ngayTuChoi: Number(trangThaiDuyet) === 2 ? ngayTuChoi : null,
                     lyDoTuChoi: Number(trangThaiDuyet) === 2 ? lyDoTuChoi : null,
+                    soQuyetDinh: Number(trangThaiDuyet) === 0 ? null : (soQuyetDinh?.trim() || null),
+                    ngayQuyetDinh: Number(trangThaiDuyet) === 0 ? null : (ngayQuyetDinh || null),
                     moTaSuaDoi,
                     suaDoiDaiDien,
                     ndSuaDoiDaiDien,
@@ -477,6 +488,8 @@ function Application_SD_NH_KHAdd() {
                     giayUyQuyenGoc,
                     maUyQuyen,
                     idGUQ,
+                    khongTheoDuoiDonGoc: khongCoDonGocIPAC ? false : Boolean(khongTheoDuoiDonGoc),
+                    khongCoDonGocIPAC: Boolean(khongCoDonGocIPAC),
                 },
             });
             await showSuccess("Thành công!", "Thêm đơn sửa đổi đơn đăng ký nhãn hiệu thành công!");
@@ -563,6 +576,40 @@ function Application_SD_NH_KHAdd() {
                     isViewOnly={isViewOnly}
                 />
 
+                <div className="mb-4 p-3 rounded-lg border border-amber-200 bg-amber-50/60 space-y-2 text-left">
+                    {khongCoDonGocIPAC ? (
+                        <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                checked={khongCoDonGocIPAC}
+                                onChange={(e) => setKhongCoDonGocIPAC(e.target.checked)}
+                                className="h-4 w-4 mt-0.5 accent-[#009999]"
+                            />
+                            <span className="text-sm font-medium text-gray-800">
+                                Đây là đơn sửa đổi, không có đơn đăng ký gốc do IPAC quản lý
+                                <span className="block text-xs font-normal text-gray-500">
+                                    Khi tờ khai được chấp thuận, hệ thống chỉ ghi nhận kết quả và không sinh đơn đăng ký mới.
+                                </span>
+                            </span>
+                        </label>
+                    ) : (
+                        <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                checked={khongTheoDuoiDonGoc}
+                                onChange={(e) => setKhongTheoDuoiDonGoc(e.target.checked)}
+                                className="h-4 w-4 mt-0.5 accent-[#009999]"
+                            />
+                            <span className="text-sm font-medium text-gray-800">
+                                Không theo đuổi / Không còn là đại diện SHTT của đơn đăng ký gốc
+                                <span className="block text-xs font-normal text-gray-500">
+                                    Khi tờ khai được chấp thuận, đơn kế thừa mới sẽ giữ trạng thái “Không theo đuổi”.
+                                </span>
+                            </span>
+                        </label>
+                    )}
+                </div>
+
                 <FormSuaDoi
                     ngayYeuCau={ngayYeuCau}
                     setNgayYeuCau={setNgayYeuCau}
@@ -580,6 +627,10 @@ function Application_SD_NH_KHAdd() {
                     setNgayTuChoi={setNgayTuChoi}
                     lyDoTuChoi={lyDoTuChoi}
                     setLyDoTuChoi={setLyDoTuChoi}
+                    soQuyetDinh={soQuyetDinh}
+                    setSoQuyetDinh={setSoQuyetDinh}
+                    ngayQuyetDinh={ngayQuyetDinh}
+                    setNgayQuyetDinh={setNgayQuyetDinh}
                     moTaSuaDoi={moTaSuaDoi}
                     setMoTaSuaDoi={setMoTaSuaDoi}
                     suaDoiDaiDien={suaDoiDaiDien}

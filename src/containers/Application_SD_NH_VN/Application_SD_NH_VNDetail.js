@@ -4,6 +4,11 @@ import dayjs from "dayjs";
 import { Spin, Modal, Radio, DatePicker, Input, Switch } from "antd";
 import callAPI from "../../utils/api";
 import { showSuccess, showError, showWarning } from "../../components/commom/Notification";
+import {
+  isTraineeRestrictedHere,
+  openTraineeRequestModal,
+  tryConsumeApprovedExport,
+} from "../../utils/traineeRequestHelper";
 
 const fmtDate = (d) => (d ? dayjs(d).format("DD/MM/YYYY") : "—");
 
@@ -98,6 +103,8 @@ function Application_SD_NH_VNDetail() {
   const [approvalDate, setApprovalDate] = useState(dayjs().format("YYYY-MM-DD"));
   const [rejectDate, setRejectDate] = useState(dayjs().format("YYYY-MM-DD"));
   const [rejectReason, setRejectReason] = useState("");
+  const [approvalSoQuyetDinh, setApprovalSoQuyetDinh] = useState("");
+  const [approvalNgayQuyetDinh, setApprovalNgayQuyetDinh] = useState(null);
   const [saving, setSaving] = useState(false);
 
   const [roundOpen, setRoundOpen] = useState(false);
@@ -252,6 +259,16 @@ function Application_SD_NH_VNDetail() {
           </div>
           <div className="text-sm mt-1">
             Ngày ghi nhận sửa đổi: <b>{fmtDate(rec.ngayGhiNhanSuaDoi || rec.ngayChapThuan)}</b>
+            {rec.soQuyetDinh && (
+              <>
+                {" "}| Số quyết định: <b>{rec.soQuyetDinh}</b>
+              </>
+            )}
+            {rec.ngayQuyetDinh && (
+              <>
+                {" "}| Ngày quyết định: <b>{fmtDate(rec.ngayQuyetDinh)}</b>
+              </>
+            )}
             {donMoi && (
               <>
                 {" "}| Đơn sau sửa đổi:{" "}
@@ -271,7 +288,7 @@ function Application_SD_NH_VNDetail() {
       return (
         <div className="p-4 rounded-lg border border-red-300 bg-red-50 text-red-800 text-left">
           <div className="font-semibold text-base flex items-center flex-wrap gap-2">
-            <span>❌ Bị từ chối</span>
+            <span>❌ Từ chối cuối cùng</span>
             {rec.tuDongTuChoi && (
               <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-red-200 text-red-900 border border-red-300">
                 Quá hạn trả lời
@@ -279,10 +296,20 @@ function Application_SD_NH_VNDetail() {
             )}
           </div>
           <div className="text-sm mt-1">
-            Ngày từ chối: <b>{fmtDate(rec.ngayTuChoi)}</b>
+            Ngày từ chối cuối cùng: <b>{fmtDate(rec.ngayTuChoi)}</b>
+            {rec.soQuyetDinh && (
+              <>
+                {" "}| Số quyết định: <b>{rec.soQuyetDinh}</b>
+              </>
+            )}
+            {rec.ngayQuyetDinh && (
+              <>
+                {" "}| Ngày quyết định: <b>{fmtDate(rec.ngayQuyetDinh)}</b>
+              </>
+            )}
             {rec.lyDoTuChoi && (
               <>
-                {" "}| Lý do: <b>{rec.lyDoTuChoi}</b>
+                {" "}| Lý do từ chối cuối cùng: <b>{rec.lyDoTuChoi}</b>
               </>
             )}
           </div>
@@ -328,6 +355,10 @@ function Application_SD_NH_VNDetail() {
       rec.ngayTuChoi ? dayjs(rec.ngayTuChoi).format("YYYY-MM-DD") : dayjs().format("YYYY-MM-DD")
     );
     setRejectReason(rec.lyDoTuChoi || "");
+    setApprovalSoQuyetDinh(rec.soQuyetDinh || "");
+    setApprovalNgayQuyetDinh(
+      rec.ngayQuyetDinh ? dayjs(rec.ngayQuyetDinh).format("YYYY-MM-DD") : null
+    );
     setApprovalOpen(true);
   };
 
@@ -348,6 +379,8 @@ function Application_SD_NH_VNDetail() {
           ngayGhiNhanSuaDoi: s === 1 ? approvalDate : null,
           ngayTuChoi: s === 2 ? rejectDate : null,
           lyDoTuChoi: s === 2 ? rejectReason : null,
+          soQuyetDinh: s === 0 ? null : (approvalSoQuyetDinh.trim() || null),
+          ngayQuyetDinh: s === 0 ? null : (approvalNgayQuyetDinh || null),
         },
       });
       await showSuccess("Thành công", "Đã cập nhật trạng thái xét duyệt tờ khai sửa đổi!");
@@ -410,6 +443,20 @@ function Application_SD_NH_VNDetail() {
   };
 
   const deleteRound = (r) => {
+    if (isTraineeRestrictedHere()) {
+      openTraineeRequestModal({
+        actionType: "DELETE",
+        moduleName: "SD_NH_VN_PHAN_HOI",
+        targetId: String(r.id),
+        targetLabel: `Vòng thông báo #${r.lanThongBao} (Tờ khai SD #${rec?.id})`,
+        requestPayload: {
+          endpoint: "/application_sd_nh_vn/phan-hoi/delete",
+          method: "post",
+          body: { id: r.id, idDonSuaDoi: rec?.id },
+        },
+      });
+      return;
+    }
     Modal.confirm({
       title: `Xác nhận xóa vòng thông báo lần #${r.lanThongBao}?`,
       content: "Thao tác này sẽ xóa bản ghi thông báo/trả lời và tự động cập nhật lại hạn trả lời hiện hành.",
@@ -432,8 +479,23 @@ function Application_SD_NH_VNDetail() {
     });
   };
 
-  const downloadFile = (link, name) => {
+  const downloadFile = async (link, name) => {
     if (!link) return;
+    if (isTraineeRestrictedHere()) {
+      const check = await tryConsumeApprovedExport({
+        moduleName: window.location.pathname,
+        targetLabel: name || "tai_lieu",
+      });
+      if (!check.allowed) {
+        openTraineeRequestModal({
+          actionType: "EXPORT",
+          moduleName: window.location.pathname,
+          targetLabel: name || "tai_lieu",
+          requestPayload: { exportKind: "ATTACHMENT", fileName: name || "tai_lieu", path: window.location.pathname },
+        });
+        return;
+      }
+    }
     const a = document.createElement("a");
     a.href = link;
     a.download = name || "tai_lieu";
@@ -487,14 +549,22 @@ function Application_SD_NH_VNDetail() {
               </Field>
             )}
             {st === 1 && (
-              <Field label="Ngày ghi nhận sửa đổi">
-                <b className="text-emerald-700">{fmtDate(rec.ngayGhiNhanSuaDoi || rec.ngayChapThuan)}</b>
-              </Field>
+              <>
+                <Field label="Ngày ghi nhận sửa đổi">
+                  <b className="text-emerald-700">{fmtDate(rec.ngayGhiNhanSuaDoi || rec.ngayChapThuan)}</b>
+                </Field>
+                {rec.soQuyetDinh && <Field label="Số quyết định"><b>{rec.soQuyetDinh}</b></Field>}
+                {rec.ngayQuyetDinh && <Field label="Ngày quyết định"><b>{fmtDate(rec.ngayQuyetDinh)}</b></Field>}
+              </>
             )}
             {st === 2 && (
-              <Field label="Ngày từ chối">
-                <b className="text-red-700">{fmtDate(rec.ngayTuChoi)}</b>
-              </Field>
+              <>
+                <Field label="Ngày từ chối cuối cùng">
+                  <b className="text-red-700">{fmtDate(rec.ngayTuChoi)}</b>
+                </Field>
+                {rec.soQuyetDinh && <Field label="Số quyết định"><b>{rec.soQuyetDinh}</b></Field>}
+                {rec.ngayQuyetDinh && <Field label="Ngày quyết định"><b>{fmtDate(rec.ngayQuyetDinh)}</b></Field>}
+              </>
             )}
           </div>
 
@@ -945,7 +1015,7 @@ function Application_SD_NH_VNDetail() {
           >
             <Radio value={0}>⏳ Đang chờ / Chưa chấp thuận</Radio>
             <Radio value={1}>✅ Được chấp thuận</Radio>
-            <Radio value={2}>❌ Từ chối</Radio>
+            <Radio value={2}>❌ Từ chối cuối cùng</Radio>
           </Radio.Group>
 
           {Number(approvalStatus) === 1 && (
@@ -971,13 +1041,55 @@ function Application_SD_NH_VNDetail() {
                   className="w-full"
                 />
               </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Số quyết định
+                </label>
+                <Input
+                  value={approvalSoQuyetDinh}
+                  onChange={(e) => setApprovalSoQuyetDinh(e.target.value)}
+                  placeholder="Nhập số quyết định"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Ngày quyết định
+                </label>
+                <DatePicker
+                  value={dpVal(approvalNgayQuyetDinh)}
+                  onChange={(d) => setApprovalNgayQuyetDinh(d ? d.format("YYYY-MM-DD") : null)}
+                  format="DD/MM/YYYY"
+                  className="w-full"
+                />
+              </div>
             </div>
           )}
 
           {Number(approvalStatus) === 2 && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Ngày từ chối</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Số quyết định
+                </label>
+                <Input
+                  value={approvalSoQuyetDinh}
+                  onChange={(e) => setApprovalSoQuyetDinh(e.target.value)}
+                  placeholder="Nhập số quyết định"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Ngày quyết định
+                </label>
+                <DatePicker
+                  value={dpVal(approvalNgayQuyetDinh)}
+                  onChange={(d) => setApprovalNgayQuyetDinh(d ? d.format("YYYY-MM-DD") : null)}
+                  format="DD/MM/YYYY"
+                  className="w-full"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Ngày từ chối cuối cùng</label>
                 <DatePicker
                   value={dpVal(rejectDate)}
                   onChange={(d) => setRejectDate(d ? d.format("YYYY-MM-DD") : null)}
@@ -986,11 +1098,11 @@ function Application_SD_NH_VNDetail() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Lý do từ chối</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Lý do từ chối cuối cùng</label>
                 <Input
                   value={rejectReason}
                   onChange={(e) => setRejectReason(e.target.value)}
-                  placeholder="Nhập lý do Cục từ chối / Công ty từ bỏ"
+                  placeholder="Nhập lý do từ chối cuối cùng"
                 />
               </div>
             </div>
