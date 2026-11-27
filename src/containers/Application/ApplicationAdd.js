@@ -19,6 +19,7 @@ import BrandBasicForm from "../../components/BrandBasicForm";
 import FormHoSo from "../../components/commom/FormHoSo.js";
 import DSVuViec from "../../components/VuViecForm/DSVuViec.js";
 import useVietnamTrademarkDeadlines from "../../utils/useVietnamTrademarkDeadlines";
+import useVietnamTrademarkOutcomeDeadlines from "../../utils/useVietnamTrademarkOutcomeDeadlines";
 function ApplicationAdd() {
     const navigate = useNavigate();
 
@@ -90,6 +91,18 @@ function ApplicationAdd() {
     const [ketQuaYKien, setKetQuaYKien] = useState(null);
     const [hanNopPhiCapBang, setHanNopPhiCapBang] = useState(null);
 
+    const responseMonths = useVietnamTrademarkOutcomeDeadlines({
+        filingDate: ngayNopDon,
+        contentResultDate: ngayKQThamDinhND,
+        grantNoticeDate: ngayThongBaoCapBang,
+        grantAccepted: trangThaiCapBang,
+        opinionResultDate: ngayNhanKQYKien,
+        opinionAccepted: ketQuaYKien,
+        setResponseDeadline: setNgayTraLoiKQThamDinhND_DuKien,
+        setFeeDeadline: setHanNopPhiCapBang,
+        setOpinionDeadline: setHanNopYKien,
+    });
+
     const [ngayNopPhiCapBang, setNgayNopPhiCapBang] = useState(null);
     const [ngayNhanBang, setNgayNhanBang] = useState(null);
     const [ngayGuiBangChoKH, setNgayGuiBangChoKH] = useState(null);
@@ -110,18 +123,30 @@ function ApplicationAdd() {
     const [idSoBangOld, setIdSoBangOld] = useState(null);
     const [idGUQ, setIdGUQ] = useState(null);
     const [daiDienSHTT, setDaiDienSHTT] = useState("Công ty tư vấn SHTT IPAC");
+    const [laDonTiepNhan, setLaDonTiepNhan] = useState(false);
     const [errors, setErrors] = useState({});
-    const isFormValid =
-        (maHoSoVuViec || "").trim() !== "" &&
-        ((tenNhanHieu || "").trim() !== "" || (String(maNhanHieuOld || "").trim() !== "")) &&
-        Array.isArray(maSPDVList) &&
-        maSPDVList.length > 0;
+    const hasTenNhanHieu =
+        (tenNhanHieu || "").trim() !== "" || String(maNhanHieuOld || "").trim() !== "";
+    const hasSPDV = Array.isArray(maSPDVList) && maSPDVList.length > 0;
+    const hasSoDon = (soDon || "").trim() !== "";
+    const hasTrangThaiVuViec =
+        trangThaiVuViec !== null &&
+        trangThaiVuViec !== undefined &&
+        String(trangThaiVuViec).trim() !== "";
+
+    const isFormValid = laDonTiepNhan
+        ? hasSoDon && hasTrangThaiVuViec && hasSPDV && hasTenNhanHieu
+        : (maHoSoVuViec || "").trim() !== "" && hasTenNhanHieu && hasSPDV;
 
     const validateField = (field, value) => {
         let error = "";
-        if (field === "maHoSoVuViec" || field === "maNhanHieu") {
+        if (field === "maHoSoVuViec" && !laDonTiepNhan) {
             if (!value || typeof value !== "string" || value.trim() === "") {
-                if (field === "maHoSoVuViec") error = "Mã hồ sơ vụ việc không được để trống";
+                error = "Mã hồ sơ vụ việc không được để trống";
+            }
+        }
+        if (field === "tenNhanHieu" || field === "maNhanHieu") {
+            if (!value || typeof value !== "string" || value.trim() === "") {
                 if (field === "tenNhanHieu") error = "Tên nhãn hiệu không được để trống";
             }
         }
@@ -226,13 +251,7 @@ function ApplicationAdd() {
         }
 
         if (ngayKQThamDinhND) {
-            // if (!ngayTraLoiKQThamDinhND_DuKien) {
-            const duKien = dayjs(ngayKQThamDinhND).add(3, 'month').format('YYYY-MM-DD');
-            setNgayTraLoiKQThamDinhND_DuKien(duKien);
-            // }
             setDaChonNgayThamDinhNoiDung(true);
-        } else {
-            setNgayTraLoiKQThamDinhND_DuKien(null);
         }
 
         if (
@@ -242,35 +261,6 @@ function ApplicationAdd() {
             setDaChonNgayTraLoiThamDinhNoiDung(true);
             updateTrangThaiDon("Hoàn tất nhận bằng");
         }
-
-        // const baseNgay = ngayNhanKQYKien || ngayThongBaoCapBang;
-        if (trangThaiCapBang === true) {
-            const baseNgay = ngayThongBaoCapBang;
-            if (ngayThongBaoCapBang && !hanNopPhiCapBang) {
-                const han = dayjs(baseNgay).add(3, 'month').format('YYYY-MM-DD');
-                setHanNopPhiCapBang(han);
-            } else if (!baseNgay) {
-                setHanNopPhiCapBang(null);
-            }
-        } else if (trangThaiCapBang === false) {
-            const baseNgay = ngayNhanKQYKien;
-
-            if (ketQuaYKien === true && ngayNhanKQYKien && !hanNopPhiCapBang) {
-                const han = dayjs(baseNgay).add(3, 'month').format('YYYY-MM-DD');
-                setHanNopPhiCapBang(han);
-            } else if (!baseNgay || ketQuaYKien !== true) {
-                setHanNopPhiCapBang(null);
-            }
-
-            // 👉 Thêm xử lý hanNopYKien khi trạng thái cấp bằng là false
-            if (ngayThongBaoCapBang) {
-                const hanYKien = dayjs(ngayThongBaoCapBang).add(3, 'month').format('YYYY-MM-DD');
-                setHanNopYKien(hanYKien);
-            } else {
-                setHanNopYKien(null);
-            }
-        }
-
 
         if (ngayNhanBang) {
             setDaChonHoanTatThuTucNhapBang(true);
@@ -317,9 +307,10 @@ function ApplicationAdd() {
                 method: "post",
                 endpoint: "/application/add",
                 data: {
-                    maHoSo: maHoSoVuViec,
+                    laDonTiepNhan: laDonTiepNhan,
+                    maHoSo: maHoSoVuViec?.trim() || null,
                     loaiDon: loaiDon,
-                    idKhachHang: idKhachHang,
+                    idKhachHang: idKhachHang || null,
                     idDoiTac: idDoiTac,
                     clientsRef: clientsRef,
                     ngayTiepNhan: ngayTiepNhan,
@@ -328,7 +319,7 @@ function ApplicationAdd() {
                     ngayDongHS: ngayDongHS,
                     ngayRutHS: ngayRutHS,
 
-                    soDon: soDon,
+                    soDon: soDon?.trim() || "",
                     maNhanHieu: maNhanHieuOld,
                     maSPDVList: maSPDVList,
                     trangThaiDon: trangThaiDon,
@@ -411,7 +402,29 @@ function ApplicationAdd() {
                         className="w-20 h-15"
                     />
                 </div>
+                <div className="mb-4 px-3 py-2 rounded-lg border border-teal-200 bg-teal-50/60 flex items-center gap-2.5">
+                    <input
+                        id="laDonTiepNhan"
+                        type="checkbox"
+                        checked={laDonTiepNhan}
+                        onChange={(e) => {
+                            const checked = e.target.checked;
+                            setLaDonTiepNhan(checked);
+                            if (checked) {
+                                setErrors((prev) => ({
+                                    ...prev,
+                                    maHoSoVuViec: "",
+                                }));
+                            }
+                        }}
+                        className="h-4 w-4 accent-[#009999] cursor-pointer"
+                    />
+                    <label htmlFor="laDonTiepNhan" className="cursor-pointer font-semibold text-gray-800 select-none">
+                        Đơn tiếp nhận
+                    </label>
+                </div>
                 <FormHoSo
+                    laDonTiepNhan={laDonTiepNhan}
                     soDon={soDon}
                     setSoDon={setSoDon}
                     loaiDon={loaiDon}
@@ -466,13 +479,12 @@ function ApplicationAdd() {
                         </div>
                         <div>
                             <label className="block text-gray-700 text-left">Bước xử lý</label>
-                            <input
-                                type="text"
-                                value={buocXuLy}
-                                disabled
-                                onChange={(e) => setBuocXuLy(e.target.value)}
-                                className="w-full p-2 mt-1 border rounded-lg text-input h-10 bg-gray-200"
-                            />
+                            <div
+                                className="w-full p-2 mt-1 border rounded-lg text-input bg-gray-200 text-gray-700 text-left whitespace-pre-wrap break-words leading-snug"
+                                style={{ height: "auto", minHeight: "2.5rem" }}
+                            >
+                                {buocXuLy || ""}
+                            </div>
                         </div>
                         <div className="col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="flex flex-col gap-4">
@@ -604,6 +616,7 @@ function ApplicationAdd() {
                     {daChonNgayCongBoDon && (
                         <div className="col-span-2">
                             <ContentReview
+                                responseMonths={responseMonths}
                                 ngayKQThamDinhND_DuKien={ngayKQThamDinhND_DuKien}
                                 setNgayKQThamDinhND_DuKien={setNgayKQThamDinhND_DuKien}
                                 ngayKQThamDinhND={ngayKQThamDinhND}
