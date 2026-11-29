@@ -131,14 +131,14 @@ function AffidavitList() {
         try {
             await callAPI({
                 method: "post",
-                endpoint: "/partner/delete",
+                endpoint: "/affidavit/delete",
                 data: { id: partnerToDelete },
             });
             setShowDeleteModal(false);
             setPartnerToDelete(null);
             fetchGCNs(searchTerm, selectedCountry);
         } catch (error) {
-            console.error("Lỗi khi xóa đối tác:", error);
+            console.error("Lỗi khi xóa tờ khai Affidavit:", error);
         }
     };
     const formatOptions = (data, valueKey, labelKey) => {
@@ -227,7 +227,8 @@ function AffidavitList() {
             <div className="mb-2 text-left text-gray-600 text-xl">
                 {t("Tìm thấy")} <b className="text-blue-600">{totalItems}</b> {t("kết quả")}
             </div>
-            <table className="w-full border-collapse bg-white text-sm mt-4 overflow-hidden rounded-lg border shadow">
+            <div className="overflow-x-auto mt-4 rounded-lg border shadow">
+              <table className="w-full border-collapse bg-white text-sm overflow-hidden rounded-lg border shadow">
                 <thead>
                     <tr className=" text-[#667085] text-center font-normal">
                         <th className="p-2 text-table">STT</th>
@@ -293,7 +294,7 @@ function AffidavitList() {
                     <button
                       className="px-3 py-1 bg-red-200 text-red-600 rounded-md hover:bg-red-300"
                       onClick={() => {
-                        setPartnerToDelete(affidavit.gcn.id);
+                        setPartnerToDelete(affidavit.id);
                         setShowDeleteModal(true);
                       }}
                     >
@@ -307,6 +308,7 @@ function AffidavitList() {
                 </tbody>
 
             </table>
+      </div>
             <div className="mt-4 flex flex-col items-center space-y-2">
                 {totalItems > 0 && (
                     <div className="text-sm text-gray-500 text-center ">
@@ -344,7 +346,7 @@ function AffidavitList() {
                     className: "bg-red-500 hover:bg-red-600 text-white",
                 }}
             >
-                <p>Bạn có chắc chắn muốn xóa đối tác này không?</p>
+                <p>Bạn có chắc chắn muốn xóa bản ghi Affidavit này không?</p>
             </Modal>
         </div>
     );

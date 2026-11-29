@@ -152,7 +152,8 @@ function StaffList() {
         </div>
       </div>
 
-      <table className="w-full border-collapse bg-white text-sm mt-4 overflow-hidden rounded-lg border shadow">
+      <div className="overflow-x-auto mt-4 rounded-lg border shadow">
+        <table className="w-full border-collapse bg-white text-sm overflow-hidden rounded-lg border shadow">
         <thead className="bg-[#009999] text-white">
           <tr className="text-white text-center font-semibold">
             <th className="p-2 text-white font-semibold">{t("no")}</th>
@@ -253,6 +254,7 @@ function StaffList() {
           ))}
         </tbody>
       </table>
+      </div>
       <Modal
         title={`${t("confirmDeleteTitle")}`}
         open={showDeleteModal}

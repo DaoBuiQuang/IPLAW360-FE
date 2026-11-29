@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
 import { DatePicker, Input, Select, Spin, message, Radio, Collapse } from "antd";
 import "dayjs/locale/vi";
@@ -59,7 +59,10 @@ function CQSHFormCore({ country = "VN", mode = "add" }) {
     const isKH = country === "KH";
     const isEdit = mode === "edit";
     const navigate = useNavigate();
+    const location = useLocation();
     const { maDonDangKy, id } = useParams();
+    const [khongCoDonGocIPAC, setKhongCoDonGocIPAC] = useState(Boolean(location.state?.khongCoDonGocIPAC));
+    const [khongTheoDuoiDonGoc, setKhongTheoDuoiDonGoc] = useState(false);
 
     const apiPrefix = isKH ? "/application_cq_nh_kh" : "/application_cq_nh_vn";
     const appFullDetailEndpoint = isKH ? "/application_kh/fulldetail" : "/application/fulldetail";
@@ -87,6 +90,8 @@ function CQSHFormCore({ country = "VN", mode = "add" }) {
     const [trangThaiDuyet, setTrangThaiDuyet] = useState(0);
     const [ngayTuChoi, setNgayTuChoi] = useState(null);
     const [lyDoTuChoi, setLyDoTuChoi] = useState("");
+    const [soQuyetDinh, setSoQuyetDinh] = useState("");
+    const [ngayQuyetDinh, setNgayQuyetDinh] = useState(null);
     const [ghiChu, setGhiChu] = useState("");
 
     // Mục (II) Thông tin bổ sung Người nộp đơn mới + Người nộp đơn thứ hai
@@ -152,6 +157,9 @@ function CQSHFormCore({ country = "VN", mode = "add" }) {
             if (res) {
                 setAppDetail(res);
                 setTargetMaDonGoc(maDon);
+                if (!location.state?.khongCoDonGocIPAC && String(res.trangThaiVuViec) === "6") {
+                    setKhongTheoDuoiDonGoc(true);
+                }
                 if (res.daiDienSHTT) setDaiDienSHTT(res.daiDienSHTT);
                 if (res.idGUQ) setIdGUQ(res.idGUQ);
                 if (res.giayUyQuyenGoc !== undefined && res.giayUyQuyenGoc !== null) {
@@ -178,6 +186,8 @@ function CQSHFormCore({ country = "VN", mode = "add" }) {
             if (res) {
                 setAppDetail(res.donGoc || null);
                 setTargetMaDonGoc(res.maDonDangKyGoc || "");
+                setKhongCoDonGocIPAC(Boolean(res.khongCoDonGocIPAC));
+                setKhongTheoDuoiDonGoc(Boolean(res.khongTheoDuoiDonGoc));
                 setCustomerId(res.idKhachHang || res.khachHangMoi?.id || null);
                 setSoDonChuyenQuyen(res.soDon || "");
                 setLoaiThayDoi(res.loaiThayDoi || "CHUYEN_NHUONG");
@@ -187,6 +197,8 @@ function CQSHFormCore({ country = "VN", mode = "add" }) {
                 setTrangThaiDuyet(Number(res.trangThaiDuyet ?? 0));
                 setNgayTuChoi(res.ngayTuChoi ? dayjs(res.ngayTuChoi) : null);
                 setLyDoTuChoi(res.lyDoTuChoi || "");
+                setSoQuyetDinh(res.soQuyetDinh || "");
+                setNgayQuyetDinh(res.ngayQuyetDinh ? dayjs(res.ngayQuyetDinh) : null);
                 setGhiChu(res.moTa || res.noiDung || "");
                 setIdGUQ(res.idGUQ || null);
                 if (res.giayUyQuyenGoc !== undefined && res.giayUyQuyenGoc !== null) {
@@ -293,12 +305,16 @@ function CQSHFormCore({ country = "VN", mode = "add" }) {
                 trangThaiDuyet: st,
                 ngayTuChoi: st === 2 && ngayTuChoi ? ngayTuChoi.format("YYYY-MM-DD") : null,
                 lyDoTuChoi: st === 2 ? lyDoTuChoi.trim() || null : null,
+                soQuyetDinh: st === 0 ? null : (soQuyetDinh.trim() || null),
+                ngayQuyetDinh: st === 0 ? null : (ngayQuyetDinh ? ngayQuyetDinh.format("YYYY-MM-DD") : null),
                 ghiChu: ghiChu.trim(),
                 moTa: ghiChu.trim(),
                 daiDienSHTT: daiDienSHTT.trim() || "Công ty tư vấn SHTT IPAC",
                 idGUQ: idGUQ ? Number(idGUQ) : null,
                 giayUyQuyenGoc: Boolean(giayUyQuyenGoc),
                 maUyQuyen: !giayUyQuyenGoc ? maUyQuyen.trim() || null : null,
+                khongTheoDuoiDonGoc: khongCoDonGocIPAC ? false : Boolean(khongTheoDuoiDonGoc),
+                khongCoDonGocIPAC: Boolean(khongCoDonGocIPAC),
                 duLieuThayDoi,
             };
 
@@ -415,6 +431,41 @@ function CQSHFormCore({ country = "VN", mode = "add" }) {
                         <h3 className="text-base font-semibold text-[#009999] uppercase border-b pb-2 m-0">
                             Thông tin Tờ khai chuyển quyền sở hữu
                         </h3>
+
+                        {/* Cờ đánh dấu Kịch bản A / Kịch bản B */}
+                        <div className="p-3.5 rounded-lg border border-amber-200 bg-amber-50/60">
+                            {khongCoDonGocIPAC ? (
+                                <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                                    <input
+                                        type="checkbox"
+                                        checked={khongCoDonGocIPAC}
+                                        onChange={(e) => setKhongCoDonGocIPAC(e.target.checked)}
+                                        className="h-4 w-4 mt-0.5 accent-[#009999]"
+                                    />
+                                    <span className="text-sm font-medium text-gray-800">
+                                        Đây là đơn chuyển quyền sở hữu, không có đơn đăng ký gốc do IPAC quản lý
+                                        <span className="block text-xs font-normal text-gray-500">
+                                            Khi tờ khai được chấp thuận, hệ thống chỉ ghi nhận kết quả và không sinh đơn đăng ký mới.
+                                        </span>
+                                    </span>
+                                </label>
+                            ) : (
+                                <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                                    <input
+                                        type="checkbox"
+                                        checked={khongTheoDuoiDonGoc}
+                                        onChange={(e) => setKhongTheoDuoiDonGoc(e.target.checked)}
+                                        className="h-4 w-4 mt-0.5 accent-[#009999]"
+                                    />
+                                    <span className="text-sm font-medium text-gray-800">
+                                        Không theo đuổi / Không còn là đại diện SHTT của đơn đăng ký gốc
+                                        <span className="block text-xs font-normal text-gray-500">
+                                            Khi tờ khai được chấp thuận, đơn kế thừa mới sẽ giữ trạng thái “Không theo đuổi”.
+                                        </span>
+                                    </span>
+                                </label>
+                            )}
+                        </div>
 
                         {/* Cơ sở / Hình thức thay đổi người nộp đơn (Mẫu số 11 - Mục I) */}
                         <div className="p-4 rounded-lg border border-teal-200 bg-teal-50/40">
@@ -669,21 +720,45 @@ function CQSHFormCore({ country = "VN", mode = "add" }) {
                             >
                                 <Radio value={0}>⏳ Chưa chấp thuận</Radio>
                                 <Radio value={1}>✅ Được chấp thuận</Radio>
-                                <Radio value={2}>❌ Từ chối</Radio>
+                                <Radio value={2}>❌ Từ chối cuối cùng</Radio>
                             </Radio.Group>
 
                             {Number(trangThaiDuyet) === 1 && (
-                                <div className="pt-2 max-w-md">
-                                    <label className="block text-gray-700 font-medium text-sm mb-1">
-                                        Ngày ghi nhận chuyển quyền sở hữu
-                                    </label>
-                                    <DatePicker
-                                        className="w-full"
-                                        format="DD/MM/YYYY"
-                                        value={ngayGhiNhan}
-                                        onChange={(d) => setNgayGhiNhan(d)}
-                                        placeholder="Chọn ngày ghi nhận"
-                                    />
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+                                    <div>
+                                        <label className="block text-gray-700 font-medium text-sm mb-1">
+                                            Ngày ghi nhận chuyển quyền sở hữu
+                                        </label>
+                                        <DatePicker
+                                            className="w-full"
+                                            format="DD/MM/YYYY"
+                                            value={ngayGhiNhan}
+                                            onChange={(d) => setNgayGhiNhan(d)}
+                                            placeholder="Chọn ngày ghi nhận"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-gray-700 font-medium text-sm mb-1">
+                                            Số quyết định
+                                        </label>
+                                        <Input
+                                            value={soQuyetDinh}
+                                            onChange={(e) => setSoQuyetDinh(e.target.value)}
+                                            placeholder="Nhập số quyết định"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-gray-700 font-medium text-sm mb-1">
+                                            Ngày quyết định
+                                        </label>
+                                        <DatePicker
+                                            className="w-full"
+                                            format="DD/MM/YYYY"
+                                            value={ngayQuyetDinh}
+                                            onChange={(d) => setNgayQuyetDinh(d)}
+                                            placeholder="Chọn ngày quyết định"
+                                        />
+                                    </div>
                                 </div>
                             )}
 
@@ -691,24 +766,46 @@ function CQSHFormCore({ country = "VN", mode = "add" }) {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                                     <div>
                                         <label className="block text-gray-700 font-medium text-sm mb-1">
-                                            Ngày Cục từ chối
+                                            Số quyết định
+                                        </label>
+                                        <Input
+                                            value={soQuyetDinh}
+                                            onChange={(e) => setSoQuyetDinh(e.target.value)}
+                                            placeholder="Nhập số quyết định"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-gray-700 font-medium text-sm mb-1">
+                                            Ngày quyết định
+                                        </label>
+                                        <DatePicker
+                                            className="w-full"
+                                            format="DD/MM/YYYY"
+                                            value={ngayQuyetDinh}
+                                            onChange={(d) => setNgayQuyetDinh(d)}
+                                            placeholder="Chọn ngày quyết định"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-gray-700 font-medium text-sm mb-1">
+                                            Ngày từ chối cuối cùng
                                         </label>
                                         <DatePicker
                                             className="w-full"
                                             format="DD/MM/YYYY"
                                             value={ngayTuChoi}
                                             onChange={(d) => setNgayTuChoi(d)}
-                                            placeholder="Chọn ngày từ chối"
+                                            placeholder="Chọn ngày từ chối cuối cùng"
                                         />
                                     </div>
                                     <div>
                                         <label className="block text-gray-700 font-medium text-sm mb-1">
-                                            Lý do từ chối
+                                            Lý do từ chối cuối cùng
                                         </label>
                                         <Input
                                             value={lyDoTuChoi}
                                             onChange={(e) => setLyDoTuChoi(e.target.value)}
-                                            placeholder="Nhập lý do từ chối"
+                                            placeholder="Nhập lý do từ chối cuối cùng"
                                         />
                                     </div>
                                 </div>

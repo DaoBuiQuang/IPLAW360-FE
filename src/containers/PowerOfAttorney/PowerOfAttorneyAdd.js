@@ -200,8 +200,15 @@ function PowerOfAttorneyAdd() {
                                     } else {
                                         setSoGUQ("");
                                     }
+                                    // Tự động điền Đối tác nếu Khách hàng có liên kết đối tác
+                                    if (kh?.idDoiTac) {
+                                        setIdDoiTac(kh.idDoiTac);
+                                    } else {
+                                        setIdDoiTac(null);
+                                    }
                                 } else {
                                     setSoGUQ("");
+                                    setIdDoiTac(null);
                                 }
                             }}
                             className="w-full mt-1 rounded-lg text-left"

@@ -106,7 +106,8 @@ function GroupList() {
       </div>
 
       {/* Bảng danh sách */}
-      <table className="w-full border-collapse bg-white text-sm mt-4 overflow-hidden rounded-lg border shadow">
+      <div className="overflow-x-auto mt-4 rounded-lg border shadow">
+        <table className="w-full border-collapse bg-white text-sm overflow-hidden rounded-lg border shadow">
         <thead>
           <tr className="text-[#667085] text-center font-normal">
             <th className="p-2">STT</th>
@@ -158,6 +159,7 @@ function GroupList() {
           ))}
         </tbody>
       </table>
+      </div>
 
       {/* Phân trang */}
       <div className="mt-4 flex flex-col items-center space-y-2">

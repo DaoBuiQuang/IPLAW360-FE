@@ -177,6 +177,7 @@ function CustomerEdit() {
                       maNhanSu: maNhanSu,
                 },
             });
+            localStorage.removeItem("customerListState");
             await showSuccess(t("successTitle"), t("capNhapKhachHangThanhCong"));
             navigate(-1);
         } catch (error) {

@@ -47,6 +47,10 @@ const FormSuaDoi = ({
   setNgayTuChoi,
   lyDoTuChoi,
   setLyDoTuChoi,
+  soQuyetDinh,
+  setSoQuyetDinh,
+  ngayQuyetDinh,
+  setNgayQuyetDinh,
   suaDoiNoiDungKhac,
   setSuaDoiNoiDungKhac,
   ndSuaDoiNoiDungKhac,
@@ -181,7 +185,7 @@ const FormSuaDoi = ({
         >
           <Radio value={0}>⏳ Chưa chấp thuận</Radio>
           <Radio value={1}>✅ Được chấp thuận</Radio>
-          <Radio value={2}>❌ Từ chối</Radio>
+          <Radio value={2}>❌ Từ chối cuối cùng</Radio>
         </Radio.Group>
 
         {((typeof setTrangThaiDuyet === "function" ? Number(trangThaiDuyet) === 1 : duocGhiNhanSuaDoi)) && (
@@ -200,14 +204,64 @@ const FormSuaDoi = ({
                 disabled={isEditOnly}
               />
             </div>
+            {typeof setSoQuyetDinh === "function" && (
+              <div>
+                <label className="block text-gray-700 text-left">Số quyết định</label>
+                <Input
+                  value={soQuyetDinh || ""}
+                  onChange={(e) => setSoQuyetDinh(e.target.value)}
+                  placeholder="Nhập số quyết định"
+                  disabled={isEditOnly}
+                />
+              </div>
+            )}
+            {typeof setNgayQuyetDinh === "function" && (
+              <div>
+                <label className="block text-gray-700 text-left">Ngày quyết định</label>
+                <DatePicker
+                  value={ngayQuyetDinh ? dayjs(ngayQuyetDinh) : null}
+                  onChange={(date) =>
+                    setNgayQuyetDinh(date ? date.format("YYYY-MM-DD") : null)
+                  }
+                  format="DD/MM/YYYY"
+                  className="w-full"
+                  disabled={isEditOnly}
+                />
+              </div>
+            )}
           </div>
         )}
 
         {typeof setTrangThaiDuyet === "function" && Number(trangThaiDuyet) === 2 && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+            {typeof setSoQuyetDinh === "function" && (
+              <div>
+                <label className="block text-gray-700 text-left">Số quyết định</label>
+                <Input
+                  value={soQuyetDinh || ""}
+                  onChange={(e) => setSoQuyetDinh(e.target.value)}
+                  placeholder="Nhập số quyết định"
+                  disabled={isEditOnly}
+                />
+              </div>
+            )}
+            {typeof setNgayQuyetDinh === "function" && (
+              <div>
+                <label className="block text-gray-700 text-left">Ngày quyết định</label>
+                <DatePicker
+                  value={ngayQuyetDinh ? dayjs(ngayQuyetDinh) : null}
+                  onChange={(date) =>
+                    setNgayQuyetDinh(date ? date.format("YYYY-MM-DD") : null)
+                  }
+                  format="DD/MM/YYYY"
+                  className="w-full"
+                  disabled={isEditOnly}
+                />
+              </div>
+            )}
             {typeof setNgayTuChoi === "function" && (
               <div>
-                <label className="block text-gray-700 text-left">Ngày Cục từ chối</label>
+                <label className="block text-gray-700 text-left">Ngày từ chối cuối cùng</label>
                 <DatePicker
                   value={ngayTuChoi ? dayjs(ngayTuChoi) : null}
                   onChange={(date) =>
@@ -221,11 +275,11 @@ const FormSuaDoi = ({
             )}
             {typeof setLyDoTuChoi === "function" && (
               <div>
-                <label className="block text-gray-700 text-left">Lý do từ chối</label>
+                <label className="block text-gray-700 text-left">Lý do từ chối cuối cùng</label>
                 <Input
                   value={lyDoTuChoi || ""}
                   onChange={(e) => setLyDoTuChoi(e.target.value)}
-                  placeholder="Nhập lý do Cục từ chối sửa đổi"
+                  placeholder="Nhập lý do từ chối cuối cùng"
                   disabled={isEditOnly}
                 />
               </div>

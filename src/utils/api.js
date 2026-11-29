@@ -1,7 +1,10 @@
 import axios from "axios";
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import { useSelector } from 'react-redux';
+import {
+    isTraineeRestrictedHere,
+    openTraineeRequestModal,
+} from "./traineeRequestHelper";
 const api = axios.create({
     baseURL: process.env.REACT_APP_API_URL,
     headers: {
@@ -39,7 +42,54 @@ api.interceptors.response.use(
  * @param {Object} params - Tham số query (dành cho get, delete)
  * @returns {Promise} - Trả về kết quả API
  */
+const isTimesheetApiEndpoint = (endpoint) => {
+    const ep = String(endpoint || "").toLowerCase();
+    return (
+        ep.startsWith("/timesheet") ||
+        ep.startsWith("timesheet") ||
+        ep.startsWith("/ds-cong-viec") ||
+        ep.startsWith("ds-cong-viec") ||
+        ep.startsWith("/trainee-requests")
+    );
+};
+
+const isDeleteApiCall = (method, endpoint) => {
+    const m = String(method || "").toLowerCase();
+    const ep = String(endpoint || "").toLowerCase();
+    if (m === "delete") return true;
+    return /\/delete(\/|$|\?)/.test(ep);
+};
+
 const callAPI = async ({ method = "post", endpoint, data = null, params = null }) => {
+    // Chặn & chuyển sang luồng gửi yêu cầu lên Admin nếu tài khoản Thực tập sinh gọi API xóa ngoài Timesheet
+    if (
+        isTraineeRestrictedHere() &&
+        !isTimesheetApiEndpoint(endpoint) &&
+        isDeleteApiCall(method, endpoint)
+    ) {
+        const targetId =
+            data?.id ??
+            data?.maDonDangKy ??
+            data?.maKhachHang ??
+            data?.maDoiTac ??
+            data?.maNhanHieu ??
+            data?.maQuocGia ??
+            data?.maHoSoVuViec ??
+            null;
+        openTraineeRequestModal({
+            actionType: "DELETE",
+            moduleName: window.location.pathname || endpoint,
+            targetId: targetId !== null ? String(targetId) : null,
+            targetLabel: targetId ? `${endpoint} (${targetId})` : endpoint,
+            requestPayload: {
+                endpoint,
+                method: String(method || "post").toLowerCase(),
+                body: data || {},
+            },
+        });
+        return { traineeRequestPrompted: true };
+    }
+
     const maNhanSu = localStorage.getItem("maNhanSu");
     try {
         const response = await api({

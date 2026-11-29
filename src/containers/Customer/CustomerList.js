@@ -7,6 +7,7 @@ import { exportToExcel } from "../../components/ExportFile/ExportExcel";
 import FieldSelector from "../../components/FieldSelector";
 import { Modal, Spin, Pagination } from "antd";
 import { useTranslation } from "react-i18next";
+import { openTraineeRequestModal } from "../../utils/traineeRequestHelper";
 
 const FILTER_STORAGE_KEY_CUSTOMER = "customerListFilters";
 const STATE_STORAGE_KEY_CUSTOMER = "customerListState";
@@ -189,16 +190,32 @@ function CustomerList() {
           : {};
         const savedState = JSON.parse(savedStateString);
 
-        setSearchTerm(savedFilters.searchTerm || "");
-        setSelectedCountry(savedFilters.selectedCountry || "");
-        setSelectedPartner(savedFilters.selectedPartner || "");
-        setSelectedIndustry(savedFilters.selectedIndustry || "");
-        setSelectedStaff(savedFilters.selectedStaff || ""); // ✅ THÊM MỚI
+        const nextSearch = savedFilters.searchTerm || "";
+        const nextCountry = savedFilters.selectedCountry || "";
+        const nextPartner = savedFilters.selectedPartner || "";
+        const nextIndustry = savedFilters.selectedIndustry || "";
+        const nextStaff = savedFilters.selectedStaff || "";
+        const nextPage = savedState.pageIndex || savedPage || 1;
+        const nextSize = savedState.pageSize || 10;
 
-        setCustomers(savedState.customers || []);
-        setTotalItems(savedState.totalItems || 0);
-        setPageIndex(savedState.pageIndex || savedPage || 1);
-        setPageSize(savedState.pageSize || 10);
+        setSearchTerm(nextSearch);
+        setSelectedCountry(nextCountry);
+        setSelectedPartner(nextPartner);
+        setSelectedIndustry(nextIndustry);
+        setSelectedStaff(nextStaff);
+        setPageIndex(nextPage);
+        setPageSize(nextSize);
+
+        // Luôn gọi lại API để đảm bảo dữ liệu sau khi thêm/sửa luôn mới nhất
+        fetchCustomers(
+          nextSearch,
+          nextPartner || null,
+          nextCountry || null,
+          nextIndustry || null,
+          nextStaff || null,
+          nextPage,
+          nextSize
+        );
       } catch (e) {
         console.error("Error parsing saved state/filters (CUSTOMER)", e);
         fetchCustomers("", null, null, null, null, savedPage, pageSize);
@@ -516,6 +533,29 @@ function CustomerList() {
                               setCustomerToDelete(cus.id);
                               setShowDeleteModal(true);
                             }}
+                          >
+                            🗑️
+                          </button>
+                        </div>
+                      )}
+                      {role === "trainee" && (
+                        <div className="hidden group-hover:flex gap-2 absolute right-2 top-1/2 -translate-y-1/2 bg-white p-1 rounded shadow-md z-10">
+                          <button
+                            className="px-3 py-1 bg-amber-100 text-amber-700 rounded-md hover:bg-amber-200"
+                            title="Gửi yêu cầu xóa lên Admin"
+                            onClick={() =>
+                              openTraineeRequestModal({
+                                actionType: "DELETE",
+                                moduleName: "CUSTOMER",
+                                targetId: String(cus.id),
+                                targetLabel: `Khách hàng: ${cus.tenKhachHang || cus.maKhachHang || cus.id}`,
+                                requestPayload: {
+                                  endpoint: "/customer/delete",
+                                  method: "post",
+                                  body: { id: cus.id },
+                                },
+                              })
+                            }
                           >
                             🗑️
                           </button>

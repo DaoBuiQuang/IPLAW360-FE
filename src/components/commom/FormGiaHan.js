@@ -86,7 +86,6 @@ const FormGiaHan = ({
                         format="DD/MM/YYYY"
                         placeholder="Chọn ngày kết quả thẩm định dự kiến"
                         className="mt-1 w-full"
-                        disabledDate={(current) => current && current > dayjs().endOf("day")}
                     />
                 </div>
 
@@ -117,7 +116,6 @@ const FormGiaHan = ({
                                 format="DD/MM/YYYY"
                                 placeholder="Chọn ngày thông báo"
                                 className="mt-1 w-full"
-                                disabledDate={(current) => current && current > dayjs().endOf("day")}
                             />
                         </div>
 
@@ -132,7 +130,6 @@ const FormGiaHan = ({
                                 format="DD/MM/YYYY"
                                 placeholder="Chọn hạn trả lời"
                                 className="mt-1 w-full"
-                                disabledDate={(current) => current && current > dayjs().endOf("day")}
                             />
                         </div>
 
@@ -147,7 +144,6 @@ const FormGiaHan = ({
                                 format="DD/MM/YYYY"
                                 placeholder="Chọn ngày trả lời"
                                 className="mt-1 w-full"
-                                disabledDate={(current) => current && current > dayjs().endOf("day")}
                             />
                         </div>
 
@@ -176,7 +172,6 @@ const FormGiaHan = ({
                                     format="DD/MM/YYYY"
                                     placeholder="Chọn ngày quyết định"
                                     className="mt-1 w-full"
-                                    disabledDate={(current) => current && current > dayjs().endOf("day")}
                                 />
                             </div>
                         )}
@@ -196,7 +191,6 @@ const FormGiaHan = ({
                                 format="DD/MM/YYYY"
                                 placeholder="Chọn ngày quyết định dự kiến"
                                 className="mt-1 w-full"
-                                disabledDate={(current) => current && current > dayjs().endOf("day")}
                             />
                         </div>
 

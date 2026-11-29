@@ -5,6 +5,11 @@ import Select from "react-select";
 import FieldSelector from "../../components/FieldSelector";
 import dayjs from "dayjs";
 import { useSelector } from "react-redux";
+import {
+  isTraineeRestrictedHere,
+  openTraineeRequestModal,
+  tryConsumeApprovedExport,
+} from "../../utils/traineeRequestHelper";
 import { DatePicker, Modal, Spin, Pagination } from "antd";
 import { useTranslation } from "react-i18next";
 import ExcelJS from "exceljs";
@@ -78,7 +83,7 @@ function Application_VNListReport() {
     { value: "2", label: "Cấp bằng" },
     { value: "3", label: "Từ chối" },
     { value: "4", label: "Rút đơn" },
-    { value: "6", label: "Ngừng theo đuổi" },
+    { value: "6", label: "Không theo đuổi" },
     { value: "5", label: "Đóng đơn" },
   ];
   const trangThaiHTTLOptions = [
@@ -325,15 +330,37 @@ function Application_VNListReport() {
   const [reportFileName, setReportFileName] = useState("");
 
   const handleExportExcel = async (customTitle, customFileName) => {
+    const baseName =
+      (customFileName && customFileName.trim()) ||
+      `bao_cao_don_VN_${dayjs().format("YYYYMMDD_HHmmss")}`;
+    const downloadName = baseName.toLowerCase().endsWith(".xlsx")
+      ? baseName
+      : `${baseName}.xlsx`;
+
+    let traineeRequestId = undefined;
+    if (isTraineeRestrictedHere()) {
+      const check = await tryConsumeApprovedExport({
+        moduleName: "/applicationlist_vn_report",
+        targetLabel: downloadName,
+      });
+      if (!check.allowed) {
+        openTraineeRequestModal({
+          actionType: "EXPORT",
+          moduleName: "/applicationlist_vn_report",
+          targetLabel: downloadName,
+          requestPayload: {
+            exportKind: "SERVER_EXCEL_VN",
+            fileName: downloadName,
+            path: "/applicationlist_vn_report",
+          },
+        });
+        return;
+      }
+      traineeRequestId = check.requestId;
+    }
+
     setLoading(true);
     try {
-      const baseName =
-        (customFileName && customFileName.trim()) ||
-        `bao_cao_don_VN_${dayjs().format("YYYYMMDD_HHmmss")}`;
-      const downloadName = baseName.toLowerCase().endsWith(".xlsx")
-        ? baseName
-        : `${baseName}.xlsx`;
-
       const token = localStorage.getItem("token");
       const maNhanSu = localStorage.getItem("maNhanSu");
 
@@ -344,6 +371,7 @@ function Application_VNListReport() {
           "Authorization": `Bearer ${token}`,
         },
         body: JSON.stringify({
+          traineeRequestId,
           searchText: searchTerm,
           customerName,
           partnerName,

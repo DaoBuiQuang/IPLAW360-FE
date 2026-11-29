@@ -9,6 +9,11 @@ import CaseSelectModal from "../../components/commom/CaseSelectModal.js";
 import { showSuccess, showError } from "../../components/commom/Notification";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
+import {
+    isTraineeRestrictedHere,
+    openTraineeRequestModal,
+    tryConsumeApprovedExport,
+} from "../../utils/traineeRequestHelper";
 
 function DebitNoteEdit() {
     const navigate = useNavigate();
@@ -227,6 +232,27 @@ function DebitNoteEdit() {
     const handleSave = () => saveDebitNote();
     // =================== EXPORT EXCEL TỪ TEMPLATE ===================
     const exportToExcel = async () => {
+        if (isTraineeRestrictedHere()) {
+            const targetLabel = `DebitNote_${deBitNoteNo || id || "export"}.xlsx`;
+            const check = await tryConsumeApprovedExport({
+                moduleName: "/debitnote_edit",
+                targetLabel,
+            });
+            if (!check.allowed) {
+                openTraineeRequestModal({
+                    actionType: "EXPORT",
+                    moduleName: "/debitnote_edit",
+                    targetId: id ? String(id) : null,
+                    targetLabel,
+                    requestPayload: {
+                        exportKind: "DEBIT_NOTE_EXCEL",
+                        debitNoteId: id,
+                        path: window.location.pathname,
+                    },
+                });
+                return;
+            }
+        }
         try {
             // file nằm trong public/templates => URL như dưới
             const url = "/templates/mau-debitnote-excel.xlsx";

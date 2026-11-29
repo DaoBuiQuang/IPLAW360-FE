@@ -86,8 +86,16 @@ import Application_CQ_NH_VNAdd from "../containers/Application_CQ_NH/Application
 import Application_CQ_NH_VNList from "../containers/Application_CQ_NH/Application_CQ_NH_VNList.js";
 import GCN_GH_NH_VNAdd from "../containers/GCN_NH_VN/GCN_GH_NH_VNAdd.js";
 import GCN_SD_NH_VNAdd from "../containers/GCN_NH_VN/GCN_SD_NH_VNAdd.js";
+import GCN_SD_NH_VNEdit from "../containers/GCN_NH_VN/GCN_SD_NH_VNEdit.js";
+import GCN_SD_NH_VNDetail from "../containers/GCN_NH_VN/GCN_SD_NH_VNDetail.js";
 import GCN_CQ_NH_VNAdd from "../containers/GCN_NH_VN/GCN_CQ_NH_VNAdd.js";
+import GCN_CQ_NH_VNEdit from "../containers/GCN_NH_VN/GCN_CQ_NH_VNEdit.js";
+import GCN_CQ_NH_VNDetail from "../containers/GCN_NH_VN/GCN_CQ_NH_VNDetail.js";
 import GCN_CQ_NH_VNList from "../containers/GCN_NH_VN/GCN_CQ_NH_VNList.js";
+import GCN_CL_NH_VNAdd from "../containers/GCN_NH_VN/GCN_CL_NH_VNAdd.js";
+import GCN_CL_NH_VNEdit from "../containers/GCN_NH_VN/GCN_CL_NH_VNEdit.js";
+import GCN_CL_NH_VNDetail from "../containers/GCN_NH_VN/GCN_CL_NH_VNDetail.js";
+import Application_CL_GCN_NH_VNList from "../containers/GCN_NH_VN_CL/Application_CL_GCN_NH_VNList.js";
 import DebitNoteList from "../containers/DebitNote/debitNoteList.js";
 import DebitNoteDetail from "../containers/DebitNote/debitNoteDetail.js";
 import Case_KHList from "../containers/Case/Case_KHList.js";
@@ -172,6 +180,10 @@ import DsCongViecAdd from "../containers/DsCongViec/DsCongViecAdd";
 import DsCongViecEdit from "../containers/DsCongViec/DsCongViecEdit";
 import DsCongViecDetail from "../containers/DsCongViec/DsCongViecDetail";
 import TeamManagement from "../containers/Team/TeamManagement";
+import TraineeManagement from "../containers/Trainee/TraineeManagement";
+import TraineeMyRequests from "../containers/Trainee/TraineeMyRequests";
+import TraineeRequestGlobalHost from "../components/commom/TraineeRequestGlobalHost";
+import GlobalTableScrollEnhancer from "../components/commom/GlobalTableScrollEnhancer";
 
 const timesheetAccountRoutes = [
   TIMESHEET_HOME, "/timesheet/matter",
@@ -204,27 +216,25 @@ const MainLayout = ({ notification, setNotification }) => {
   }
 
   return (
-    <div className="flex h-screen overflow-x-hidden">
+    <div className="flex h-screen overflow-hidden">
       <div
-        className={`fixed top-0 left-0 h-full w-[280px] bg-white shadow-md transform transition-transform duration-300 
+        className={`fixed top-0 left-0 h-full w-[280px] z-20 bg-white shadow-md transform transition-transform duration-300 
         ${isMenuOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
         <MenuLeft />
       </div>
 
-      <div className={`flex flex-col flex-1 transition-all duration-300 ${isMenuOpen ? "ml-[280px]" : "ml-0"}`}>
+      <div
+        id="main-scroll-container"
+        className={`flex flex-col flex-1 min-w-0 h-screen overflow-y-auto overflow-x-hidden transition-all duration-300 ${
+          isMenuOpen ? "lg:ml-[280px] ml-0" : "ml-0"
+        }`}
+      >
         <Header
           toggleMenu={() => setIsMenuOpen(!isMenuOpen)}
           isMenuOpen={isMenuOpen}
         />
-        <main
-          className="flex-1 p-4 bg-gray-100"
-          style={{
-            width: window.innerWidth >= 1024
-              ? (isMenuOpen ? 'calc(100vw - 280px)' : '100vw')
-              : '100vw'
-          }}
-        >
+        <main className="flex-1 p-4 bg-gray-100 min-w-0 w-full">
           <Outlet />
         </main>
         {!timesheetOnly && notification && (
@@ -235,6 +245,8 @@ const MainLayout = ({ notification, setNotification }) => {
             onClose={() => setNotification(null)}
           />
         )}
+        <TraineeRequestGlobalHost />
+        <GlobalTableScrollEnhancer scrollContainerId="main-scroll-container" />
       </div>
     </div>
   );
@@ -398,9 +410,19 @@ const AppRoutes = ({ notification, setNotification }) => {
           <Route path="/gcn_nh_vnedit/:id" element={<GCN_NH_VNEdit></GCN_NH_VNEdit>} />
           <Route path="/gcn_gh_nh_vn_add/:id" element={<GCN_GH_NH_VNAdd></GCN_GH_NH_VNAdd>} />
           <Route path="/gcn_sd_nh_vn_add/:id" element={<GCN_SD_NH_VNAdd></GCN_SD_NH_VNAdd>} />
+          <Route path="/gcn_sd_nh_vn_edit/:id" element={<GCN_SD_NH_VNEdit></GCN_SD_NH_VNEdit>} />
+          <Route path="/gcn_sd_nh_vn_detail/:id" element={<GCN_SD_NH_VNDetail></GCN_SD_NH_VNDetail>} />
+          <Route path="/application_sd_gcn_nh_vn_edit/:id" element={<GCN_SD_NH_VNEdit></GCN_SD_NH_VNEdit>} />
+          <Route path="/application_sd_gcn_nh_vn_detail/:id" element={<GCN_SD_NH_VNDetail></GCN_SD_NH_VNDetail>} />
           <Route path="/gcn_cq_nh_vn_add/:id" element={<GCN_CQ_NH_VNAdd></GCN_CQ_NH_VNAdd>} />
+          <Route path="/gcn_cq_nh_vn_edit/:id" element={<GCN_CQ_NH_VNEdit></GCN_CQ_NH_VNEdit>} />
+          <Route path="/gcn_cq_nh_vn_detail/:id" element={<GCN_CQ_NH_VNDetail></GCN_CQ_NH_VNDetail>} />
           <Route path="/gcn_cq_nh_vnlist" element={<GCN_CQ_NH_VNList></GCN_CQ_NH_VNList>} />
           <Route path="/gcn_cq_nh_vn_list" element={<GCN_CQ_NH_VNList></GCN_CQ_NH_VNList>} />
+          <Route path="/gcn_cl_nh_vn_add/:id" element={<GCN_CL_NH_VNAdd></GCN_CL_NH_VNAdd>} />
+          <Route path="/gcn_cl_nh_vn_edit/:id" element={<GCN_CL_NH_VNEdit></GCN_CL_NH_VNEdit>} />
+          <Route path="/gcn_cl_nh_vn_detail/:id" element={<GCN_CL_NH_VNDetail></GCN_CL_NH_VNDetail>} />
+          <Route path="/application_cl_gcn_nh_vnlist" element={<Application_CL_GCN_NH_VNList></Application_CL_GCN_NH_VNList>} />
           <Route path="/gcn_nh_camlist" element={<GCN_NH_CAMList></GCN_NH_CAMList>} />
           <Route path="/gcn_nh_sd_camlist" element={<GCN_NH_CAM_SDList></GCN_NH_CAM_SDList>} />
           <Route path="/gcn_nh_camadd" element={<GCN_NH_CAMAdd></GCN_NH_CAMAdd>} />
@@ -461,6 +483,8 @@ const AppRoutes = ({ notification, setNotification }) => {
           <Route path="/timesheet/officework" element={<TimesheetOfficework />} />
           <Route path="/teamlist" element={<TeamManagement />} />
           <Route path="/team/list" element={<TeamManagement />} />
+          <Route path="/trainee-management" element={<TraineeManagement />} />
+          <Route path="/trainee/my-requests" element={<TraineeMyRequests />} />
 
           {/* DANH SÁCH CÔNG VIỆC THƯỜNG NHẬT */}
           <Route path="/dscongviec_list" element={<DsCongViecList />} />

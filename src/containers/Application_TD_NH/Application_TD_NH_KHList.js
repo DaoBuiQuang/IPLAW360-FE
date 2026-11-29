@@ -315,9 +315,10 @@ function Application_TD_NH_KHList() {
             </button>
             <button
               type="button"
-              onClick={() =>
-                showInfo("Thông báo", "Vui lòng chọn Tách đơn đăng ký trong trang Thông tin Đơn đăng ký.")
-              }
+              onClick={() => {
+                showInfo("Thông báo", "Vui lòng chọn Tách đơn đăng ký trong trang Thông tin Đơn đăng ký.");
+                navigate("/applicationlist_kh");
+              }}
               className="bg-[#009999] hover:bg-[#007a7a] text-white px-5 py-3 rounded-lg shadow-md transition"
             >
               Thêm mới

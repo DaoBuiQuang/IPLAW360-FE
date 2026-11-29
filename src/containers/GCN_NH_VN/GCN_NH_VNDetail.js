@@ -14,6 +14,8 @@ function GCN_NH_VNDetail() {
   const [selectedPendingItem, setSelectedPendingItem] = useState(null);
   const [quickApproveStatus, setQuickApproveStatus] = useState(1);
   const [quickApproveDate, setQuickApproveDate] = useState(dayjs().format("YYYY-MM-DD"));
+  const [quickSoQuyetDinh, setQuickSoQuyetDinh] = useState("");
+  const [quickNgayQuyetDinh, setQuickNgayQuyetDinh] = useState(null);
   const [quickRejectDate, setQuickRejectDate] = useState(dayjs().format("YYYY-MM-DD"));
   const [quickRejectReason, setQuickRejectReason] = useState("");
   const [submittingQuickApprove, setSubmittingQuickApprove] = useState(false);
@@ -40,6 +42,8 @@ function GCN_NH_VNDetail() {
     setSelectedPendingItem(bd);
     setQuickApproveStatus(1);
     setQuickApproveDate(dayjs().format("YYYY-MM-DD"));
+    setQuickSoQuyetDinh(bd?.soQuyetDinh || "");
+    setQuickNgayQuyetDinh(bd?.ngayQuyetDinh ? dayjs(bd.ngayQuyetDinh).format("YYYY-MM-DD") : null);
     setQuickRejectDate(dayjs().format("YYYY-MM-DD"));
     setQuickRejectReason("");
     setQuickApproveModalOpen(true);
@@ -63,6 +67,8 @@ function GCN_NH_VNDetail() {
           ngayGhiNhanCQ: Number(quickApproveStatus) === 1 ? quickApproveDate : null,
           ngayTuChoi: Number(quickApproveStatus) === 2 ? quickRejectDate : null,
           lyDoTuChoi: Number(quickApproveStatus) === 2 ? quickRejectReason : null,
+          soQuyetDinh: Number(quickApproveStatus) === 0 ? null : (quickSoQuyetDinh?.trim() || null),
+          ngayQuyetDinh: Number(quickApproveStatus) === 0 ? null : (quickNgayQuyetDinh || null),
         },
       });
       await showSuccess("Thành công", "Đã cập nhật kết quả xét duyệt văn bằng của Cục SHTT!");
@@ -87,7 +93,7 @@ function GCN_NH_VNDetail() {
     <div className="p-6 bg-gradient-to-br from-gray-50 to-gray-100 flex justify-center">
       <div className="bg-white p-8 rounded-xl shadow-lg w-full max-w-5xl">
         <h2 className="text-3xl font-bold text-gray-800 mb-6 text-center border-b pb-4">
-          Thông tin GCN Nhãn hiệu Việt Nam
+          Thông tin Giấy chứng nhận Nhãn hiệu Việt Nam
         </h2>
 
         {/* Banner văn bằng đã đóng băng */}
@@ -139,6 +145,19 @@ function GCN_NH_VNDetail() {
                 <div className="flex gap-2">
                   <button
                     type="button"
+                    onClick={() =>
+                      navigate(
+                        bd.loaiBienDong === "SUA_DOI"
+                          ? `/gcn_sd_nh_vn_detail/${bd.id}`
+                          : `/gcn_cq_nh_vn_detail/${bd.id}`
+                      )
+                    }
+                    className="px-3 py-1.5 text-xs font-semibold rounded bg-blue-600 hover:bg-blue-700 text-white shadow-sm"
+                  >
+                    👁️ Xem tờ khai
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => openQuickApproveModal(bd)}
                     className="px-3 py-1.5 text-xs font-semibold rounded bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
                   >
@@ -152,6 +171,184 @@ function GCN_NH_VNDetail() {
 
         {/* Hiển thị thông tin GCN */}
         <GCN_NH_Info data={data} />
+
+        {/* Tờ khai liên quan: Gia hạn / Sửa đổi / Chuyển nhượng / Cấp lại */}
+        {((Array.isArray(data.dsDonGiaHan) && data.dsDonGiaHan.length > 0) ||
+          (Array.isArray(data.dsToKhaiSuaDoiGCN) && data.dsToKhaiSuaDoiGCN.length > 0) ||
+          (Array.isArray(data.dsToKhaiChuyenQuyenGCN) && data.dsToKhaiChuyenQuyenGCN.length > 0) ||
+          (Array.isArray(data.dsDonCapLaiGCN) && data.dsDonCapLaiGCN.length > 0)) && (
+          <div className="mt-6 bg-gray-50 p-4 rounded-lg border border-gray-200 text-left space-y-4">
+            <h3 className="text-base font-semibold text-[#009999] uppercase border-b pb-1.5">
+              📂 Danh sách Tờ khai liên quan trên Văn bằng
+            </h3>
+
+            {Array.isArray(data.dsDonGiaHan) && data.dsDonGiaHan.length > 0 && (
+              <div>
+                <div className="text-sm font-semibold text-gray-700 mb-1.5">Đơn gia hạn GCN</div>
+                <div className="overflow-x-auto bg-white rounded border">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-[#009999] text-white">
+                      <tr>
+                        <th className="p-2">Số đơn GH</th>
+                        <th className="p-2">Lần</th>
+                        <th className="p-2">Ngày nộp YC</th>
+                        <th className="p-2">Trạng thái</th>
+                        <th className="p-2 text-right">Xem</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.dsDonGiaHan.map((d) => {
+                        const st = Number(d.trangThaiDuyet ?? (d.ngayQuyetDinhGiaHan || d.ngayDangBa ? 1 : 0));
+                        return (
+                          <tr key={d.id} className="border-t hover:bg-gray-50">
+                            <td className="p-2 font-medium">{d.soDon || `Đơn #${d.id}`}</td>
+                            <td className="p-2">Lần {d.lanGiaHan || 1}</td>
+                            <td className="p-2">{d.ngayNopYCGiaHan ? dayjs(d.ngayNopYCGiaHan).format("DD/MM/YYYY") : "—"}</td>
+                            <td className="p-2">{st === 1 ? "✅ Chấp thuận" : st === 2 ? "❌ Từ chối" : "⏳ Chờ duyệt"}</td>
+                            <td className="p-2 text-right">
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/application_gh_nh_vn_detail/${d.id}`)}
+                                className="text-blue-600 underline"
+                              >
+                                Xem chi tiết
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {Array.isArray(data.dsToKhaiSuaDoiGCN) && data.dsToKhaiSuaDoiGCN.length > 0 && (
+              <div>
+                <div className="text-sm font-semibold text-gray-700 mb-1.5">Đơn sửa đổi GCN</div>
+                <div className="overflow-x-auto bg-white rounded border">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-[#009999] text-white">
+                      <tr>
+                        <th className="p-2">Số đơn SĐ</th>
+                        <th className="p-2">Lần</th>
+                        <th className="p-2">Ngày yêu cầu</th>
+                        <th className="p-2">Trạng thái</th>
+                        <th className="p-2 text-right">Xem</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.dsToKhaiSuaDoiGCN.map((d) => {
+                        const st = Number(d.trangThaiDuyet ?? (d.duocGhiNhanSuaDoi ? 1 : 0));
+                        return (
+                          <tr key={d.id} className="border-t hover:bg-gray-50">
+                            <td className="p-2 font-medium">{d.soDon || `Đơn #${d.id}`}</td>
+                            <td className="p-2">Lần {d.lanSuaDoi || 1}</td>
+                            <td className="p-2">{d.ngayYeuCau ? dayjs(d.ngayYeuCau).format("DD/MM/YYYY") : "—"}</td>
+                            <td className="p-2">{st === 1 ? "✅ Chấp thuận" : st === 2 ? "❌ Từ chối" : "⏳ Chờ duyệt"}</td>
+                            <td className="p-2 text-right">
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/gcn_sd_nh_vn_detail/${d.id}`)}
+                                className="text-blue-600 underline"
+                              >
+                                Xem chi tiết
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {Array.isArray(data.dsToKhaiChuyenQuyenGCN) && data.dsToKhaiChuyenQuyenGCN.length > 0 && (
+              <div>
+                <div className="text-sm font-semibold text-gray-700 mb-1.5">Đơn chuyển nhượng GCN</div>
+                <div className="overflow-x-auto bg-white rounded border">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-[#009999] text-white">
+                      <tr>
+                        <th className="p-2">Số đơn CN</th>
+                        <th className="p-2">Lần</th>
+                        <th className="p-2">Ngày yêu cầu</th>
+                        <th className="p-2">Trạng thái</th>
+                        <th className="p-2 text-right">Xem</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.dsToKhaiChuyenQuyenGCN.map((d) => {
+                        const st = Number(d.trangThaiDuyet ?? 0);
+                        return (
+                          <tr key={d.id} className="border-t hover:bg-gray-50">
+                            <td className="p-2 font-medium">{d.soDon || `Đơn #${d.id}`}</td>
+                            <td className="p-2">Lần {d.lanChuyenQuyen || 1}</td>
+                            <td className="p-2">{d.ngayYeuCau ? dayjs(d.ngayYeuCau).format("DD/MM/YYYY") : "—"}</td>
+                            <td className="p-2">{st === 1 ? "✅ Chấp thuận" : st === 2 ? "❌ Từ chối" : "⏳ Chờ duyệt"}</td>
+                            <td className="p-2 text-right">
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/gcn_cq_nh_vn_detail/${d.id}`)}
+                                className="text-blue-600 underline"
+                              >
+                                Xem chi tiết
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {Array.isArray(data.dsDonCapLaiGCN) && data.dsDonCapLaiGCN.length > 0 && (
+              <div>
+                <div className="text-sm font-semibold text-gray-700 mb-1.5">Đơn cấp lại Giấy chứng nhận</div>
+                <div className="overflow-x-auto bg-white rounded border">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-[#009999] text-white">
+                      <tr>
+                        <th className="p-2">Số đơn CL</th>
+                        <th className="p-2">Loại</th>
+                        <th className="p-2">Lần</th>
+                        <th className="p-2">Ngày nộp YC</th>
+                        <th className="p-2">Trạng thái</th>
+                        <th className="p-2 text-right">Xem</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.dsDonCapLaiGCN.map((d) => {
+                        const st = Number(d.trangThaiDuyet ?? 0);
+                        return (
+                          <tr key={d.id} className="border-t hover:bg-gray-50">
+                            <td className="p-2 font-medium">{d.soDon || `Đơn #${d.id}`}</td>
+                            <td className="p-2">{d.loaiCapLai === "CAP_PHO_BAN" ? "Phó bản" : "Cấp lại"}</td>
+                            <td className="p-2">Lần {d.lanCapLai || 1}</td>
+                            <td className="p-2">{d.ngayNopYeuCau ? dayjs(d.ngayNopYeuCau).format("DD/MM/YYYY") : "—"}</td>
+                            <td className="p-2">{st === 1 ? "✅ Chấp thuận" : st === 2 ? "❌ Từ chối" : "⏳ Chờ duyệt"}</td>
+                            <td className="p-2 text-right">
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/gcn_cl_nh_vn_detail/${d.id}`)}
+                                className="text-blue-600 underline"
+                              >
+                                Xem chi tiết
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Các nút hành động */}
         <div className="flex justify-center mt-8 gap-4 flex-wrap">
@@ -172,31 +369,40 @@ function GCN_NH_VNDetail() {
           )}
         </div>
 
-        <div className="mt-6 pt-4 border-t border-gray-200">
-          <div className="flex flex-wrap gap-4 items-center justify-center">
-            <button
-              type="button"
-              onClick={() => navigate(`/gcn_cq_nh_vn_add/${id}`)}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2 rounded-lg shadow-sm transition-colors flex items-center gap-2"
-            >
-              <span>Chuyển quyền sở hữu</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(`/gcn_gh_nh_vn_add/${id}`)}
-              className="bg-teal-600 hover:bg-teal-700 text-white font-medium px-4 py-2 rounded-lg shadow-sm transition-colors flex items-center gap-2"
-            >
-              <span>Thêm mới đơn gia hạn</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(`/gcn_sd_nh_vn_add/${id}`)}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-4 py-2 rounded-lg shadow-sm transition-colors flex items-center gap-2"
-            >
-              <span>Thêm mới đơn sửa đổi</span>
-            </button>
+        {Number(data.bangGoc) !== 1 && (
+          <div className="mt-6 pt-4 border-t border-gray-200">
+            <div className="flex flex-wrap gap-4 items-center justify-center">
+              <button
+                type="button"
+                onClick={() => navigate(`/gcn_cq_nh_vn_add/${id}`)}
+                className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2 rounded-lg shadow-sm transition-colors flex items-center gap-2"
+              >
+                <span>Thêm mới đơn chuyển nhượng</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(`/gcn_gh_nh_vn_add/${id}`)}
+                className="bg-teal-600 hover:bg-teal-700 text-white font-medium px-4 py-2 rounded-lg shadow-sm transition-colors flex items-center gap-2"
+              >
+                <span>Thêm mới đơn gia hạn</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(`/gcn_sd_nh_vn_add/${id}`)}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-4 py-2 rounded-lg shadow-sm transition-colors flex items-center gap-2"
+              >
+                <span>Thêm mới đơn sửa đổi</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(`/gcn_cl_nh_vn_add/${id}`)}
+                className="bg-amber-600 hover:bg-amber-700 text-white font-medium px-4 py-2 rounded-lg shadow-sm transition-colors flex items-center gap-2"
+              >
+                <span>Thêm mới đơn cấp lại</span>
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         <Modal
           title="⚖️ Cập nhật kết quả xét duyệt của Cục SHTT"
@@ -232,16 +438,39 @@ function GCN_NH_VNDetail() {
               </Radio.Group>
 
               {Number(quickApproveStatus) === 1 && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Ngày ghi nhận
-                  </label>
-                  <DatePicker
-                    value={quickApproveDate ? dayjs(quickApproveDate) : null}
-                    onChange={(d) => setQuickApproveDate(d ? d.format("YYYY-MM-DD") : null)}
-                    format="DD/MM/YYYY"
-                    className="w-full"
-                  />
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Ngày ghi nhận
+                    </label>
+                    <DatePicker
+                      value={quickApproveDate ? dayjs(quickApproveDate) : null}
+                      onChange={(d) => setQuickApproveDate(d ? d.format("YYYY-MM-DD") : null)}
+                      format="DD/MM/YYYY"
+                      className="w-full"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Số quyết định
+                    </label>
+                    <Input
+                      value={quickSoQuyetDinh}
+                      onChange={(e) => setQuickSoQuyetDinh(e.target.value)}
+                      placeholder="Số QĐ"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Ngày quyết định
+                    </label>
+                    <DatePicker
+                      value={quickNgayQuyetDinh ? dayjs(quickNgayQuyetDinh) : null}
+                      onChange={(d) => setQuickNgayQuyetDinh(d ? d.format("YYYY-MM-DD") : null)}
+                      format="DD/MM/YYYY"
+                      className="w-full"
+                    />
+                  </div>
                 </div>
               )}
 
@@ -259,6 +488,16 @@ function GCN_NH_VNDetail() {
                     />
                   </div>
                   <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Số quyết định (nếu có)
+                    </label>
+                    <Input
+                      value={quickSoQuyetDinh}
+                      onChange={(e) => setQuickSoQuyetDinh(e.target.value)}
+                      placeholder="Số QĐ từ chối"
+                    />
+                  </div>
+                  <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Lý do từ chối
                     </label>

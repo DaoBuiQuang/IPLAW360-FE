@@ -49,7 +49,7 @@ function FormHoSo({
         { value: "2", label: "Cấp bằng" },
         { value: "3", label: "Từ chối" },
         { value: "4", label: "Rút đơn" },
-        { value: "6", label: "Ngừng theo đuổi" },
+        { value: "6", label: "Không theo đuổi" },
         { value: "5", label: "Đóng đơn" }
     ];
     const isFormValid =
@@ -511,8 +511,8 @@ function FormHoSo({
                 </div>
                 <div>
                     <label className="block text-gray-700 text-left">
-                        Trạng thái đơn (trangThaiVuViec)
-                        <span className="text-red-500">*</span>
+                        Trạng thái đơn
+                        {!laDonTiepNhan && <span className="text-red-500">*</span>}
                     </label>
 
                     <Select

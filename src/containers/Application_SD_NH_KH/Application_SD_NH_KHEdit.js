@@ -31,6 +31,8 @@ function Application_SD_NH_KHEdit() {
   const [trangThaiDuyet, setTrangThaiDuyet] = useState(0);
   const [ngayTuChoi, setNgayTuChoi] = useState(null);
   const [lyDoTuChoi, setLyDoTuChoi] = useState("");
+  const [soQuyetDinh, setSoQuyetDinh] = useState("");
+  const [ngayQuyetDinh, setNgayQuyetDinh] = useState(null);
   const [moTaSuaDoi, setMoTaSuaDoi] = useState("");
   const [suaDoiDaiDien, setSuaDoiDaiDien] = useState(false);
   const [ndSuaDoiDaiDien, setNdSuaDoiDaiDien] = useState("");
@@ -49,6 +51,8 @@ function Application_SD_NH_KHEdit() {
   const [maUyQuyen, setMaUyQuyen] = useState(null);
   const [idGUQ, setIdGUQ] = useState(null);
   const [idKhachHang, setIdKhachHang] = useState(null);
+  const [khongTheoDuoiDonGoc, setKhongTheoDuoiDonGoc] = useState(false);
+  const [khongCoDonGocIPAC, setKhongCoDonGocIPAC] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -75,6 +79,8 @@ function Application_SD_NH_KHEdit() {
         setDuocGhiNhanSuaDoi(st === 1);
         setNgayTuChoi(r.ngayTuChoi || null);
         setLyDoTuChoi(r.lyDoTuChoi || "");
+        setSoQuyetDinh(r.soQuyetDinh || "");
+        setNgayQuyetDinh(r.ngayQuyetDinh || null);
         setMoTaSuaDoi(r.moTa || "");
         setSuaDoiDaiDien(Boolean(r.suaDoiDaiDien));
         setNdSuaDoiDaiDien(r.ndSuaDoiDaiDien || "");
@@ -99,6 +105,8 @@ function Application_SD_NH_KHEdit() {
         setMaUyQuyen(r.maUyQuyen ?? dl.maUyQuyen ?? null);
         setIdGUQ(r.idGUQ ?? dl.idGUQ ?? null);
         setIdKhachHang(r.donGoc?.idKhachHang || null);
+        setKhongTheoDuoiDonGoc(Boolean(r.khongTheoDuoiDonGoc));
+        setKhongCoDonGocIPAC(Boolean(r.khongCoDonGocIPAC));
       } catch (e) {
         showError("Thất bại", "Không tải được thông tin tờ khai sửa đổi.", e);
       } finally {
@@ -152,6 +160,8 @@ function Application_SD_NH_KHEdit() {
           giayUyQuyenGoc,
           maUyQuyen,
           idGUQ,
+          khongTheoDuoiDonGoc: khongCoDonGocIPAC ? false : Boolean(khongTheoDuoiDonGoc),
+          khongCoDonGocIPAC: Boolean(khongCoDonGocIPAC),
         });
       }
 
@@ -164,9 +174,16 @@ function Application_SD_NH_KHEdit() {
           ngayGhiNhanSuaDoi: s === 1 ? ngayGhiNhanSuaDoi : null,
           ngayTuChoi: s === 2 ? ngayTuChoi : null,
           lyDoTuChoi: s === 2 ? lyDoTuChoi : null,
+          soQuyetDinh: s === 0 ? null : (soQuyetDinh?.trim() || null),
+          ngayQuyetDinh: s === 0 ? null : (ngayQuyetDinh || null),
         });
       } else if (locked) {
         data.ngayGhiNhanSuaDoi = ngayGhiNhanSuaDoi;
+        data.soQuyetDinh = soQuyetDinh?.trim() || null;
+        data.ngayQuyetDinh = ngayQuyetDinh || null;
+      } else if (Number(trangThaiDuyet) === 2) {
+        data.soQuyetDinh = soQuyetDinh?.trim() || null;
+        data.ngayQuyetDinh = ngayQuyetDinh || null;
       }
 
       await callAPI({ method: "post", endpoint: "/application_sd_nh_kh/update", data });
@@ -210,6 +227,41 @@ function Application_SD_NH_KHEdit() {
         )}
 
         <Spin spinning={loading} tip="Đang tải..." size="large">
+          <div className="mb-4 p-3 rounded-lg border border-amber-200 bg-amber-50/60 text-left">
+            {khongCoDonGocIPAC ? (
+              <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={khongCoDonGocIPAC}
+                  disabled={locked}
+                  onChange={(e) => setKhongCoDonGocIPAC(e.target.checked)}
+                  className="h-4 w-4 mt-0.5 accent-[#009999]"
+                />
+                <span className="text-sm font-medium text-gray-800">
+                  Đây là đơn sửa đổi, không có đơn đăng ký gốc do IPAC quản lý
+                  <span className="block text-xs font-normal text-gray-500">
+                    Khi tờ khai được chấp thuận, hệ thống chỉ ghi nhận kết quả và không sinh đơn đăng ký mới.
+                  </span>
+                </span>
+              </label>
+            ) : (
+              <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={khongTheoDuoiDonGoc}
+                  disabled={locked}
+                  onChange={(e) => setKhongTheoDuoiDonGoc(e.target.checked)}
+                  className="h-4 w-4 mt-0.5 accent-[#009999]"
+                />
+                <span className="text-sm font-medium text-gray-800">
+                  Không theo đuổi / Không còn là đại diện SHTT của đơn đăng ký gốc
+                  <span className="block text-xs font-normal text-gray-500">
+                    Khi tờ khai được chấp thuận, đơn kế thừa mới sẽ giữ trạng thái “Không theo đuổi”.
+                  </span>
+                </span>
+              </label>
+            )}
+          </div>
           <FormSuaDoi
             isEditOnly={locked}
             ngayYeuCau={ngayYeuCau}
@@ -228,6 +280,10 @@ function Application_SD_NH_KHEdit() {
             setNgayTuChoi={setNgayTuChoi}
             lyDoTuChoi={lyDoTuChoi}
             setLyDoTuChoi={setLyDoTuChoi}
+            soQuyetDinh={soQuyetDinh}
+            setSoQuyetDinh={setSoQuyetDinh}
+            ngayQuyetDinh={ngayQuyetDinh}
+            setNgayQuyetDinh={setNgayQuyetDinh}
             moTaSuaDoi={moTaSuaDoi}
             setMoTaSuaDoi={setMoTaSuaDoi}
             suaDoiDaiDien={suaDoiDaiDien}

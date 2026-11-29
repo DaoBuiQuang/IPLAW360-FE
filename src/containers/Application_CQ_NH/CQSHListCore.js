@@ -7,6 +7,8 @@ import { useSelector } from "react-redux";
 import { DatePicker, Modal, Spin, Pagination, Radio, Input } from "antd";
 import { useTranslation } from "react-i18next";
 import SearchCreatableSelect from "../../components/commom/SearchCreatableSelect";
+import CreateFollowUpAppModal from "../../components/commom/CreateFollowUpAppModal";
+import { openTraineeRequestModal } from "../../utils/traineeRequestHelper";
 import { showInfo, showSuccess, showError } from "../../components/commom/Notification";
 
 const renderDeadlineCell = (hanTraLoi, st) => {
@@ -66,6 +68,7 @@ function CQSHListCore({ country = "VN" }) {
 
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [recordToDelete, setRecordToDelete] = useState(null);
+    const [showCreateModal, setShowCreateModal] = useState(false);
 
     const [approvalModalOpen, setApprovalModalOpen] = useState(false);
     const [approvalRecord, setApprovalRecord] = useState(null);
@@ -74,6 +77,8 @@ function CQSHListCore({ country = "VN" }) {
     const [approvalDate, setApprovalDate] = useState(dayjs().format("YYYY-MM-DD"));
     const [rejectDate, setRejectDate] = useState(dayjs().format("YYYY-MM-DD"));
     const [rejectReason, setRejectReason] = useState("");
+    const [approvalSoQuyetDinh, setApprovalSoQuyetDinh] = useState("");
+    const [approvalNgayQuyetDinh, setApprovalNgayQuyetDinh] = useState(null);
     const [approvalNote, setApprovalNote] = useState("");
     const [submittingApproval, setSubmittingApproval] = useState(false);
 
@@ -237,6 +242,10 @@ function CQSHListCore({ country = "VN" }) {
             item.ngayTuChoi ? dayjs(item.ngayTuChoi).format("YYYY-MM-DD") : dayjs().format("YYYY-MM-DD")
         );
         setRejectReason(item.lyDoTuChoi || "");
+        setApprovalSoQuyetDinh(item.soQuyetDinh || "");
+        setApprovalNgayQuyetDinh(
+            item.ngayQuyetDinh ? dayjs(item.ngayQuyetDinh).format("YYYY-MM-DD") : null
+        );
         setApprovalNote(item.moTa || item.noiDung || "");
         setApprovalModalOpen(true);
     };
@@ -263,6 +272,8 @@ function CQSHListCore({ country = "VN" }) {
                     ngayGhiNhanCQ: st === 1 ? approvalDate : null,
                     ngayTuChoi: st === 2 ? rejectDate : null,
                     lyDoTuChoi: st === 2 ? rejectReason : null,
+                    soQuyetDinh: st === 0 ? null : (approvalSoQuyetDinh.trim() || null),
+                    ngayQuyetDinh: st === 0 ? null : (approvalNgayQuyetDinh || null),
                     moTa: approvalNote,
                 },
             });
@@ -300,7 +311,7 @@ function CQSHListCore({ country = "VN" }) {
     const trangThaiDuyetOptions = [
         { value: 0, label: "⏳ Chưa chấp thuận" },
         { value: 1, label: "✅ Được chấp thuận" },
-        { value: 2, label: "❌ Từ chối" },
+        { value: 2, label: "❌ Từ chối cuối cùng" },
     ];
 
     const loaiThayDoiOptions = [
@@ -349,12 +360,7 @@ function CQSHListCore({ country = "VN" }) {
                         </button>
                         <button
                             type="button"
-                            onClick={() =>
-                                showInfo(
-                                    "Thông báo",
-                                    "Vui lòng chọn Chuyển quyền sở hữu trong trang Thông tin Đơn đăng ký."
-                                )
-                            }
+                            onClick={() => setShowCreateModal(true)}
                             className="bg-[#009999] hover:bg-[#007a7a] text-white px-5 py-3 rounded-lg shadow-md transition"
                         >
                             Thêm mới
@@ -535,7 +541,7 @@ function CQSHListCore({ country = "VN" }) {
                                                     )}
                                                     {st === 2 && (
                                                         <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-red-100 text-red-700 border border-red-300">
-                                                            ❌ Từ chối
+                                                            ❌ Từ chối cuối cùng
                                                         </span>
                                                     )}
                                                     {st === 2 && item.lyDoTuChoi && (
@@ -635,6 +641,27 @@ function CQSHListCore({ country = "VN" }) {
                                                             </button>
                                                         </>
                                                     )}
+                                                    {role === "trainee" && (
+                                                        <button
+                                                            className="px-2.5 py-1 bg-amber-100 text-amber-700 rounded-md hover:bg-amber-200"
+                                                            onClick={() =>
+                                                                openTraineeRequestModal({
+                                                                    actionType: "DELETE",
+                                                                    moduleName: isKH ? "CQSH_NH_KH" : "CQSH_NH_VN",
+                                                                    targetId: String(recId),
+                                                                    targetLabel: `Đơn CQSH ${country}: ${item.soDonCQ || item.soDon || item.soDonGoc || recId}`,
+                                                                    requestPayload: {
+                                                                        endpoint: `${apiPrefix}/delete`,
+                                                                        method: "post",
+                                                                        body: { id: recId },
+                                                                    },
+                                                                })
+                                                            }
+                                                            title="Gửi yêu cầu xóa lên Admin"
+                                                        >
+                                                            🗑️
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </td>
                                         </tr>
@@ -711,32 +738,38 @@ function CQSHListCore({ country = "VN" }) {
                         </div>
 
                         <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Số đơn chuyển quyền sở hữu
+                            </label>
+                            <Input
+                                value={approvalSoDon}
+                                onChange={(e) => setApprovalSoDon(e.target.value)}
+                                disabled={Number(approvalStatus) === 2}
+                                placeholder="Nhập số đơn chuyển quyền sở hữu (CĐxxxx)"
+                            />
+                        </div>
+
+                        <div>
                             <label className="block font-medium text-gray-700 mb-2">
                                 Trạng thái xét duyệt của Cục SHTT:
                             </label>
                             <Radio.Group
                                 value={Number(approvalStatus)}
-                                onChange={(e) => setApprovalStatus(Number(e.target.value))}
+                                onChange={(e) => {
+                                    const val = Number(e.target.value);
+                                    setApprovalStatus(val);
+                                    if (val === 2) setApprovalSoDon("");
+                                }}
                                 className="flex flex-col gap-2"
                             >
                                 <Radio value={0}>⏳ Chưa chấp thuận</Radio>
                                 <Radio value={1}>✅ Được chấp thuận</Radio>
-                                <Radio value={2}>❌ Từ chối</Radio>
+                                <Radio value={2}>❌ Từ chối cuối cùng</Radio>
                             </Radio.Group>
                         </div>
 
                         {Number(approvalStatus) === 1 && (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                                        Số đơn ghi nhận chuyển giao
-                                    </label>
-                                    <Input
-                                        value={approvalSoDon}
-                                        onChange={(e) => setApprovalSoDon(e.target.value)}
-                                        placeholder="Nhập số đơn ghi nhận (CĐxxxx)"
-                                    />
-                                </div>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">
                                         Ngày ghi nhận chuyển quyền sở hữu
@@ -748,13 +781,34 @@ function CQSHListCore({ country = "VN" }) {
                                         className="w-full"
                                     />
                                 </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Số quyết định
+                                    </label>
+                                    <Input
+                                        value={approvalSoQuyetDinh}
+                                        onChange={(e) => setApprovalSoQuyetDinh(e.target.value)}
+                                        placeholder="Số QĐ"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Ngày quyết định
+                                    </label>
+                                    <DatePicker
+                                        value={approvalNgayQuyetDinh ? dayjs(approvalNgayQuyetDinh) : null}
+                                        onChange={(d) => setApprovalNgayQuyetDinh(d ? d.format("YYYY-MM-DD") : null)}
+                                        format="DD/MM/YYYY"
+                                        className="w-full"
+                                    />
+                                </div>
                             </div>
                         )}
 
                         {Number(approvalStatus) === 2 && (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Ngày từ chối</label>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Ngày từ chối cuối cùng</label>
                                     <DatePicker
                                         value={rejectDate ? dayjs(rejectDate) : null}
                                         onChange={(d) => setRejectDate(d ? d.format("YYYY-MM-DD") : null)}
@@ -764,12 +818,33 @@ function CQSHListCore({ country = "VN" }) {
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                                        Lý do từ chối
+                                        Số quyết định (nếu có)
+                                    </label>
+                                    <Input
+                                        value={approvalSoQuyetDinh}
+                                        onChange={(e) => setApprovalSoQuyetDinh(e.target.value)}
+                                        placeholder="Số QĐ từ chối"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Ngày quyết định
+                                    </label>
+                                    <DatePicker
+                                        value={approvalNgayQuyetDinh ? dayjs(approvalNgayQuyetDinh) : null}
+                                        onChange={(d) => setApprovalNgayQuyetDinh(d ? d.format("YYYY-MM-DD") : null)}
+                                        format="DD/MM/YYYY"
+                                        className="w-full"
+                                    />
+                                </div>
+                                <div className="md:col-span-3">
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Lý do từ chối cuối cùng
                                     </label>
                                     <Input
                                         value={rejectReason}
                                         onChange={(e) => setRejectReason(e.target.value)}
-                                        placeholder="Nhập lý do Cục từ chối"
+                                        placeholder="Nhập lý do từ chối cuối cùng"
                                     />
                                 </div>
                             </div>
@@ -801,6 +876,13 @@ function CQSHListCore({ country = "VN" }) {
             >
                 <p>Bạn có chắc chắn muốn xóa tờ khai chuyển quyền sở hữu này không?</p>
             </Modal>
+
+            <CreateFollowUpAppModal
+                open={showCreateModal}
+                onClose={() => setShowCreateModal(false)}
+                flowType="CQ"
+                country={country}
+            />
         </div>
     );
 }

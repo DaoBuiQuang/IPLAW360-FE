@@ -524,7 +524,10 @@ function Application_TD_NH_VNList() {
             </button>
             <button
               type="button"
-              onClick={() => showInfo("Thông báo", "Vui lòng tách đơn trong danh sách Đơn đăng ký.")}
+              onClick={() => {
+                showInfo("Thông báo", "Vui lòng tách đơn trong danh sách Đơn đăng ký.");
+                navigate("/applicationlist");
+              }}
               className="bg-[#009999] hover:bg-[#007a7a] text-white px-5 py-3 rounded-lg shadow-md transition"
             >
               Thêm mới

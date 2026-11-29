@@ -193,7 +193,18 @@ function PowerOfAttorneyEdit() {
                                           .find((x) => x.value === idKhachHang)
                                     : null
                             }
-                            onChange={(v) => setIdKhachHang(v?.value || null)}
+                            onChange={(v) => {
+                                const newId = v?.value || null;
+                                setIdKhachHang(newId);
+                                if (newId) {
+                                    const kh = customers.find(
+                                        (c) => String(c.id) === String(newId)
+                                    );
+                                    setIdDoiTac(kh?.idDoiTac || null);
+                                } else {
+                                    setIdDoiTac(null);
+                                }
+                            }}
                             className="w-full mt-1 rounded-lg text-left"
                             placeholder="Chọn khách hàng"
                         />

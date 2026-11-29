@@ -77,7 +77,8 @@ function CaseTypeList() {
 
 
       </div>
-      <table className="w-full border-collapse bg-white text-sm mt-4 overflow-hidden rounded-lg border shadow">
+      <div className="overflow-x-auto mt-4 rounded-lg border shadow">
+        <table className="w-full border-collapse bg-white text-sm overflow-hidden rounded-lg border shadow">
         <thead>
           <tr className=" text-[#667085] text-center font-normal">
             <th className="p-2 text-table">STT</th>
@@ -129,6 +130,7 @@ function CaseTypeList() {
           ))}
         </tbody>
       </table>
+      </div>
       <Modal
         title="Xác nhận xóa"
         open={showDeleteModal}

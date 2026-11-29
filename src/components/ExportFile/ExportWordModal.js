@@ -6,6 +6,11 @@ import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
 import ImageModule from "docxtemplater-image-module-free";
 import { showError } from "../commom/Notification";
+import {
+  isTraineeRestrictedHere,
+  openTraineeRequestModal,
+  tryConsumeApprovedExport,
+} from "../../utils/traineeRequestHelper";
 
 const templates = [
   { label: "FORM-CVBS-GiayUyQuyen", value: "/template/FORM-CVBS-GiayUyQuyen.docx" },
@@ -20,6 +25,28 @@ function ExportWordModal({ data, fileName = "export", open, onClose }) {
   const [customFile, setCustomFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const handlePrint = async () => {
+    if (isTraineeRestrictedHere()) {
+      const pathname = typeof window !== "undefined" ? window.location.pathname : "";
+      const targetLabel = `${fileName}.docx`;
+      const check = await tryConsumeApprovedExport({
+        moduleName: pathname,
+        targetLabel,
+      });
+      if (!check.allowed) {
+        openTraineeRequestModal({
+          actionType: "EXPORT",
+          moduleName: pathname || "WORD_EXPORT",
+          targetLabel,
+          requestPayload: {
+            exportKind: "WORD",
+            fileName,
+            template: selectedTemplate,
+            path: pathname,
+          },
+        });
+        return;
+      }
+    }
     try {
       setLoading(true);
       let arrayBuffer;

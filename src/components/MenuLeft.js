@@ -1,21 +1,25 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   PieChart, Users, Briefcase, Handshake, Globe, UserCheck,
   FileText, Settings, Tag, ShoppingCart, LayoutDashboard,
   Key, User, ChevronDown, ChevronUp, DollarSign, Search, FileSignature, BarChart3, Stamp, Timer, Calendar,
-  FolderKanban, Shield
+  FolderKanban, Shield, ClipboardCheck
 } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
 import { openPath, setOpenAtLevel } from "../features/uiSlice";
-import { isTimesheetOnlyRole, TIMESHEET_HOME } from "../features/accountRoles";
+import { isTimesheetOnlyRole, isTraineeRole, isAdminRole, TIMESHEET_HOME } from "../features/accountRoles";
+import callAPI from "../utils/api";
 import logoweb from "../assets/image/logo-web-big.jpg";
 
 function MenuLeft() {
   const location = useLocation();
   const role = useSelector((state) => state.auth.role);
   const timesheetOnly = isTimesheetOnlyRole(role);
+  const isTrainee = isTraineeRole(role);
+  const isAdmin = isAdminRole(role);
+  const [traineePendingCount, setTraineePendingCount] = useState(0);
   const { t } = useTranslation();
 
   // ✅ Dùng Redux thay cho useState
@@ -24,6 +28,27 @@ function MenuLeft() {
   useEffect(() => {
     if (timesheetOnly) dispatch(openPath({ path: [{ parent: "root", key: "timesheet" }] }));
   }, [dispatch, timesheetOnly]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    let active = true;
+    const fetchPending = async () => {
+      try {
+        const res = await callAPI({ method: "get", endpoint: "/trainee-requests/pending-count" });
+        if (active) setTraineePendingCount(Number(res?.pendingCount || 0));
+      } catch {
+        // Im lặng nếu BE chưa sẵn sàng
+      }
+    };
+    fetchPending();
+    const timer = setInterval(fetchPending, 60000);
+    window.addEventListener("trainee:requests-updated", fetchPending);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener("trainee:requests-updated", fetchPending);
+    };
+  }, [isAdmin]);
 
   const navLinkClass = ({ isActive }) =>
     `flex items-center space-x-2 p-2 rounded-lg w-full transition 
@@ -50,8 +75,10 @@ function MenuLeft() {
       location.pathname.startsWith("/gcn_sd_nh_vn") ||
       location.pathname.startsWith("/gcn_cq_nh_vn") ||
       location.pathname.startsWith("/gcn_gh_nh_vn") ||
+      location.pathname.startsWith("/gcn_cl_nh_vn") ||
       location.pathname.startsWith("/application_gh_nh_vn") ||
-      location.pathname.startsWith("/application_sd_gcn_nh_vn"));
+      location.pathname.startsWith("/application_sd_gcn_nh_vn") ||
+      location.pathname.startsWith("/application_cl_gcn_nh_vn"));
 
   const isDonDangKyKHOpen =
     !location.pathname.includes("report") &&
@@ -250,7 +277,7 @@ function MenuLeft() {
                   <li>
                     <NavLink to="/gcn_nhlist" className={navLinkClass}>
                       <FileText size={14} />
-                      <span className="text-left w-full">Giấy chứng nhận(văn bằng)</span>
+                      <span className="text-left w-full">Giấy chứng nhận (Văn bằng)</span>
                     </NavLink>
                     {isGcnVNOpen && (
                       <ul className="ml-5 mt-1 space-y-1">
@@ -270,6 +297,12 @@ function MenuLeft() {
                           <NavLink to="/gcn_cq_nh_vnlist" className={navLinkClass}>
                             <FileText size={14} />
                             <span className="text-left w-full">Đơn chuyển nhượng GCN</span>
+                          </NavLink>
+                        </li>
+                        <li>
+                          <NavLink to="/application_cl_gcn_nh_vnlist" className={navLinkClass}>
+                            <FileText size={14} />
+                            <span className="text-left w-full">Đơn cấp lại GCN</span>
                           </NavLink>
                         </li>
                       </ul>
@@ -423,7 +456,7 @@ function MenuLeft() {
                   <li>
                     <NavLink to="/gcn_nh_camlist" className={navLinkClass}>
                       <FileText size={14} />
-                      <span className="text-left w-full">Giấy chứng nhận(văn bằng)</span>
+                      <span className="text-left w-full">Giấy chứng nhận (Văn bằng)</span>
                     </NavLink>
                     {isGcnKHOpen && (
                       <ul className="ml-5 mt-1 space-y-1">
@@ -659,6 +692,19 @@ function MenuLeft() {
                       <span className="text-left w-full">Tài khoản</span>
                     </NavLink>
                   </li>
+                  <li>
+                    <NavLink to="/trainee-management" className={navLinkClass}>
+                      <ClipboardCheck size={14} />
+                      <span className="text-left w-full flex items-center justify-between">
+                        <span>Quản lý TTS</span>
+                        {traineePendingCount > 0 && (
+                          <span className="ml-2 px-1.5 py-0.5 text-[11px] font-bold bg-red-500 text-white rounded-full leading-none">
+                            {traineePendingCount}
+                          </span>
+                        )}
+                      </span>
+                    </NavLink>
+                  </li>
                 </>
               )}
             </>
@@ -671,6 +717,14 @@ function MenuLeft() {
             "Quản trị",
             (open) => <User size={16} color={open ? "#009999" : undefined} />,
             <>
+              {isTrainee && (
+                <li>
+                  <NavLink to="/trainee/my-requests" className={navLinkClass}>
+                    <ClipboardCheck size={14} />
+                    <span className="text-left w-full">Yêu cầu của tôi</span>
+                  </NavLink>
+                </li>
+              )}
               <li>
                 <NavLink to="/changepassword" className={navLinkClass}>
                   <Key size={14} />

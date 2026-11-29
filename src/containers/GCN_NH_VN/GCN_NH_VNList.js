@@ -7,6 +7,14 @@ import { useTranslation } from "react-i18next";
 import { Modal, Pagination } from "antd";
 import dayjs from "dayjs";
 import SearchCreatableSelect from "../../components/commom/SearchCreatableSelect";
+import { exportToExcel } from "../../components/ExportFile/ExportExcel";
+import GcnScanPreviewModal, { fetchGcnScanImage } from "../../components/commom/GcnScanPreviewModal";
+import {
+  TINH_TRANG_PHAP_LY_OPTIONS,
+  getTinhTrangPhapLyLabel,
+  getTinhTrangPhapLyBadgeClass,
+  GCN_VN_DEADLINE_FILTER_OPTIONS,
+} from "../../constants/gcnVnConstants";
 
 const FILTER_STORAGE_KEY_GCN_VN = "gcnNhVnListFilters";
 const STATE_STORAGE_KEY_GCN_VN = "gcnNhVnListState";
@@ -30,6 +38,38 @@ function GCN_NH_VNList() {
   const [customerOptions, setCustomerOptions] = useState([]);
   const [partnerOptions, setPartnerOptions] = useState([]);
   const [brandOptions, setBrandOptions] = useState([]);
+  const [staffOptions, setStaffOptions] = useState([]);
+
+  const [selectedTinhTrangPhapLy, setSelectedTinhTrangPhapLy] = useState(null);
+  const [selectedMaNguoiTiepNhan, setSelectedMaNguoiTiepNhan] = useState(null);
+  const [selectedDeadlineFilter, setSelectedDeadlineFilter] = useState(null);
+  const [selectedChiDinhNV, setSelectedChiDinhNV] = useState(null);
+
+  const [scanModalOpen, setScanModalOpen] = useState(false);
+  const [scanImageSrc, setScanImageSrc] = useState(null);
+  const [scanTarget, setScanTarget] = useState(null);
+  const [loadingScan, setLoadingScan] = useState(false);
+
+  const handleOpenScan = async (gcn) => {
+    setScanTarget(gcn);
+    setScanModalOpen(true);
+    const inlineImg = gcn.anhBang || gcn.linkScan;
+    if (inlineImg) {
+      setScanImageSrc(inlineImg);
+      setLoadingScan(false);
+      return;
+    }
+    setScanImageSrc(null);
+    setLoadingScan(true);
+    try {
+      const img = await fetchGcnScanImage({ id: gcn.id, isCam: false });
+      setScanImageSrc(img);
+    } catch (err) {
+      console.error("Lỗi tải ảnh scan GCN VN:", err);
+    } finally {
+      setLoadingScan(false);
+    }
+  };
 
   const soBangSearchOptions = React.useMemo(() => {
     const list = [];
@@ -89,6 +129,22 @@ function GCN_NH_VNList() {
         overrideFilters && overrideFilters.brandName !== undefined
           ? overrideFilters.brandName
           : brandName;
+      const ttp =
+        overrideFilters && overrideFilters.tinhTrangPhapLy !== undefined
+          ? overrideFilters.tinhTrangPhapLy
+          : selectedTinhTrangPhapLy;
+      const ntn =
+        overrideFilters && overrideFilters.maNguoiTiepNhan !== undefined
+          ? overrideFilters.maNguoiTiepNhan
+          : selectedMaNguoiTiepNhan;
+      const dl =
+        overrideFilters && overrideFilters.deadlineFilter !== undefined
+          ? overrideFilters.deadlineFilter
+          : selectedDeadlineFilter;
+      const cdnv =
+        overrideFilters && overrideFilters.laBangChiDinhNghiepVu !== undefined
+          ? overrideFilters.laBangChiDinhNghiepVu
+          : selectedChiDinhNV;
 
       const response = await callAPI({
         method: "post",
@@ -98,6 +154,11 @@ function GCN_NH_VNList() {
           customerName: cn,
           partnerName: pn,
           brandName: bn,
+          tinhTrangPhapLy: ttp || undefined,
+          maNguoiTiepNhan: ntn || undefined,
+          deadlineFilter: dl || undefined,
+          laBangChiDinhNghiepVu:
+            cdnv !== null && cdnv !== undefined && cdnv !== "" ? cdnv : undefined,
           // nếu API có filter maQuocGia thì thêm countryCode ở đây
           pageSize: size,
           pageIndex: page,
@@ -128,11 +189,21 @@ function GCN_NH_VNList() {
 
   const fetchFilterOptions = async () => {
     try {
-      const [custRes, partnerRes, brandRes] = await Promise.allSettled([
+      const [custRes, partnerRes, brandRes, staffRes] = await Promise.allSettled([
         callAPI({ method: "post", endpoint: "/customers/by-name", data: {} }),
         callAPI({ method: "post", endpoint: "/partner/all", data: {} }),
         callAPI({ method: "post", endpoint: "/brand/shortlist", data: {} }),
+        callAPI({ method: "post", endpoint: "/staff/basiclist", data: {} }),
       ]);
+      if (staffRes.status === "fulfilled") {
+        const raw = Array.isArray(staffRes.value) ? staffRes.value : staffRes.value?.data || [];
+        setStaffOptions(
+          raw.map((s) => ({
+            value: s.maNhanSu,
+            label: `${s.hoTen || s.maNhanSu}${s.maNhanSu ? ` (${s.maNhanSu})` : ""}`,
+          }))
+        );
+      }
       if (custRes.status === "fulfilled") {
         const raw = Array.isArray(custRes.value) ? custRes.value : custRes.value?.data || [];
         setCustomerOptions(
@@ -190,6 +261,14 @@ function GCN_NH_VNList() {
         setCustomerName(savedFilters.customerName || "");
         setPartnerName(savedFilters.partnerName || "");
         setBrandName(savedFilters.brandName || "");
+        setSelectedTinhTrangPhapLy(savedFilters.tinhTrangPhapLy || null);
+        setSelectedMaNguoiTiepNhan(savedFilters.maNguoiTiepNhan || null);
+        setSelectedDeadlineFilter(savedFilters.deadlineFilter || null);
+        setSelectedChiDinhNV(
+          savedFilters.laBangChiDinhNghiepVu !== undefined
+            ? savedFilters.laBangChiDinhNghiepVu
+            : null
+        );
 
         setGCN_NHS(savedState.gcn_nhs || []);
         setTotalItems(savedState.totalItems || 0);
@@ -218,6 +297,14 @@ function GCN_NH_VNList() {
           setCustomerName(savedFilters.customerName || "");
           setPartnerName(savedFilters.partnerName || "");
           setBrandName(savedFilters.brandName || "");
+          setSelectedTinhTrangPhapLy(savedFilters.tinhTrangPhapLy || null);
+          setSelectedMaNguoiTiepNhan(savedFilters.maNguoiTiepNhan || null);
+          setSelectedDeadlineFilter(savedFilters.deadlineFilter || null);
+          setSelectedChiDinhNV(
+            savedFilters.laBangChiDinhNghiepVu !== undefined
+              ? savedFilters.laBangChiDinhNghiepVu
+              : null
+          );
 
           fetchGCNs(
             savedFilters.searchTerm || "",
@@ -228,6 +315,10 @@ function GCN_NH_VNList() {
               customerName: savedFilters.customerName || "",
               partnerName: savedFilters.partnerName || "",
               brandName: savedFilters.brandName || "",
+              tinhTrangPhapLy: savedFilters.tinhTrangPhapLy || null,
+              maNguoiTiepNhan: savedFilters.maNguoiTiepNhan || null,
+              deadlineFilter: savedFilters.deadlineFilter || null,
+              laBangChiDinhNghiepVu: savedFilters.laBangChiDinhNghiepVu ?? null,
             }
           );
         } catch (e) {
@@ -254,12 +345,26 @@ function GCN_NH_VNList() {
       customerName,
       partnerName,
       brandName,
+      tinhTrangPhapLy: selectedTinhTrangPhapLy,
+      maNguoiTiepNhan: selectedMaNguoiTiepNhan,
+      deadlineFilter: selectedDeadlineFilter,
+      laBangChiDinhNghiepVu: selectedChiDinhNV,
     };
     localStorage.setItem(
       FILTER_STORAGE_KEY_GCN_VN,
       JSON.stringify(filtersToSave)
     );
-  }, [searchTerm, selectedCountry, customerName, partnerName, brandName]);
+  }, [
+    searchTerm,
+    selectedCountry,
+    customerName,
+    partnerName,
+    brandName,
+    selectedTinhTrangPhapLy,
+    selectedMaNguoiTiepNhan,
+    selectedDeadlineFilter,
+    selectedChiDinhNV,
+  ]);
 
   // Lưu list + paging vào localStorage
   useEffect(() => {
@@ -298,6 +403,10 @@ function GCN_NH_VNList() {
     setCustomerName("");
     setPartnerName("");
     setBrandName("");
+    setSelectedTinhTrangPhapLy(null);
+    setSelectedMaNguoiTiepNhan(null);
+    setSelectedDeadlineFilter(null);
+    setSelectedChiDinhNV(null);
     setPageIndex(1);
     localStorage.setItem(PAGE_STORAGE_KEY_GCN_VN, "1");
     localStorage.setItem(
@@ -308,12 +417,20 @@ function GCN_NH_VNList() {
         customerName: "",
         partnerName: "",
         brandName: "",
+        tinhTrangPhapLy: null,
+        maNguoiTiepNhan: null,
+        deadlineFilter: null,
+        laBangChiDinhNghiepVu: null,
       })
     );
     fetchGCNs("", "", 1, pageSize, {
       customerName: "",
       partnerName: "",
       brandName: "",
+      tinhTrangPhapLy: null,
+      maNguoiTiepNhan: null,
+      deadlineFilter: null,
+      laBangChiDinhNghiepVu: null,
     });
   };
 
@@ -328,7 +445,7 @@ function GCN_NH_VNList() {
     <div className="p-1 bg-gray-100 min-h-screen">
       <div className="bg-white p-4 rounded-lg shadow-md">
         <h2 className="text-2xl font-semibold text-gray-700 mb-4">
-          📌 Danh sách giấy chứng nhận (văn bằng)
+          📌 Danh sách Giấy chứng nhận Việt Nam
         </h2>
 
         {/* Hàng search chính */}
@@ -364,6 +481,45 @@ function GCN_NH_VNList() {
               Thêm mới
             </button>
             <button
+              type="button"
+              onClick={() => {
+                const exportCols = [
+                  { key: "soBang", label: "Số bằng" },
+                  { key: "soDon", label: "Số đơn gốc" },
+                  { key: "maHoSo", label: "Mã hồ sơ" },
+                  { key: "tenKhachHang", label: "Chủ bằng" },
+                  { key: "tenDoiTac", label: "Đại diện SHCN" },
+                  { key: "tenNhanHieu", label: "Tên nhãn hiệu" },
+                  { key: "dsNhomSPDV", label: "Nhóm SP/DV" },
+                  { key: "tinhTrangPhapLy", label: "Tình trạng pháp lý" },
+                  { key: "maNguoiTiepNhan", label: "Người phụ trách" },
+                  { key: "laBangChiDinhNghiepVu", label: "Chỉ định nghiệp vụ" },
+                  { key: "ngayCapBang", label: "Ngày cấp bằng" },
+                  { key: "ngayHetHanBang", label: "Ngày hết hạn bằng" },
+                  { key: "hanGiaHan", label: "Hạn gia hạn" },
+                ];
+                const rows = (gcn_nhs || []).map((item) => ({
+                  soBang: item.soBang || "",
+                  soDon: item.soDon || "",
+                  maHoSo: item.maHoSo || "",
+                  tenKhachHang: item.tenKhachHang || "",
+                  tenDoiTac: item.tenDoiTac || "",
+                  tenNhanHieu: item.tenNhanHieu || "",
+                  dsNhomSPDV: item.dsNhomSPDV || "",
+                  tinhTrangPhapLy: getTinhTrangPhapLyLabel(item.tinhTrangPhapLy),
+                  maNguoiTiepNhan: item.tenNguoiTiepNhan || item.maNguoiTiepNhan || "",
+                  laBangChiDinhNghiepVu: item.laBangChiDinhNghiepVu ? "Có" : "Không",
+                  ngayCapBang: item.ngayCapBang ? dayjs(item.ngayCapBang).format("DD/MM/YYYY") : "",
+                  ngayHetHanBang: item.ngayHetHanBang ? dayjs(item.ngayHetHanBang).format("DD/MM/YYYY") : "",
+                  hanGiaHan: item.hanGiaHan ? dayjs(item.hanGiaHan).format("DD/MM/YYYY") : "",
+                }));
+                exportToExcel(rows, exportCols, "Danh_sach_GCN_VN");
+              }}
+              className="bg-[#009999] hover:bg-[#007a7a] text-white px-5 py-3 rounded-lg shadow-md transition"
+            >
+              Xuất Excel
+            </button>
+            <button
               onClick={handleClearFilters}
               className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-5 py-3 rounded-lg shadow-md transition"
             >
@@ -372,9 +528,9 @@ function GCN_NH_VNList() {
           </div>
         </div>
 
-        {/* Hàng filter nâng cao: chủ bằng / đại diện SHCN / nhãn hiệu / quốc gia (nếu muốn) */}
-        <div className="flex flex-wrap gap-3">
-          <div className="w-full md:w-1/4">
+        {/* Hàng filter nâng cao: chủ bằng / đại diện SHCN / nhãn hiệu + BA */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-3">
+          <div>
             <label className="block text-sm font-medium text-gray-700 mb-1 text-left">
               Chủ bằng
             </label>
@@ -391,7 +547,7 @@ function GCN_NH_VNList() {
             />
           </div>
 
-          <div className="w-full md:w-1/4">
+          <div>
             <label className="block text-sm font-medium text-gray-700 mb-1 text-left">
               Đại diện SHCN
             </label>
@@ -408,7 +564,7 @@ function GCN_NH_VNList() {
             />
           </div>
 
-          <div className="w-full md:w-1/4">
+          <div>
             <label className="block text-sm font-medium text-gray-700 mb-1 text-left">
               Nhãn hiệu
             </label>
@@ -425,28 +581,112 @@ function GCN_NH_VNList() {
             />
           </div>
 
-          {/* Nếu muốn cho lọc quốc gia luôn thì mở comment này */}
-          {/* <div className="w-full md:w-1/4">
+          <div>
             <label className="block text-sm font-medium text-gray-700 mb-1 text-left">
-              Quốc gia
+              Người phụ trách
             </label>
             <Select
-              options={formatOptions(countries, "maQuocGia", "tenQuocGia")}
+              options={staffOptions}
               value={
-                selectedCountry
-                  ? formatOptions(countries, "maQuocGia", "tenQuocGia").find(
-                      (opt) => opt.value === selectedCountry
-                    )
+                selectedMaNguoiTiepNhan
+                  ? staffOptions.find((s) => s.value === selectedMaNguoiTiepNhan) || {
+                      value: selectedMaNguoiTiepNhan,
+                      label: selectedMaNguoiTiepNhan,
+                    }
                   : null
               }
-              onChange={(selectedOption) =>
-                setSelectedCountry(selectedOption?.value || "")
-              }
-              placeholder="Chọn quốc gia"
+              onChange={(opt) => {
+                const val = opt?.value || null;
+                setSelectedMaNguoiTiepNhan(val);
+                fetchGCNs(searchTerm, selectedCountry, 1, pageSize, {
+                  maNguoiTiepNhan: val,
+                });
+              }}
+              placeholder="Chọn người phụ trách"
               className="text-left"
               isClearable
             />
-          </div> */}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1 text-left">
+              Tình trạng pháp lý
+            </label>
+            <Select
+              options={TINH_TRANG_PHAP_LY_OPTIONS}
+              value={
+                selectedTinhTrangPhapLy
+                  ? TINH_TRANG_PHAP_LY_OPTIONS.find((o) => o.value === selectedTinhTrangPhapLy) || null
+                  : null
+              }
+              onChange={(opt) => {
+                const val = opt?.value || null;
+                setSelectedTinhTrangPhapLy(val);
+                fetchGCNs(searchTerm, selectedCountry, 1, pageSize, {
+                  tinhTrangPhapLy: val,
+                });
+              }}
+              placeholder="Tất cả tình trạng pháp lý"
+              className="text-left"
+              isClearable
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1 text-left">
+              Hạn gia hạn / Hết hạn
+            </label>
+            <Select
+              options={GCN_VN_DEADLINE_FILTER_OPTIONS}
+              value={
+                selectedDeadlineFilter
+                  ? GCN_VN_DEADLINE_FILTER_OPTIONS.find((o) => o.value === selectedDeadlineFilter) || null
+                  : null
+              }
+              onChange={(opt) => {
+                const val = opt?.value || null;
+                setSelectedDeadlineFilter(val);
+                fetchGCNs(searchTerm, selectedCountry, 1, pageSize, {
+                  deadlineFilter: val,
+                });
+              }}
+              placeholder="Lọc theo hạn văn bằng"
+              className="text-left"
+              isClearable
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1 text-left">
+              Phân loại chỉ định nghiệp vụ
+            </label>
+            <Select
+              options={[
+                { value: true, label: "📌 Bằng chỉ định nghiệp vụ" },
+                { value: false, label: "✅ Bằng IPAC theo đuổi" },
+              ]}
+              value={
+                selectedChiDinhNV !== null && selectedChiDinhNV !== undefined
+                  ? [
+                      { value: true, label: "📌 Bằng chỉ định nghiệp vụ" },
+                      { value: false, label: "✅ Bằng IPAC theo đuổi" },
+                    ].find((o) => o.value === selectedChiDinhNV) || null
+                  : null
+              }
+              onChange={(opt) => {
+                const val = opt ? opt.value : null;
+                setSelectedChiDinhNV(val);
+                fetchGCNs(searchTerm, selectedCountry, 1, pageSize, {
+                  laBangChiDinhNghiepVu: val,
+                });
+              }}
+              placeholder="Tất cả văn bằng"
+              className="text-left"
+              isClearable
+            />
+          </div>
         </div>
       </div>
 
@@ -532,12 +772,26 @@ function GCN_NH_VNList() {
                     )}
                     {gcn_nh.dangChuyenQuyen && (
                       <span className="inline-block px-2 py-0.5 text-xs font-semibold rounded-full border bg-orange-100 text-orange-800 border-orange-300 shadow-sm">
-                        ⏳ Đang chuyển quyền
+                        ⏳ Đang chuyển nhượng
                       </span>
                     )}
                     <span className={`inline-block px-2 py-0.5 text-xs font-medium rounded-full border ${baseBadgeClass}`}>
                       {baseText}
                     </span>
+                    {gcn_nh.tinhTrangPhapLy && gcn_nh.tinhTrangPhapLy !== "CON_HIEU_LUC" && (
+                      <span
+                        className={`inline-block px-2 py-0.5 text-[11px] font-medium rounded-full border ${getTinhTrangPhapLyBadgeClass(
+                          gcn_nh.tinhTrangPhapLy
+                        )}`}
+                      >
+                        {getTinhTrangPhapLyLabel(gcn_nh.tinhTrangPhapLy)}
+                      </span>
+                    )}
+                    {gcn_nh.laBangChiDinhNghiepVu && (
+                      <span className="inline-block px-2 py-0.5 text-[11px] font-medium rounded-full border bg-purple-50 text-purple-700 border-purple-200">
+                        📌 Chỉ định NV
+                      </span>
+                    )}
                   </div>
                 </td>
                 <td className="p-2 text-table">{gcn_nh.soDon}</td>
@@ -558,18 +812,19 @@ function GCN_NH_VNList() {
                   )}
                 </td>
                 <td className="p-2 text-table">
-                  {gcn_nh.anhBang || gcn_nh.linkScan ? (
-                    <a
-                      href={gcn_nh.anhBang || gcn_nh.linkScan}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[#009999] hover:underline font-medium inline-flex items-center gap-1"
-                      onClick={(e) => e.stopPropagation()}
+                  {gcn_nh.hasAnhBang === false ? (
+                    <span className="text-gray-400 italic">Chưa có</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="text-[#009999] hover:underline font-medium inline-flex items-center gap-1 bg-transparent border-0 p-0 cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenScan(gcn_nh);
+                      }}
                     >
                       📄 Xem scan
-                    </a>
-                  ) : (
-                    <span className="text-gray-400 italic">Chưa có</span>
+                    </button>
                   )}
                 </td>
                 <td className="p-2 text-table">{gcn_nh.dsNhomSPDV}</td>
@@ -735,6 +990,15 @@ function GCN_NH_VNList() {
           Thao tác này sẽ hủy các vụ việc và giải phóng liên kết liên quan đến giấy chứng nhận.
         </p>
       </Modal>
+
+      <GcnScanPreviewModal
+        open={scanModalOpen}
+        onClose={() => setScanModalOpen(false)}
+        title={`Ảnh scan Giấy chứng nhận - ${scanTarget?.soBang || `#${scanTarget?.id || ""}`}`}
+        imageSrc={scanImageSrc}
+        loading={loadingScan}
+        fileName={`GCN_VN_${scanTarget?.soBang || scanTarget?.id || "scan"}.png`}
+      />
     </div>
   );
 }
