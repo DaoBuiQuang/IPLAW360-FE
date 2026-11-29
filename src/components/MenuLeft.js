@@ -75,8 +75,10 @@ function MenuLeft() {
       location.pathname.startsWith("/gcn_sd_nh_vn") ||
       location.pathname.startsWith("/gcn_cq_nh_vn") ||
       location.pathname.startsWith("/gcn_gh_nh_vn") ||
+      location.pathname.startsWith("/gcn_cl_nh_vn") ||
       location.pathname.startsWith("/application_gh_nh_vn") ||
-      location.pathname.startsWith("/application_sd_gcn_nh_vn"));
+      location.pathname.startsWith("/application_sd_gcn_nh_vn") ||
+      location.pathname.startsWith("/application_cl_gcn_nh_vn"));
 
   const isDonDangKyKHOpen =
     !location.pathname.includes("report") &&
@@ -275,7 +277,7 @@ function MenuLeft() {
                   <li>
                     <NavLink to="/gcn_nhlist" className={navLinkClass}>
                       <FileText size={14} />
-                      <span className="text-left w-full">Giấy chứng nhận(văn bằng)</span>
+                      <span className="text-left w-full">Giấy chứng nhận (Văn bằng)</span>
                     </NavLink>
                     {isGcnVNOpen && (
                       <ul className="ml-5 mt-1 space-y-1">
@@ -295,6 +297,12 @@ function MenuLeft() {
                           <NavLink to="/gcn_cq_nh_vnlist" className={navLinkClass}>
                             <FileText size={14} />
                             <span className="text-left w-full">Đơn chuyển nhượng GCN</span>
+                          </NavLink>
+                        </li>
+                        <li>
+                          <NavLink to="/application_cl_gcn_nh_vnlist" className={navLinkClass}>
+                            <FileText size={14} />
+                            <span className="text-left w-full">Đơn cấp lại GCN</span>
                           </NavLink>
                         </li>
                       </ul>
@@ -448,7 +456,7 @@ function MenuLeft() {
                   <li>
                     <NavLink to="/gcn_nh_camlist" className={navLinkClass}>
                       <FileText size={14} />
-                      <span className="text-left w-full">Giấy chứng nhận(văn bằng)</span>
+                      <span className="text-left w-full">Giấy chứng nhận (Văn bằng)</span>
                     </NavLink>
                     {isGcnKHOpen && (
                       <ul className="ml-5 mt-1 space-y-1">

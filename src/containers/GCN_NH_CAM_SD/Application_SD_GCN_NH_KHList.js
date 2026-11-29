@@ -127,19 +127,20 @@ function Application_SD_GCN_NH_KHList() {
         fetchGCNs("", "", 1, pageSize, { customerName: "", partnerName: "", brandName: "" });
     };
 
-    // Hàm xử lý xóa đối tác
+    // Hàm xử lý xóa đơn sửa đổi GCN
     const handleDeletePartner = async () => {
+        if (!partnerToDelete) return;
         try {
             await callAPI({
                 method: "post",
-                endpoint: "/partner/delete",
+                endpoint: "/application_sd_gcn_nh_kh/delete",
                 data: { id: partnerToDelete },
             });
             setShowDeleteModal(false);
             setPartnerToDelete(null);
-            fetchGCNs(searchTerm, selectedCountry);
+            fetchGCNs(searchTerm, selectedCountry, pageIndex, pageSize);
         } catch (error) {
-            console.error("Lỗi khi xóa đối tác:", error);
+            console.error("Lỗi khi xóa đơn sửa đổi GCN:", error);
         }
     };
     const formatOptions = (data, valueKey, labelKey) => {
@@ -290,7 +291,7 @@ function Application_SD_GCN_NH_KHList() {
                                             <button
                                                 className="px-3 py-1 bg-red-200 text-red-600 rounded-md hover:bg-red-300"
                                                 onClick={() => {
-                                                    setPartnerToDelete(donGiaHan.gcn.id);
+                                                    setPartnerToDelete(donGiaHan.id);
                                                     setShowDeleteModal(true);
                                                 }}
                                             >
@@ -341,7 +342,7 @@ function Application_SD_GCN_NH_KHList() {
                     className: "bg-red-500 hover:bg-red-600 text-white",
                 }}
             >
-                <p>Bạn có chắc chắn muốn xóa đối tác này không?</p>
+                <p>Bạn có chắc chắn muốn xóa đơn sửa đổi GCN này không?</p>
             </Modal>
         </div>
     );

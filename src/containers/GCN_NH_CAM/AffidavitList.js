@@ -131,14 +131,14 @@ function AffidavitList() {
         try {
             await callAPI({
                 method: "post",
-                endpoint: "/partner/delete",
+                endpoint: "/affidavit/delete",
                 data: { id: partnerToDelete },
             });
             setShowDeleteModal(false);
             setPartnerToDelete(null);
             fetchGCNs(searchTerm, selectedCountry);
         } catch (error) {
-            console.error("Lỗi khi xóa đối tác:", error);
+            console.error("Lỗi khi xóa tờ khai Affidavit:", error);
         }
     };
     const formatOptions = (data, valueKey, labelKey) => {
@@ -294,7 +294,7 @@ function AffidavitList() {
                     <button
                       className="px-3 py-1 bg-red-200 text-red-600 rounded-md hover:bg-red-300"
                       onClick={() => {
-                        setPartnerToDelete(affidavit.gcn.id);
+                        setPartnerToDelete(affidavit.id);
                         setShowDeleteModal(true);
                       }}
                     >
@@ -346,7 +346,7 @@ function AffidavitList() {
                     className: "bg-red-500 hover:bg-red-600 text-white",
                 }}
             >
-                <p>Bạn có chắc chắn muốn xóa đối tác này không?</p>
+                <p>Bạn có chắc chắn muốn xóa bản ghi Affidavit này không?</p>
             </Modal>
         </div>
     );

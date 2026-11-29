@@ -708,7 +708,7 @@ function Application_SD_NH_VNDetail() {
           >
             <div className="overflow-x-auto rounded-lg border border-gray-200">
               <table className="w-full text-sm border-collapse">
-                <thead className="bg-gray-100 text-gray-700">
+                <thead className="bg-[#009999] text-white">
                   <tr>
                     <th className="p-2.5 border-b border-r w-12 text-center">Chọn</th>
                     <th className="p-2.5 border-b border-r text-left w-1/5">Hạng mục</th>
@@ -716,7 +716,7 @@ function Application_SD_NH_VNDetail() {
                     <th className="p-2.5 border-b border-r text-left w-1/4">Nội dung yêu cầu sửa đổi</th>
                     <th className="p-2.5 border-b text-left w-1/4">
                       Sau sửa đổi{" "}
-                      {st !== 1 && <span className="text-xs font-normal text-gray-400">(chưa duyệt)</span>}
+                      {st !== 1 && <span className="text-xs font-normal text-teal-100">(chưa duyệt)</span>}
                     </th>
                   </tr>
                 </thead>
@@ -897,7 +897,7 @@ function Application_SD_NH_VNDetail() {
           {/* Mục VI: Tài liệu kèm theo */}
           <Section title="(VI) Danh mục tài liệu kèm theo Đơn sửa đổi">
             <table className="w-full text-sm border border-gray-200 rounded-md overflow-hidden">
-              <thead className="bg-gray-100 text-left">
+              <thead className="bg-[#009999] text-white text-left">
                 <tr>
                   <th className="px-3 py-2 border-b">Tên tài liệu</th>
                   <th className="px-3 py-2 border-b">Trạng thái</th>
@@ -1008,28 +1008,39 @@ function Application_SD_NH_VNDetail() {
         width={600}
       >
         <div className="space-y-4">
-          <Radio.Group
-            value={Number(approvalStatus)}
-            onChange={(e) => setApprovalStatus(Number(e.target.value))}
-            className="flex flex-col gap-2"
-          >
-            <Radio value={0}>⏳ Đang chờ / Chưa chấp thuận</Radio>
-            <Radio value={1}>✅ Được chấp thuận</Radio>
-            <Radio value={2}>❌ Từ chối cuối cùng</Radio>
-          </Radio.Group>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Số đơn sửa đổi
+            </label>
+            <Input
+              value={approvalSoDon}
+              onChange={(e) => setApprovalSoDon(e.target.value)}
+              disabled={Number(approvalStatus) === 2}
+              placeholder="Nhập số đơn sửa đổi (SĐxxxx)"
+            />
+          </div>
+
+          <div>
+            <label className="block font-medium text-gray-700 mb-2">
+              Trạng thái xét duyệt của Cục SHTT:
+            </label>
+            <Radio.Group
+              value={Number(approvalStatus)}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setApprovalStatus(v);
+                if (v === 2) setApprovalSoDon("");
+              }}
+              className="flex flex-col gap-2"
+            >
+              <Radio value={0}>⏳ Đang chờ / Chưa chấp thuận</Radio>
+              <Radio value={1}>✅ Được chấp thuận</Radio>
+              <Radio value={2}>❌ Từ chối cuối cùng</Radio>
+            </Radio.Group>
+          </div>
 
           {Number(approvalStatus) === 1 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Số đơn ghi nhận sửa đổi
-                </label>
-                <Input
-                  value={approvalSoDon}
-                  onChange={(e) => setApprovalSoDon(e.target.value)}
-                  placeholder="Nhập số đơn ghi nhận (SĐxxxx)"
-                />
-              </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Ngày ghi nhận sửa đổi
@@ -1048,7 +1059,7 @@ function Application_SD_NH_VNDetail() {
                 <Input
                   value={approvalSoQuyetDinh}
                   onChange={(e) => setApprovalSoQuyetDinh(e.target.value)}
-                  placeholder="Nhập số quyết định"
+                  placeholder="Số QĐ"
                 />
               </div>
               <div>
@@ -1066,15 +1077,24 @@ function Application_SD_NH_VNDetail() {
           )}
 
           {Number(approvalStatus) === 2 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Ngày từ chối cuối cùng</label>
+                <DatePicker
+                  value={dpVal(rejectDate)}
+                  onChange={(d) => setRejectDate(d ? d.format("YYYY-MM-DD") : null)}
+                  format="DD/MM/YYYY"
+                  className="w-full"
+                />
+              </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Số quyết định
+                  Số quyết định (nếu có)
                 </label>
                 <Input
                   value={approvalSoQuyetDinh}
                   onChange={(e) => setApprovalSoQuyetDinh(e.target.value)}
-                  placeholder="Nhập số quyết định"
+                  placeholder="Số QĐ từ chối"
                 />
               </div>
               <div>
@@ -1088,16 +1108,7 @@ function Application_SD_NH_VNDetail() {
                   className="w-full"
                 />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Ngày từ chối cuối cùng</label>
-                <DatePicker
-                  value={dpVal(rejectDate)}
-                  onChange={(d) => setRejectDate(d ? d.format("YYYY-MM-DD") : null)}
-                  format="DD/MM/YYYY"
-                  className="w-full"
-                />
-              </div>
-              <div>
+              <div className="md:col-span-3">
                 <label className="block text-sm font-medium text-gray-700 mb-1">Lý do từ chối cuối cùng</label>
                 <Input
                   value={rejectReason}

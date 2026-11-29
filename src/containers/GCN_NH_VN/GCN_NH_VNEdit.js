@@ -4,9 +4,11 @@ import { useNavigate, useParams } from "react-router-dom";
 import callAPI from "../../utils/api";
 import { showSuccess, showError } from "../../components/commom/Notification";
 import Select from "react-select";
-import { Upload, Button, DatePicker } from "antd";
+import { Upload, Button, DatePicker, Checkbox, message } from "antd";
 import { UploadOutlined } from "@ant-design/icons";
 import dayjs from 'dayjs';
+import { compressImageFileToDataUrl } from "../../utils/imageCompressHelper";
+import { TINH_TRANG_PHAP_LY_OPTIONS } from "../../constants/gcnVnConstants";
 function GCN_NH_VNEdit() {
     const { id } = useParams();
     const navigate = useNavigate();
@@ -43,6 +45,10 @@ function GCN_NH_VNEdit() {
     const [trangThaiBang, setTrangThaiBang] = useState(null);
     const [idGUQ, setIdGUQ] = useState(null);
     const [dsGiayUyQuyen, setDsGiayUyQuyen] = useState([]);
+    const [maNguoiTiepNhan, setMaNguoiTiepNhan] = useState(null);
+    const [tinhTrangPhapLy, setTinhTrangPhapLy] = useState("CON_HIEU_LUC");
+    const [laBangChiDinhNghiepVu, setLaBangChiDinhNghiepVu] = useState(false);
+    const [staffList, setStaffList] = useState([]);
     const statusOptions = [
         { value: "1", label: "Chưa xử lý" },
         { value: "2", label: "Đang xử lý gia hạn" },
@@ -88,6 +94,9 @@ function GCN_NH_VNEdit() {
                 setDsNhomSPDV(item.dsNhomSPDV || null);
                 setAnhBangBase64(item.anhBang || null);
                 setIdGUQ(item.idGUQ || null);
+                setMaNguoiTiepNhan(item.maNguoiTiepNhan || null);
+                setTinhTrangPhapLy(item.tinhTrangPhapLy || "CON_HIEU_LUC");
+                setLaBangChiDinhNghiepVu(Boolean(item.laBangChiDinhNghiepVu));
             }
         } catch (error) {
             console.error("❌ Lỗi khi lấy chi tiết GCN_NH:", error);
@@ -99,13 +108,16 @@ function GCN_NH_VNEdit() {
         if (id) fetchDetail();
     }, [id]);
     const handleFileChange = async (file) => {
-        setAnhBang(file);
-
-        const reader = new FileReader();
-        reader.onloadend = () => {
-            setAnhBangBase64(reader.result); // Base64 string
-        };
-        reader.readAsDataURL(file); // đọc file thành base64
+        try {
+            const { dataUrl, compressed } = await compressImageFileToDataUrl(file);
+            setAnhBang(file);
+            setAnhBangBase64(dataUrl);
+            if (compressed) {
+                message.info("Đã tự động tối ưu dung lượng ảnh bằng để phù hợp giới hạn lưu trữ.");
+            }
+        } catch (err) {
+            message.error(err?.message || "Không thể xử lý ảnh bằng.");
+        }
         return false; // chặn upload tự động
     };
     useEffect(() => {
@@ -142,6 +154,7 @@ function GCN_NH_VNEdit() {
                 idKhachHang: idKhachHang || null,
                 idDoiTac: idDoiTac || null,
                 maHoSo,
+                quyetDinhSo,
                 ghiChu,
                 dsNhomSPDV: dsNhomSPDV,
                 maUyQuyen,
@@ -155,7 +168,12 @@ function GCN_NH_VNEdit() {
                 hanGiaHan: hanGiaHanBang,
                 hanNopTuyenThe,
                 linkAnh: anhBang ? anhBangBase64 : undefined,
+                anhBang: anhBang ? anhBangBase64 : undefined,
+                anhBangBase64: anhBang ? anhBangBase64 : undefined,
                 idGUQ,
+                maNguoiTiepNhan: maNguoiTiepNhan || null,
+                tinhTrangPhapLy: tinhTrangPhapLy || "CON_HIEU_LUC",
+                laBangChiDinhNghiepVu: Boolean(laBangChiDinhNghiepVu),
             };
 
             await callAPI({
@@ -221,11 +239,21 @@ function GCN_NH_VNEdit() {
         }));
     };
 
+    const fetchStaff = async () => {
+        try {
+            const response = await callAPI({ method: "post", endpoint: "/staff/basiclist", data: {} });
+            setStaffList(Array.isArray(response) ? response : response?.data || []);
+        } catch (error) {
+            setStaffList([]);
+        }
+    };
+
     useEffect(() => {
         fetchPartners();
         fetchCustomers();
         fetchItems();
         fetchBrands();
+        fetchStaff();
     }, []);
 
     const handleMaKhachHangChange = (selectedOption) => {
@@ -251,7 +279,7 @@ function GCN_NH_VNEdit() {
         <div className="p-1 bg-gray-100 flex items-center justify-center">
             <div className="bg-white p-4 rounded-lg shadow-md w-full max-w-4xl">
                 <h2 className="text-2xl font-semibold text-gray-700 mb-4">
-                    📌 Cập nhật Giấy chứng nhận (Văn bằng)
+                    📌 Cập nhật Giấy chứng nhận Việt Nam
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                     <div className="flex-1">
@@ -496,6 +524,52 @@ function GCN_NH_VNEdit() {
                             required
                             className="w-full mt-1 rounded-lg text-left"
                         />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Người phụ trách</label>
+                        <Select
+                            options={(staffList || []).map((s) => ({
+                                value: s.maNhanSu,
+                                label: `${s.hoTen || s.maNhanSu}${s.maNhanSu ? ` (${s.maNhanSu})` : ""}`,
+                            }))}
+                            value={
+                                maNguoiTiepNhan
+                                    ? (staffList || [])
+                                        .map((s) => ({
+                                            value: s.maNhanSu,
+                                            label: `${s.hoTen || s.maNhanSu}${s.maNhanSu ? ` (${s.maNhanSu})` : ""}`,
+                                        }))
+                                        .find((o) => o.value === maNguoiTiepNhan) || {
+                                            value: maNguoiTiepNhan,
+                                            label: maNguoiTiepNhan,
+                                        }
+                                    : null
+                            }
+                            onChange={(opt) => setMaNguoiTiepNhan(opt?.value || null)}
+                            placeholder="Chọn người phụ trách"
+                            isClearable
+                            className="w-full mt-1 rounded-lg text-left"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Tình trạng pháp lý văn bằng</label>
+                        <Select
+                            options={TINH_TRANG_PHAP_LY_OPTIONS}
+                            value={
+                                TINH_TRANG_PHAP_LY_OPTIONS.find((o) => o.value === tinhTrangPhapLy) || null
+                            }
+                            onChange={(opt) => setTinhTrangPhapLy(opt?.value || "CON_HIEU_LUC")}
+                            placeholder="Chọn tình trạng pháp lý"
+                            className="w-full mt-1 rounded-lg text-left"
+                        />
+                    </div>
+                    <div className="flex items-center pt-5">
+                        <Checkbox
+                            checked={laBangChiDinhNghiepVu}
+                            onChange={(e) => setLaBangChiDinhNghiepVu(e.target.checked)}
+                        >
+                            Văn bằng chỉ định nghiệp vụ
+                        </Checkbox>
                     </div>
                     <div>
                         <label className="block text-gray-700 text-left">Ảnh bằng</label>

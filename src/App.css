@@ -405,10 +405,10 @@ body.is-table-panning * {
   overflow-x: auto;
   overflow-y: hidden;
   height: 16px;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.97);
   border-top: 1px solid #d1d5db;
   box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08);
-  backdrop-filter: blur(4px);
+  contain: layout style;
 }
 
 .global-floating-table-scrollbar::-webkit-scrollbar {

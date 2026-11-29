@@ -86,8 +86,16 @@ import Application_CQ_NH_VNAdd from "../containers/Application_CQ_NH/Application
 import Application_CQ_NH_VNList from "../containers/Application_CQ_NH/Application_CQ_NH_VNList.js";
 import GCN_GH_NH_VNAdd from "../containers/GCN_NH_VN/GCN_GH_NH_VNAdd.js";
 import GCN_SD_NH_VNAdd from "../containers/GCN_NH_VN/GCN_SD_NH_VNAdd.js";
+import GCN_SD_NH_VNEdit from "../containers/GCN_NH_VN/GCN_SD_NH_VNEdit.js";
+import GCN_SD_NH_VNDetail from "../containers/GCN_NH_VN/GCN_SD_NH_VNDetail.js";
 import GCN_CQ_NH_VNAdd from "../containers/GCN_NH_VN/GCN_CQ_NH_VNAdd.js";
+import GCN_CQ_NH_VNEdit from "../containers/GCN_NH_VN/GCN_CQ_NH_VNEdit.js";
+import GCN_CQ_NH_VNDetail from "../containers/GCN_NH_VN/GCN_CQ_NH_VNDetail.js";
 import GCN_CQ_NH_VNList from "../containers/GCN_NH_VN/GCN_CQ_NH_VNList.js";
+import GCN_CL_NH_VNAdd from "../containers/GCN_NH_VN/GCN_CL_NH_VNAdd.js";
+import GCN_CL_NH_VNEdit from "../containers/GCN_NH_VN/GCN_CL_NH_VNEdit.js";
+import GCN_CL_NH_VNDetail from "../containers/GCN_NH_VN/GCN_CL_NH_VNDetail.js";
+import Application_CL_GCN_NH_VNList from "../containers/GCN_NH_VN_CL/Application_CL_GCN_NH_VNList.js";
 import DebitNoteList from "../containers/DebitNote/debitNoteList.js";
 import DebitNoteDetail from "../containers/DebitNote/debitNoteDetail.js";
 import Case_KHList from "../containers/Case/Case_KHList.js";
@@ -402,9 +410,19 @@ const AppRoutes = ({ notification, setNotification }) => {
           <Route path="/gcn_nh_vnedit/:id" element={<GCN_NH_VNEdit></GCN_NH_VNEdit>} />
           <Route path="/gcn_gh_nh_vn_add/:id" element={<GCN_GH_NH_VNAdd></GCN_GH_NH_VNAdd>} />
           <Route path="/gcn_sd_nh_vn_add/:id" element={<GCN_SD_NH_VNAdd></GCN_SD_NH_VNAdd>} />
+          <Route path="/gcn_sd_nh_vn_edit/:id" element={<GCN_SD_NH_VNEdit></GCN_SD_NH_VNEdit>} />
+          <Route path="/gcn_sd_nh_vn_detail/:id" element={<GCN_SD_NH_VNDetail></GCN_SD_NH_VNDetail>} />
+          <Route path="/application_sd_gcn_nh_vn_edit/:id" element={<GCN_SD_NH_VNEdit></GCN_SD_NH_VNEdit>} />
+          <Route path="/application_sd_gcn_nh_vn_detail/:id" element={<GCN_SD_NH_VNDetail></GCN_SD_NH_VNDetail>} />
           <Route path="/gcn_cq_nh_vn_add/:id" element={<GCN_CQ_NH_VNAdd></GCN_CQ_NH_VNAdd>} />
+          <Route path="/gcn_cq_nh_vn_edit/:id" element={<GCN_CQ_NH_VNEdit></GCN_CQ_NH_VNEdit>} />
+          <Route path="/gcn_cq_nh_vn_detail/:id" element={<GCN_CQ_NH_VNDetail></GCN_CQ_NH_VNDetail>} />
           <Route path="/gcn_cq_nh_vnlist" element={<GCN_CQ_NH_VNList></GCN_CQ_NH_VNList>} />
           <Route path="/gcn_cq_nh_vn_list" element={<GCN_CQ_NH_VNList></GCN_CQ_NH_VNList>} />
+          <Route path="/gcn_cl_nh_vn_add/:id" element={<GCN_CL_NH_VNAdd></GCN_CL_NH_VNAdd>} />
+          <Route path="/gcn_cl_nh_vn_edit/:id" element={<GCN_CL_NH_VNEdit></GCN_CL_NH_VNEdit>} />
+          <Route path="/gcn_cl_nh_vn_detail/:id" element={<GCN_CL_NH_VNDetail></GCN_CL_NH_VNDetail>} />
+          <Route path="/application_cl_gcn_nh_vnlist" element={<Application_CL_GCN_NH_VNList></Application_CL_GCN_NH_VNList>} />
           <Route path="/gcn_nh_camlist" element={<GCN_NH_CAMList></GCN_NH_CAMList>} />
           <Route path="/gcn_nh_sd_camlist" element={<GCN_NH_CAM_SDList></GCN_NH_CAM_SDList>} />
           <Route path="/gcn_nh_camadd" element={<GCN_NH_CAMAdd></GCN_NH_CAMAdd>} />

@@ -7,7 +7,9 @@ import "dayjs/locale/vi";
 const { TextArea } = Input;
 
 const FormSuaDoiBang = ({
-  isEditOnly,
+  isEditOnly = false,
+  lockCore = false,
+  clearSoDonOnReject = false,
   ngayYeuCau,
   setNgayYeuCau,
   lanSuaDoi,
@@ -32,10 +34,22 @@ const FormSuaDoiBang = ({
   setSuaNhomSPDV,
   ndSuaNhomSPDV,
   setNdSuaNhomSPDV,
+  suaQuyCheNhanHieu,
+  setSuaQuyCheNhanHieu,
+  ndSuaQuyCheNhanHieu,
+  setNdSuaQuyCheNhanHieu,
+  suaDoiNoiDungKhac,
+  setSuaDoiNoiDungKhac,
+  ndSuaDoiNoiDungKhac,
+  setNdSuaDoiNoiDungKhac,
   moTaSuaDoi,
   setMoTaSuaDoi,
   ngayGhiNhanSuaDoi,
   setNgayGhiNhanSuaDoi,
+  soQuyetDinh,
+  setSoQuyetDinh,
+  ngayQuyetDinh,
+  setNgayQuyetDinh,
   duocGhiNhanSuaDoi,
   setDuocGhiNhanSuaDoi,
   soDonSD,
@@ -47,6 +61,8 @@ const FormSuaDoiBang = ({
   lyDoTuChoi,
   setLyDoTuChoi,
 }) => {
+  const coreLocked = isEditOnly || lockCore;
+
   // helper: render checkbox + ô nhập ND
   const renderSuaDoiItem = (label, checked, setChecked, value, setValue) => (
     <div className="border rounded-lg p-3 bg-gray-50 space-y-2">
@@ -55,7 +71,7 @@ const FormSuaDoiBang = ({
           checked={checked || false}
           onChange={(e) => setChecked(e.target.checked)}
           className="!m-0"
-          disabled={isEditOnly} // ✅ Disable khi ở chế độ xem
+          disabled={coreLocked}
         />
         <span className="font-medium">{label}</span>
       </div>
@@ -66,7 +82,7 @@ const FormSuaDoiBang = ({
           placeholder={`Nhập nội dung sửa đổi ${label.toLowerCase()}`}
           value={value || ""}
           onChange={(e) => setValue(e.target.value)}
-          disabled={isEditOnly} // ✅ Disable ô nhập khi isEditOnly = true
+          disabled={coreLocked}
         />
       )}
     </div>
@@ -82,11 +98,12 @@ const FormSuaDoiBang = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Số đơn */}
         <div>
-          <label className="block text-gray-700 text-left">Số sửa đổi</label>
+          <label className="block text-gray-700 text-left">Số đơn sửa đổi</label>
           <Input
             value={soDonSD}
             onChange={(e) => setSoDonSD(e.target.value)}
-            placeholder="Nhập số đơn"
+            placeholder="Nhập số đơn sửa đổi (nếu có)"
+            disabled={isEditOnly || (clearSoDonOnReject && Number(trangThaiDuyet) === 2)}
           />
         </div>
 
@@ -100,6 +117,7 @@ const FormSuaDoiBang = ({
             }
             format="DD/MM/YYYY"
             className="w-full"
+            disabled={isEditOnly}
           />
         </div>
 
@@ -108,9 +126,11 @@ const FormSuaDoiBang = ({
           <label className="block text-gray-700 text-left">Lần sửa đổi</label>
           <Input
             type="number"
+            min={1}
             value={lanSuaDoi || ""}
             onChange={(e) => setLanSuaDoi(e.target.value)}
             placeholder="Nhập số lần sửa đổi"
+            disabled={coreLocked}
           />
         </div>
       </div>
@@ -122,6 +142,22 @@ const FormSuaDoiBang = ({
         {renderSuaDoiItem("Địa chỉ", suaDoiDiaChi, setSuaDoiDiaChi, ndSuaDoiDiaChi, setNdSuaDoiDiaChi)}
         {renderSuaDoiItem("Nhãn", suaNhan, setSuaNhan, ndSuaNhan, setNdSuaNhan)}
         {renderSuaDoiItem("Nhóm SP/DV", suaNhomSPDV, setSuaNhomSPDV, ndSuaNhomSPDV, setNdSuaNhomSPDV)}
+        {typeof setSuaQuyCheNhanHieu === "function" &&
+          renderSuaDoiItem(
+            "Quy chế nhãn hiệu tập thể / chứng nhận",
+            suaQuyCheNhanHieu,
+            setSuaQuyCheNhanHieu,
+            ndSuaQuyCheNhanHieu,
+            setNdSuaQuyCheNhanHieu
+          )}
+        {typeof setSuaDoiNoiDungKhac === "function" &&
+          renderSuaDoiItem(
+            "Nội dung khác",
+            suaDoiNoiDungKhac,
+            setSuaDoiNoiDungKhac,
+            ndSuaDoiNoiDungKhac,
+            setNdSuaDoiNoiDungKhac
+          )}
       </div>
 
       {/* Trạng thái xét duyệt của Cục SHTT */}
@@ -145,8 +181,11 @@ const FormSuaDoiBang = ({
             if (typeof setDuocGhiNhanSuaDoi === "function") {
               setDuocGhiNhanSuaDoi(val === 1);
             }
+            if (clearSoDonOnReject && val === 2 && typeof setSoDonSD === "function") {
+              setSoDonSD("");
+            }
           }}
-          disabled={isEditOnly}
+          disabled={coreLocked}
           className="flex flex-wrap gap-4"
         >
           <Radio value={0}>⏳ Chưa chấp thuận</Radio>
@@ -155,7 +194,7 @@ const FormSuaDoiBang = ({
         </Radio.Group>
 
         {((typeof setTrangThaiDuyet === "function" ? Number(trangThaiDuyet) === 1 : duocGhiNhanSuaDoi)) && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
             <div>
               <label className="block text-gray-700 text-left">
                 Ngày ghi nhận sửa đổi
@@ -170,6 +209,31 @@ const FormSuaDoiBang = ({
                 disabled={isEditOnly}
               />
             </div>
+            {typeof setSoQuyetDinh === "function" && (
+              <div>
+                <label className="block text-gray-700 text-left">Số quyết định</label>
+                <Input
+                  value={soQuyetDinh || ""}
+                  onChange={(e) => setSoQuyetDinh(e.target.value)}
+                  placeholder="Nhập số QĐ ghi nhận (nếu có)"
+                  disabled={isEditOnly}
+                />
+              </div>
+            )}
+            {typeof setNgayQuyetDinh === "function" && (
+              <div>
+                <label className="block text-gray-700 text-left">Ngày quyết định</label>
+                <DatePicker
+                  value={ngayQuyetDinh ? dayjs(ngayQuyetDinh) : null}
+                  onChange={(date) =>
+                    setNgayQuyetDinh(date ? date.format("YYYY-MM-DD") : null)
+                  }
+                  format="DD/MM/YYYY"
+                  className="w-full"
+                  disabled={isEditOnly}
+                />
+              </div>
+            )}
           </div>
         )}
 

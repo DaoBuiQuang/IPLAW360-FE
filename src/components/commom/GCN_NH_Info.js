@@ -1,11 +1,25 @@
-import React from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import { getGcnCamStatusLabel, getAffidavitTypeLabel } from "../../constants/gcnCamConstants";
+import { getTinhTrangPhapLyLabel, getTinhTrangPhapLyBadgeClass } from "../../constants/gcnVnConstants";
+import GcnScanPreviewModal from "./GcnScanPreviewModal";
 
-function GCN_NH_Info({ data }) {
+const VN_GCN_STATUS_LABELS = {
+  "1": "Chưa xử lý",
+  "2": "Đang xử lý gia hạn",
+  "4": "Không xử lý gia hạn",
+};
+
+function GCN_NH_Info({ data, country }) {
   const navigate = useNavigate();
+  const [scanOpen, setScanOpen] = useState(false);
   if (!data) return <div>Không có dữ liệu</div>;
+
+  const isCam =
+    country === "KH" ||
+    data.maQuocGia === "KH" ||
+    Boolean(data.hanNopTuyenThe || data.loaiTuyenThe || data.ngayNopYCTuyenThe || data.ngayGhiNhanTuyenThe);
 
   const renderRow = (label, value) => (
     <div className="flex mb-3">
@@ -30,6 +44,12 @@ function GCN_NH_Info({ data }) {
       ? "Đã chuyển nhượng"
       : "Bằng gốc";
 
+  const statusText = isCam
+    ? getGcnCamStatusLabel(data.trangThaiBang)
+    : data.trangThaiBang
+    ? VN_GCN_STATUS_LABELS[String(data.trangThaiBang)] || String(data.trangThaiBang)
+    : "";
+
   return (
     <div>
       {/* Ảnh thương hiệu */}
@@ -48,22 +68,28 @@ function GCN_NH_Info({ data }) {
         {(data.anhBang || data.linkScan) && (
           <div className="text-center flex flex-col items-center">
             <p className="font-semibold text-gray-700 mb-2">Ảnh bằng (Scan)</p>
-            <a
-              href={data.anhBang || data.linkScan}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-block group"
-              title="Click để mở xem ảnh scan gốc trong tab mới"
+            <button
+              type="button"
+              onClick={() => setScanOpen(true)}
+              className="inline-flex flex-col items-center group bg-transparent border-0 p-0 cursor-pointer"
+              title="Click để phóng to / xem ảnh scan đầy đủ"
             >
               <img
                 src={data.anhBang || data.linkScan}
                 alt="Ảnh bằng GCN"
-                className="max-h-64 rounded-lg border shadow-md group-hover:opacity-90 transition cursor-pointer"
+                className="max-h-64 rounded-lg border shadow-md group-hover:opacity-90 transition"
               />
-              <span className="mt-2 inline-flex items-center gap-1 text-sm text-[#009999] hover:underline font-medium">
-                🔗 Xem ảnh scan đầy đủ (tab mới)
+              <span className="mt-2 inline-flex items-center gap-1 text-sm text-[#009999] group-hover:underline font-medium">
+                🔍 Xem ảnh scan đầy đủ
               </span>
-            </a>
+            </button>
+            <GcnScanPreviewModal
+              open={scanOpen}
+              onClose={() => setScanOpen(false)}
+              title={`Ảnh scan Giấy chứng nhận - ${data.soBang || ""}`}
+              imageSrc={data.anhBang || data.linkScan}
+              fileName={`GCN_${data.soBang || data.id || "scan"}.png`}
+            />
           </div>
         )}
       </div>
@@ -81,7 +107,7 @@ function GCN_NH_Info({ data }) {
             )}
             {data.dangChuyenQuyen && (
               <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-orange-100 text-orange-800 border border-orange-300">
-                ⏳ Đang chuyển quyền
+                ⏳ Đang chuyển nhượng
               </span>
             )}
             <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-blue-50 text-blue-700 border border-blue-200">
@@ -97,7 +123,7 @@ function GCN_NH_Info({ data }) {
                 className="text-indigo-600 font-semibold cursor-pointer hover:underline"
                 onClick={() => {
                   if (idGcnGoc) {
-                    const detailPath = data.maQuocGia === "KH"
+                    const detailPath = isCam
                       ? `/gcn_nh_camdetail/${idGcnGoc}`
                       : `/gcn_nhdetail/${idGcnGoc}`;
                     navigate(detailPath);
@@ -123,12 +149,37 @@ function GCN_NH_Info({ data }) {
         {renderRow("Ngày nộp đơn", data.ngayNopDon)}
         {renderRow("Ngày cấp bằng", data.ngayCapBang)}
         {renderRow("Ghi chú", data.ghiChu)}
-        {renderRow("Trạng thái xử lý bằng", getGcnCamStatusLabel(data.trangThaiBang))}
-        {renderRow("Ngày nộp YC tuyên thệ", data.ngayNopYCTuyenThe)}
-        {renderRow("Loại tuyên thệ", getAffidavitTypeLabel(data.loaiTuyenThe))}
-        {renderRow("Ngày ghi nhận tuyên thệ", data.ngayGhiNhanTuyenThe)}
-        {renderRow("Ngày yêu cầu Affidavit", data?.hanNopTuyenThe)}
-         {renderRow("Ngày yêu cầu gia hạn", data.hanGiaHan)}
+        {renderRow("Trạng thái xử lý bằng", statusText)}
+        {renderRow(
+          "Tình trạng pháp lý",
+          <span
+            className={`px-2 py-0.5 text-xs font-semibold rounded-full border ${getTinhTrangPhapLyBadgeClass(
+              data.tinhTrangPhapLy
+            )}`}
+          >
+            {getTinhTrangPhapLyLabel(data.tinhTrangPhapLy)}
+          </span>
+        )}
+        {renderRow(
+          "Người phụ trách",
+          data.tenNguoiTiepNhan || data.nguoiTiepNhan?.hoTen || data.maNguoiTiepNhan
+        )}
+        {data.laBangChiDinhNghiepVu &&
+          renderRow(
+            "Chỉ định nghiệp vụ",
+            <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+              📌 Văn bằng chỉ định nghiệp vụ
+            </span>
+          )}
+        {isCam && (
+          <>
+            {renderRow("Ngày nộp YC tuyên thệ", data.ngayNopYCTuyenThe)}
+            {renderRow("Loại tuyên thệ", getAffidavitTypeLabel(data.loaiTuyenThe))}
+            {renderRow("Ngày ghi nhận tuyên thệ", data.ngayGhiNhanTuyenThe)}
+            {renderRow("Ngày yêu cầu Affidavit", data?.hanNopTuyenThe)}
+          </>
+        )}
+        {renderRow("Ngày yêu cầu gia hạn", data.hanGiaHan)}
         {renderRow("Ngày hết hạn", displayNgayHetHan)}
       </div>
     </div>

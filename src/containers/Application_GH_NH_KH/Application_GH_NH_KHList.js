@@ -126,19 +126,20 @@ function Application_GH_NH_KHList() {
         fetchGCNs("", "", 1, pageSize, { customerName: "", partnerName: "", brandName: "" });
     };
 
-    // Hàm xử lý xóa đối tác
+    // Hàm xử lý xóa đơn gia hạn
     const handleDeletePartner = async () => {
+        if (!partnerToDelete) return;
         try {
             await callAPI({
                 method: "post",
-                endpoint: "/partner/delete",
-                data: { id: partnerToDelete },
+                endpoint: "/application_gh_nh_kh/delete",
+                data: { id: partnerToDelete, maDonGiaHan: partnerToDelete },
             });
             setShowDeleteModal(false);
             setPartnerToDelete(null);
-            fetchGCNs(searchTerm, selectedCountry);
+            fetchGCNs(searchTerm, selectedCountry, pageIndex, pageSize);
         } catch (error) {
-            console.error("Lỗi khi xóa đối tác:", error);
+            console.error("Lỗi khi xóa đơn gia hạn:", error);
         }
     };
     const formatOptions = (data, valueKey, labelKey) => {
@@ -296,7 +297,7 @@ function Application_GH_NH_KHList() {
                                             <button
                                                 className="px-3 py-1 bg-red-200 text-red-600 rounded-md hover:bg-red-300"
                                                 onClick={() => {
-                                                    setPartnerToDelete(donGiaHan.gcn.id);
+                                                    setPartnerToDelete(donGiaHan.id);
                                                     setShowDeleteModal(true);
                                                 }}
                                             >
@@ -347,7 +348,7 @@ function Application_GH_NH_KHList() {
                     className: "bg-red-500 hover:bg-red-600 text-white",
                 }}
             >
-                <p>Bạn có chắc chắn muốn xóa đối tác này không?</p>
+                <p>Bạn có chắc chắn muốn xóa đơn gia hạn này không?</p>
             </Modal>
         </div>
     );

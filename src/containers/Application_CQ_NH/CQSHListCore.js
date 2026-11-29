@@ -738,12 +738,28 @@ function CQSHListCore({ country = "VN" }) {
                         </div>
 
                         <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Số đơn chuyển quyền sở hữu
+                            </label>
+                            <Input
+                                value={approvalSoDon}
+                                onChange={(e) => setApprovalSoDon(e.target.value)}
+                                disabled={Number(approvalStatus) === 2}
+                                placeholder="Nhập số đơn chuyển quyền sở hữu (CĐxxxx)"
+                            />
+                        </div>
+
+                        <div>
                             <label className="block font-medium text-gray-700 mb-2">
                                 Trạng thái xét duyệt của Cục SHTT:
                             </label>
                             <Radio.Group
                                 value={Number(approvalStatus)}
-                                onChange={(e) => setApprovalStatus(Number(e.target.value))}
+                                onChange={(e) => {
+                                    const val = Number(e.target.value);
+                                    setApprovalStatus(val);
+                                    if (val === 2) setApprovalSoDon("");
+                                }}
                                 className="flex flex-col gap-2"
                             >
                                 <Radio value={0}>⏳ Chưa chấp thuận</Radio>
@@ -753,17 +769,7 @@ function CQSHListCore({ country = "VN" }) {
                         </div>
 
                         {Number(approvalStatus) === 1 && (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                                        Số đơn ghi nhận chuyển giao
-                                    </label>
-                                    <Input
-                                        value={approvalSoDon}
-                                        onChange={(e) => setApprovalSoDon(e.target.value)}
-                                        placeholder="Nhập số đơn ghi nhận (CĐxxxx)"
-                                    />
-                                </div>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">
                                         Ngày ghi nhận chuyển quyền sở hữu
@@ -782,7 +788,7 @@ function CQSHListCore({ country = "VN" }) {
                                     <Input
                                         value={approvalSoQuyetDinh}
                                         onChange={(e) => setApprovalSoQuyetDinh(e.target.value)}
-                                        placeholder="Nhập số quyết định"
+                                        placeholder="Số QĐ"
                                     />
                                 </div>
                                 <div>
@@ -800,15 +806,24 @@ function CQSHListCore({ country = "VN" }) {
                         )}
 
                         {Number(approvalStatus) === 2 && (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Ngày từ chối cuối cùng</label>
+                                    <DatePicker
+                                        value={rejectDate ? dayjs(rejectDate) : null}
+                                        onChange={(d) => setRejectDate(d ? d.format("YYYY-MM-DD") : null)}
+                                        format="DD/MM/YYYY"
+                                        className="w-full"
+                                    />
+                                </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                                        Số quyết định
+                                        Số quyết định (nếu có)
                                     </label>
                                     <Input
                                         value={approvalSoQuyetDinh}
                                         onChange={(e) => setApprovalSoQuyetDinh(e.target.value)}
-                                        placeholder="Nhập số quyết định"
+                                        placeholder="Số QĐ từ chối"
                                     />
                                 </div>
                                 <div>
@@ -822,16 +837,7 @@ function CQSHListCore({ country = "VN" }) {
                                         className="w-full"
                                     />
                                 </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Ngày từ chối cuối cùng</label>
-                                    <DatePicker
-                                        value={rejectDate ? dayjs(rejectDate) : null}
-                                        onChange={(d) => setRejectDate(d ? d.format("YYYY-MM-DD") : null)}
-                                        format="DD/MM/YYYY"
-                                        className="w-full"
-                                    />
-                                </div>
-                                <div>
+                                <div className="md:col-span-3">
                                     <label className="block text-sm font-medium text-gray-700 mb-1">
                                         Lý do từ chối cuối cùng
                                     </label>

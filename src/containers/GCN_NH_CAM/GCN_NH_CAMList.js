@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Modal, Pagination } from "antd";
 import SearchCreatableSelect from "../../components/commom/SearchCreatableSelect";
 import { getGcnCamStatusLabel, getAffidavitTypeLabel } from "../../constants/gcnCamConstants";
+import GcnScanPreviewModal, { fetchGcnScanImage } from "../../components/commom/GcnScanPreviewModal";
 
 const FILTER_STORAGE_KEY_GCN_CAM = "gcnNhCamListFilters";
 const STATE_STORAGE_KEY_GCN_CAM = "gcnNhCamListState";
@@ -30,6 +31,32 @@ function GCN_NH_CAMList() {
     const [customerOptions, setCustomerOptions] = useState([]);
     const [partnerOptions, setPartnerOptions] = useState([]);
     const [brandOptions, setBrandOptions] = useState([]);
+
+    const [scanModalOpen, setScanModalOpen] = useState(false);
+    const [scanImageSrc, setScanImageSrc] = useState(null);
+    const [scanTarget, setScanTarget] = useState(null);
+    const [loadingScan, setLoadingScan] = useState(false);
+
+    const handleOpenScan = async (gcn) => {
+        setScanTarget(gcn);
+        setScanModalOpen(true);
+        const inlineImg = gcn.anhBang || gcn.linkScan;
+        if (inlineImg) {
+            setScanImageSrc(inlineImg);
+            setLoadingScan(false);
+            return;
+        }
+        setScanImageSrc(null);
+        setLoadingScan(true);
+        try {
+            const img = await fetchGcnScanImage({ id: gcn.id, isCam: true });
+            setScanImageSrc(img);
+        } catch (err) {
+            console.error("Lỗi tải ảnh scan GCN Campuchia:", err);
+        } finally {
+            setLoadingScan(false);
+        }
+    };
 
     const soBangSearchOptions = React.useMemo(() => {
         const list = [];
@@ -282,14 +309,14 @@ function GCN_NH_CAMList() {
         try {
             await callAPI({
                 method: "post",
-                endpoint: "/partner/delete",
+                endpoint: "/gcn_nh_cam/delete",
                 data: { id: partnerToDelete },
             });
             setShowDeleteModal(false);
             setPartnerToDelete(null);
             fetchGCNs(searchTerm, selectedCountry, pageIndex, pageSize);
         } catch (error) {
-            console.error("Lỗi khi xóa đối tác:", error);
+            console.error("Lỗi khi xóa Giấy chứng nhận (Văn bằng):", error);
         }
     };
 
@@ -518,18 +545,19 @@ function GCN_NH_CAMList() {
                                     )}
                                 </td>
                                 <td className="p-2 text-table">
-                                    {gcn_nh.anhBang || gcn_nh.linkScan ? (
-                                        <a
-                                            href={gcn_nh.anhBang || gcn_nh.linkScan}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="text-[#009999] hover:underline font-medium inline-flex items-center gap-1"
-                                            onClick={(e) => e.stopPropagation()}
+                                    {gcn_nh.hasAnhBang === false ? (
+                                        <span className="text-gray-400 italic">Chưa có</span>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            className="text-[#009999] hover:underline font-medium inline-flex items-center gap-1 bg-transparent border-0 p-0 cursor-pointer"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleOpenScan(gcn_nh);
+                                            }}
                                         >
                                             📄 Xem scan
-                                        </a>
-                                    ) : (
-                                        <span className="text-gray-400 italic">Chưa có</span>
+                                        </button>
                                     )}
                                 </td>
                                 <td className="p-2 text-table">{gcn_nh.dsNhomSPDV}</td>
@@ -721,8 +749,17 @@ function GCN_NH_CAMList() {
                     className: "bg-red-500 hover:bg-red-600 text-white",
                 }}
             >
-                <p>Bạn có chắc chắn muốn xóa đối tác này không?</p>
+                <p>Bạn có chắc chắn muốn xóa Giấy chứng nhận (Văn bằng) này không?</p>
             </Modal>
+
+            <GcnScanPreviewModal
+                open={scanModalOpen}
+                onClose={() => setScanModalOpen(false)}
+                title={`Ảnh scan Giấy chứng nhận - ${scanTarget?.soBang || `#${scanTarget?.id || ""}`}`}
+                imageSrc={scanImageSrc}
+                loading={loadingScan}
+                fileName={`GCN_KH_${scanTarget?.soBang || scanTarget?.id || "scan"}.png`}
+            />
         </div>
     );
 }

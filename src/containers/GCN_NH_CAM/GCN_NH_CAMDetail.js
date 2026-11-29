@@ -78,7 +78,7 @@ function GCN_NH_CAMDetail() {
   if (!data) return <div className="p-4">Đang tải dữ liệu...</div>;
 
   const handleSubmitAffidavit = async () => {
-    const payload = { taiLieuList, soAffidavit, idGCN_NH, lanNop, ngayNop, ngayGhiNhan, loaiTuyenThe, ghiChu, isAutoImport };
+    const payload = { taiLieuList, taiLieus: taiLieuList, soAffidavit, idGCN_NH, lanNop, ngayNop, ngayGhiNhan, loaiTuyenThe, ghiChu, isAutoImport };
     try {
       const res = await callAPI({
         method: "post",
@@ -111,6 +111,7 @@ function GCN_NH_CAMDetail() {
       ngayQuyetDinhGiaHan,
       ngayDangBa,
       taiLieuList,
+      taiLieus: taiLieuList,
     };
 
     try {

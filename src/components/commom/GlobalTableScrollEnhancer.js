@@ -104,11 +104,28 @@ function GlobalTableScrollEnhancer({ scrollContainerId = "main-scroll-container"
     let rafId = null;
     let cursorRafId = null;
     let pendingPointer = null;
-    let isSyncingFromBar = false;
-    let isSyncingFromTable = false;
+    let scrollOwner = null; // "bar" | "table" | null
+    let ownerReleaseTimer = null;
+    let isPointerOnBar = false;
     let suppressClickUntil = 0;
     let lastHoveredContainer = null;
     let lastCursorState = "none"; // "none" | "text" | "grab"
+
+    const claimScrollOwner = (owner) => {
+      scrollOwner = owner;
+      if (ownerReleaseTimer) {
+        clearTimeout(ownerReleaseTimer);
+        ownerReleaseTimer = null;
+      }
+      if (!isPointerOnBar) {
+        ownerReleaseTimer = setTimeout(() => {
+          if (!isPointerOnBar) {
+            scrollOwner = null;
+          }
+          ownerReleaseTimer = null;
+        }, 120);
+      }
+    };
 
     // Drag-to-pan state
     const pan = {
@@ -176,6 +193,7 @@ function GlobalTableScrollEnhancer({ scrollContainerId = "main-scroll-container"
 
     const updateFloatingBar = () => {
       rafId = null;
+      if (isPointerOnBar) return;
       const bar = floatingBarRef.current;
       const inner = floatingInnerRef.current;
       if (!bar || !inner) return;
@@ -205,17 +223,16 @@ function GlobalTableScrollEnhancer({ scrollContainerId = "main-scroll-container"
       }
 
       activeTableRef.current = candidate;
-      bar.style.display = "block";
-      bar.style.left = `${Math.max(0, Math.round(candidateRect.left))}px`;
-      bar.style.width = `${Math.round(candidateRect.width)}px`;
-      inner.style.width = `${candidate.scrollWidth}px`;
+      const nextLeft = `${Math.max(0, Math.round(candidateRect.left + candidate.clientLeft))}px`;
+      const nextWidth = `${candidate.clientWidth}px`;
+      const nextInnerWidth = `${candidate.scrollWidth}px`;
+      if (bar.style.display !== "block") bar.style.display = "block";
+      if (bar.style.left !== nextLeft) bar.style.left = nextLeft;
+      if (bar.style.width !== nextWidth) bar.style.width = nextWidth;
+      if (inner.style.width !== nextInnerWidth) inner.style.width = nextInnerWidth;
 
-      if (!isSyncingFromBar) {
-        isSyncingFromTable = true;
+      if (scrollOwner === null && Math.abs(bar.scrollLeft - candidate.scrollLeft) >= 1) {
         bar.scrollLeft = candidate.scrollLeft;
-        requestAnimationFrame(() => {
-          isSyncingFromTable = false;
-        });
       }
     };
 
@@ -225,27 +242,39 @@ function GlobalTableScrollEnhancer({ scrollContainerId = "main-scroll-container"
       }
     };
 
+    const handleBarPointerDown = () => {
+      isPointerOnBar = true;
+      scrollOwner = "bar";
+      if (ownerReleaseTimer) {
+        clearTimeout(ownerReleaseTimer);
+        ownerReleaseTimer = null;
+      }
+    };
+
+    const handleGlobalPointerRelease = () => {
+      if (!isPointerOnBar) return;
+      isPointerOnBar = false;
+      claimScrollOwner("bar");
+    };
+
     const handleBarScroll = () => {
       const bar = floatingBarRef.current;
       const target = activeTableRef.current;
-      if (!bar || !target || isSyncingFromTable) return;
-      isSyncingFromBar = true;
-      target.scrollLeft = bar.scrollLeft;
-      requestAnimationFrame(() => {
-        isSyncingFromBar = false;
-      });
+      if (!bar || !target || scrollOwner === "table") return;
+      claimScrollOwner("bar");
+      if (Math.abs(target.scrollLeft - bar.scrollLeft) >= 1) {
+        target.scrollLeft = bar.scrollLeft;
+      }
     };
 
     const handleAnyScroll = (e) => {
       const target = e.target;
       if (target === floatingBarRef.current) return;
       if (target && target === activeTableRef.current && floatingBarRef.current) {
-        if (!isSyncingFromBar) {
-          isSyncingFromTable = true;
+        if (scrollOwner === "bar") return;
+        claimScrollOwner("table");
+        if (Math.abs(floatingBarRef.current.scrollLeft - target.scrollLeft) >= 1) {
           floatingBarRef.current.scrollLeft = target.scrollLeft;
-          requestAnimationFrame(() => {
-            isSyncingFromTable = false;
-          });
         }
         return;
       }
@@ -362,6 +391,7 @@ function GlobalTableScrollEnhancer({ scrollContainerId = "main-scroll-container"
       }
 
       e.preventDefault();
+      claimScrollOwner("table");
       pan.container.scrollLeft = pan.startScrollLeft - dx;
     };
 
@@ -387,9 +417,13 @@ function GlobalTableScrollEnhancer({ scrollContainerId = "main-scroll-container"
     const barEl = floatingBarRef.current;
     const scrollHost = document.getElementById(scrollContainerId);
 
+    barEl?.addEventListener("pointerdown", handleBarPointerDown);
     barEl?.addEventListener("scroll", handleBarScroll, { passive: true });
     document.addEventListener("scroll", handleAnyScroll, true);
     window.addEventListener("resize", scheduleUpdate);
+    window.addEventListener("pointerup", handleGlobalPointerRelease);
+    window.addEventListener("pointercancel", handleGlobalPointerRelease);
+    window.addEventListener("blur", handleGlobalPointerRelease);
     document.addEventListener("wheel", handleWheel, { passive: false });
     document.addEventListener("mousedown", handleMouseDown);
     window.addEventListener("mousemove", handleMouseMove);
@@ -416,12 +450,17 @@ function GlobalTableScrollEnhancer({ scrollContainerId = "main-scroll-container"
     return () => {
       if (rafId != null) cancelAnimationFrame(rafId);
       if (cursorRafId != null) cancelAnimationFrame(cursorRafId);
+      if (ownerReleaseTimer) clearTimeout(ownerReleaseTimer);
       clearTimeout(t1);
       stopPan();
       setCursorState(null, "none");
+      barEl?.removeEventListener("pointerdown", handleBarPointerDown);
       barEl?.removeEventListener("scroll", handleBarScroll);
       document.removeEventListener("scroll", handleAnyScroll, true);
       window.removeEventListener("resize", scheduleUpdate);
+      window.removeEventListener("pointerup", handleGlobalPointerRelease);
+      window.removeEventListener("pointercancel", handleGlobalPointerRelease);
+      window.removeEventListener("blur", handleGlobalPointerRelease);
       document.removeEventListener("wheel", handleWheel);
       document.removeEventListener("mousedown", handleMouseDown);
       window.removeEventListener("mousemove", handleMouseMove);

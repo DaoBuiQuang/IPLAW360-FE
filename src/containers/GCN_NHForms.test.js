@@ -8,6 +8,7 @@ import GCN_NH_VNEdit from "./GCN_NH_VN/GCN_NH_VNEdit";
 jest.mock("react-router-dom", () => ({
     useNavigate: () => jest.fn(),
     useParams: () => ({ id: "42" }),
+    useLocation: () => ({ state: null }),
 }), { virtual: true });
 jest.mock("../utils/api", () => jest.fn());
 jest.mock("../components/commom/Notification", () => ({
