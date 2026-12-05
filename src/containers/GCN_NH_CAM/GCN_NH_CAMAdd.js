@@ -1,19 +1,32 @@
 //Chưa đẩy lên 29/09
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import callAPI from "../../utils/api";
 import { showSuccess, showError } from "../../components/commom/Notification";
 import Select from "react-select";
-import { Upload, Button, DatePicker } from "antd";
+import { Upload, Button, DatePicker, Checkbox } from "antd";
 import { UploadOutlined } from "@ant-design/icons";
 import dayjs from 'dayjs';
 import {
     GCN_CAM_STATUS_OPTIONS,
     AFFIDAVIT_TYPE_OPTIONS,
+    TRANG_THAI_HIEU_LUC_KH_OPTIONS,
+    AFFIDAVIT_STATUS_OPTIONS,
+    LY_DO_CHAM_DUT_HUY_BO_KH_OPTIONS,
     calcNextAffidavitDeadline,
+    calcAffidavitWindow,
+    calcRenewalWindowKH,
+    calcGracePeriodKH,
+    calcHanPhanDoiSauCapBang,
 } from "../../constants/gcnCamConstants";
+import { KH_GCN_FLOW_LABELS } from "../../components/commom/CreateFollowUpGcnModal_KH";
+
 function GCN_NH_CAMAdd() {
     const navigate = useNavigate();
+    const location = useLocation();
+    const fromFlow = location?.state?.fromFlow || null;
+    const showChiDinhNghiepVu = fromFlow === "SD" || fromFlow === "CQ";
+    const [laBangChiDinhNghiepVu, setLaBangChiDinhNghiepVu] = useState(false);
 
     // State cho form GCN
     const [soBang, setSoBang] = useState("");
@@ -49,9 +62,58 @@ function GCN_NH_CAMAdd() {
     const [ngayGhiNhanTuyenThe, setNgayGhiNhanTuyenThe] = useState(null);
     const [idGUQ, setIdGUQ] = useState(null);
     const [dsGiayUyQuyen, setDsGiayUyQuyen] = useState([]);
-    const [trangThaiBang, setTrangThaiBang] = useState(null);
+    const [trangThaiBang, setTrangThaiBang] = useState("1");
+
+    // Các trường pháp lý & văn bằng điện tử Campuchia
+    const [ngayCongBo, setNgayCongBo] = useState(null);
+    const [soCongBao, setSoCongBao] = useState("");
+    const [hanPhanDoi, setHanPhanDoi] = useState(null);
+    const [laVanBangDienTu, setLaVanBangDienTu] = useState(true);
+    const [fileVanBangDienTu, setFileVanBangDienTu] = useState("");
+    const [uploadingECert, setUploadingECert] = useState(false);
+    const [maXacThucDienTu, setMaXacThucDienTu] = useState("");
+    const [thongTinChuKySo, setThongTinChuKySo] = useState("");
+    const [trangThaiHieuLucKH, setTrangThaiHieuLucKH] = useState("DA_CAP_CHO_CONG_BO");
+    const [tinhTrangAffidavit, setTinhTrangAffidavit] = useState("CHUA_DEN_HAN");
+    const [lyDoChamDutHuyBo, setLyDoChamDutHuyBo] = useState(null);
+    const [ngayChamDutHuyBo, setNgayChamDutHuyBo] = useState(null);
+    const [diaChiGiaoDichDaiDienKH, setDiaChiGiaoDichDaiDienKH] = useState("");
+    const [tuyenBoLoaiTruBaoHo, setTuyenBoLoaiTruBaoHo] = useState("");
+    const [thongTinQuyenUuTien, setThongTinQuyenUuTien] = useState("");
+    const [ngayGiaHanGanNhat, setNgayGiaHanGanNhat] = useState(null);
+    const [chuKyHienTai, setChuKyHienTai] = useState(0);
+    const [ngayMoNopTuyenThe, setNgayMoNopTuyenThe] = useState(null);
+    const [hanChotNopTuyenThe, setHanChotNopTuyenThe] = useState(null);
+    const [ngayMoGiaHan, setNgayMoGiaHan] = useState(null);
+    const [hanAnHanGiaHan, setHanAnHanGiaHan] = useState(null);
+
     const selectedStatus = GCN_CAM_STATUS_OPTIONS.find(option => option.value === trangThaiBang) ?? null;
-    const isFormValid = Boolean(soBang.trim()) && selectedStatus !== null;
+    const isFormValid = Boolean(soBang.trim()) && (selectedStatus !== null || Boolean(trangThaiHieuLucKH));
+
+    const handleUploadECert = async (file) => {
+        setUploadingECert(true);
+        try {
+            const formData = new FormData();
+            formData.append("file", file);
+            const res = await callAPI({
+                method: "post",
+                endpoint: "/upload",
+                data: formData,
+            });
+            const uploadedPath = res?.filePath || res?.filename || res?.url || res?.data?.filePath || res?.data?.filename;
+            if (uploadedPath) {
+                setFileVanBangDienTu(uploadedPath);
+                showSuccess("Thành công", "Đã tải lên tệp văn bằng điện tử.");
+            } else {
+                showError("Thất bại", "Không nhận được đường dẫn tệp sau khi tải lên.");
+            }
+        } catch (err) {
+            showError("Lỗi tải tệp", err?.message || "Không thể tải lên tệp văn bằng điện tử.");
+        } finally {
+            setUploadingECert(false);
+        }
+        return false;
+    };
     const handleFileChange = async (file) => {
         setAnhBang(file);
 
@@ -77,24 +139,52 @@ function GCN_NH_CAMAdd() {
     };
     useEffect(() => {
         if (ngayNopDon) {
-            const baseDate = dayjs(ngayNopDon);
-            setNgayHetHanBang(baseDate.add(10, "year").format("YYYY-MM-DD"));
-            setHanGiaHanBang(baseDate.add(9.5, "year").format("YYYY-MM-DD"));
+            const rw = calcRenewalWindowKH({ ngayNopDon });
+            const grace = calcGracePeriodKH(rw.ngayHetHanBang);
+            setNgayHetHanBang(rw.ngayHetHanBang);
+            setHanGiaHanBang(rw.hanGiaHan);
+            setNgayMoGiaHan(rw.ngayMoGiaHan);
+            setHanAnHanGiaHan(grace.hanAnHanGiaHan);
         } else {
             setNgayHetHanBang(null);
             setHanGiaHanBang(null);
+            setNgayMoGiaHan(null);
+            setHanAnHanGiaHan(null);
         }
     }, [ngayNopDon]);
 
     useEffect(() => {
-        setHanNopTuyenThe(
-            calcNextAffidavitDeadline({ ngayGhiNhanTuyenThe, ngayCapBang })
-        );
-    }, [ngayCapBang, ngayGhiNhanTuyenThe]);
+        if (ngayHetHanBang) {
+            const rw = calcRenewalWindowKH({ ngayHetHanBang });
+            const grace = calcGracePeriodKH(ngayHetHanBang);
+            setHanGiaHanBang(rw.hanGiaHan);
+            setNgayMoGiaHan(rw.ngayMoGiaHan);
+            setHanAnHanGiaHan(grace.hanAnHanGiaHan);
+        }
+    }, [ngayHetHanBang]);
+
+    useEffect(() => {
+        const win = calcAffidavitWindow({ ngayCapBang, ngayGiaHanGanNhat });
+        setNgayMoNopTuyenThe(win.ngayMoNopTuyenThe);
+        setHanChotNopTuyenThe(win.hanChotNopTuyenThe);
+        setHanNopTuyenThe(win.hanChotNopTuyenThe);
+    }, [ngayCapBang, ngayGiaHanGanNhat]);
+
+    useEffect(() => {
+        if (ngayCongBo) {
+            setHanPhanDoi(calcHanPhanDoiSauCapBang(ngayCongBo));
+            setTrangThaiHieuLucKH((prev) =>
+                prev === "DA_CAP_CHO_CONG_BO" ? "DA_CONG_BO_CHO_PHAN_DOI" : prev
+            );
+        } else {
+            setHanPhanDoi(null);
+        }
+    }, [ngayCongBo]);
 
     useEffect(() => {
         if (ngayGhiNhanTuyenThe && loaiTuyenThe) {
             setTrangThaiBang(loaiTuyenThe === "SU_DUNG" ? "6" : "7");
+            setTinhTrangAffidavit("DA_GHI_NHAN");
         }
     }, [ngayGhiNhanTuyenThe, loaiTuyenThe]);
     useEffect(() => {
@@ -143,23 +233,61 @@ function GCN_NH_CAMAdd() {
                 hanGiaHan: hanGiaHanBang || null,
                 hanGiaHanBang: hanGiaHanBang || null,
                 hanNopTuyenThe: hanNopTuyenThe || null,
+                ngayMoNopTuyenThe: ngayMoNopTuyenThe || null,
+                hanChotNopTuyenThe: hanChotNopTuyenThe || null,
+                ngayMoGiaHan: ngayMoGiaHan || null,
+                hanAnHanGiaHan: hanAnHanGiaHan || null,
                 ngayNopYCTuyenThe: ngayNopYCTuyenThe || null,
                 loaiTuyenThe: loaiTuyenThe || null,
                 ngayGhiNhanTuyenThe: ngayGhiNhanTuyenThe || null,
                 trangThaiBang,
+                trangThaiHieuLucKH,
+                tinhTrangAffidavit,
+                lyDoChamDutHuyBo: (trangThaiHieuLucKH === "CHAM_DUT_HIEU_LUC" || trangThaiHieuLucKH === "BI_HUY_BO") ? (lyDoChamDutHuyBo || null) : null,
+                ngayChamDutHuyBo: (trangThaiHieuLucKH === "CHAM_DUT_HIEU_LUC" || trangThaiHieuLucKH === "BI_HUY_BO") ? (ngayChamDutHuyBo || null) : null,
+                ngayCongBo: ngayCongBo || null,
+                soCongBao: soCongBao?.trim() || null,
+                hanPhanDoi: hanPhanDoi || null,
+                laVanBangDienTu: laVanBangDienTu,
+                fileVanBangDienTu: fileVanBangDienTu || null,
+                maXacThucDienTu: maXacThucDienTu?.trim() || null,
+                thongTinChuKySo: thongTinChuKySo?.trim() || null,
+                diaChiGiaoDichDaiDienKH: diaChiGiaoDichDaiDienKH?.trim() || null,
+                tuyenBoLoaiTruBaoHo: tuyenBoLoaiTruBaoHo?.trim() || null,
+                thongTinQuyenUuTien: thongTinQuyenUuTien?.trim() || null,
+                ngayGiaHanGanNhat: ngayGiaHanGanNhat || null,
+                chuKyHienTai: Number(chuKyHienTai) || 0,
                 anhBang: anhBangBase64 || null,
                 anhBangBase64: anhBangBase64 || null,
                 idGUQ: idGUQ || null,
+                laBangChiDinhNghiepVu: showChiDinhNghiepVu ? laBangChiDinhNghiepVu : false,
             };
 
-            await callAPI({
+            const res = await callAPI({
                 method: "post",
                 endpoint: "/gcn_nh_cam/add",
                 data: payload,
             });
+            const newId = res?.data?.id || res?.id;
 
             await showSuccess("Thành công!", "Thêm giấy chứng nhận thành công!");
-            navigate(-1);
+            if (fromFlow && newId) {
+                if (fromFlow === "CQ") {
+                    navigate(`/gcn_cq_nh_kh_add/${newId}`, { replace: true });
+                } else if (fromFlow === "LX") {
+                    navigate(`/gcn_lx_nh_kh_add/${newId}`, { replace: true });
+                } else if (fromFlow === "AFF") {
+                    navigate(`/affidavit_add/${newId}`, { replace: true });
+                } else if (fromFlow === "GH") {
+                    navigate(`/gcn_gh_nh_kh_add/${newId}`, { replace: true });
+                } else if (fromFlow === "SD") {
+                    navigate(`/gcn_sd_nh_kh_add/${newId}`, { replace: true });
+                } else {
+                    navigate(`/gcn_nh_camdetail/${newId}`, { replace: true });
+                }
+            } else {
+                navigate(-1);
+            }
         } catch (error) {
             showError("Thất bại!", "Đã xảy ra lỗi.", error);
             console.error("Lỗi khi thêm giấy chứng nhận!", error);
@@ -247,6 +375,29 @@ function GCN_NH_CAMAdd() {
                 <h2 className="text-2xl font-semibold text-gray-700 mb-4">
                     📌 Thêm Giấy chứng nhận (Văn bằng) Campuchia
                 </h2>
+                {fromFlow && (
+                    <div className="mb-4 p-3 rounded-lg border border-teal-300 bg-teal-50 text-teal-900 text-sm text-left">
+                        <div className="font-medium">
+                            Luồng tạo mới liên kết: {KH_GCN_FLOW_LABELS[fromFlow] || fromFlow}
+                        </div>
+                        <div className="text-xs text-teal-800 mt-0.5">
+                            Sau khi lưu Giấy chứng nhận mới, hệ thống sẽ chuyển tiếp đến biểu mẫu lập dịch vụ tương ứng.
+                        </div>
+                        {showChiDinhNghiepVu && (
+                            <label className="mt-2 inline-flex items-center gap-2 cursor-pointer text-xs font-medium text-teal-900">
+                                <input
+                                    type="checkbox"
+                                    checked={laBangChiDinhNghiepVu}
+                                    onChange={(e) => setLaBangChiDinhNghiepVu(e.target.checked)}
+                                    className="rounded border-teal-400 text-[#009999]"
+                                />
+                                <span>
+                                    Chỉ đánh dấu là văn bằng tạm phục vụ {KH_GCN_FLOW_LABELS[fromFlow] || fromFlow}
+                                </span>
+                            </label>
+                        )}
+                    </div>
+                )}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                     <div className="flex-1">
                         <label htmlFor="soBang" className="block text-gray-700 text-left">
@@ -531,6 +682,180 @@ function GCN_NH_CAMAdd() {
                             isClearable
                             required
                             className="w-full mt-1 rounded-lg text-left"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Trạng thái hiệu lực văn bằng (KH)</label>
+                        <Select
+                            options={TRANG_THAI_HIEU_LUC_KH_OPTIONS}
+                            value={TRANG_THAI_HIEU_LUC_KH_OPTIONS.find((o) => o.value === trangThaiHieuLucKH) || null}
+                            onChange={(opt) => setTrangThaiHieuLucKH(opt?.value || "DA_CAP_CHO_CONG_BO")}
+                            placeholder="Chọn trạng thái hiệu lực"
+                            className="w-full mt-1 rounded-lg text-left"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Tình trạng Affidavit</label>
+                        <Select
+                            options={AFFIDAVIT_STATUS_OPTIONS}
+                            value={AFFIDAVIT_STATUS_OPTIONS.find((o) => o.value === tinhTrangAffidavit) || null}
+                            onChange={(opt) => setTinhTrangAffidavit(opt?.value || "CHUA_DEN_HAN")}
+                            placeholder="Chọn tình trạng Affidavit"
+                            className="w-full mt-1 rounded-lg text-left"
+                        />
+                    </div>
+                    {(trangThaiHieuLucKH === "CHAM_DUT_HIEU_LUC" || trangThaiHieuLucKH === "BI_HUY_BO") && (
+                        <>
+                            <div>
+                                <label className="block text-gray-700 text-left">Lý do chấm dứt / hủy bỏ (7 nhóm KH)</label>
+                                <Select
+                                    options={LY_DO_CHAM_DUT_HUY_BO_KH_OPTIONS}
+                                    value={LY_DO_CHAM_DUT_HUY_BO_KH_OPTIONS.find((o) => o.value === lyDoChamDutHuyBo) || null}
+                                    onChange={(opt) => setLyDoChamDutHuyBo(opt?.value || null)}
+                                    placeholder="Chọn lý do chấm dứt / hủy bỏ"
+                                    isClearable
+                                    className="w-full mt-1 rounded-lg text-left"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-gray-700 text-left">Ngày chấm dứt / hủy bỏ</label>
+                                <DatePicker
+                                    value={ngayChamDutHuyBo ? dayjs(ngayChamDutHuyBo) : null}
+                                    onChange={(d) => setNgayChamDutHuyBo(d && d.isValid() ? d.format("YYYY-MM-DD") : null)}
+                                    format="DD/MM/YYYY"
+                                    className="mt-1 w-full"
+                                />
+                            </div>
+                        </>
+                    )}
+                    <div>
+                        <label className="block text-gray-700 text-left">Ngày công bố (Công báo KH)</label>
+                        <DatePicker
+                            value={ngayCongBo ? dayjs(ngayCongBo) : null}
+                            onChange={(d) => setNgayCongBo(d && d.isValid() ? d.format("YYYY-MM-DD") : null)}
+                            format="DD/MM/YYYY"
+                            className="mt-1 w-full"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Số công báo</label>
+                        <input
+                            type="text"
+                            value={soCongBao}
+                            onChange={(e) => setSoCongBao(e.target.value)}
+                            placeholder="Số công báo"
+                            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Hạn phản đối (+90 ngày)</label>
+                        <DatePicker
+                            value={hanPhanDoi ? dayjs(hanPhanDoi) : null}
+                            onChange={(d) => setHanPhanDoi(d && d.isValid() ? d.format("YYYY-MM-DD") : null)}
+                            format="DD/MM/YYYY"
+                            className="mt-1 w-full"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Ngày gia hạn gần nhất &amp; Chu kỳ</label>
+                        <div className="flex gap-2 mt-1">
+                            <DatePicker
+                                value={ngayGiaHanGanNhat ? dayjs(ngayGiaHanGanNhat) : null}
+                                onChange={(d) => setNgayGiaHanGanNhat(d && d.isValid() ? d.format("YYYY-MM-DD") : null)}
+                                format="DD/MM/YYYY"
+                                placeholder="Ngày gia hạn gần nhất"
+                                className="flex-1"
+                            />
+                            <input
+                                type="number"
+                                min={0}
+                                value={chuKyHienTai}
+                                onChange={(e) => setChuKyHienTai(e.target.value)}
+                                placeholder="Chu kỳ"
+                                title="Chu kỳ hiện tại (0: cấp mới, 1+: đã gia hạn)"
+                                className="w-20 p-2 border rounded-lg text-input h-10"
+                            />
+                        </div>
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Địa chỉ giao dịch đại diện tại Campuchia</label>
+                        <input
+                            type="text"
+                            value={diaChiGiaoDichDaiDienKH}
+                            onChange={(e) => setDiaChiGiaoDichDaiDienKH(e.target.value)}
+                            placeholder="Địa chỉ giao dịch tại Campuchia"
+                            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Thông tin quyền ưu tiên</label>
+                        <input
+                            type="text"
+                            value={thongTinQuyenUuTien}
+                            onChange={(e) => setThongTinQuyenUuTien(e.target.value)}
+                            placeholder="Số đơn, ngày, nước ưu tiên (nếu có)"
+                            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
+                        />
+                    </div>
+                    <div className="md:col-span-2 p-3 rounded-lg border border-teal-200 bg-teal-50/40 grid grid-cols-1 md:grid-cols-2 gap-3 text-left">
+                        <div className="md:col-span-2 flex items-center justify-between flex-wrap gap-2">
+                            <span className="font-semibold text-sm text-[#009999]">
+                                Văn bằng điện tử (bắt buộc từ 30/09/2025)
+                            </span>
+                            <Checkbox
+                                checked={laVanBangDienTu}
+                                onChange={(e) => setLaVanBangDienTu(e.target.checked)}
+                            >
+                                Là văn bằng điện tử
+                            </Checkbox>
+                        </div>
+                        <div>
+                            <label className="block text-xs text-gray-700 mb-1">Tệp văn bằng điện tử gốc (PDF / Ảnh)</label>
+                            <Upload
+                                beforeUpload={handleUploadECert}
+                                maxCount={1}
+                                accept=".pdf,.jpg,.jpeg,.png"
+                                showUploadList={false}
+                            >
+                                <Button icon={<UploadOutlined />} loading={uploadingECert} className="w-full">
+                                    Tải tệp văn bằng điện tử
+                                </Button>
+                            </Upload>
+                            {fileVanBangDienTu && (
+                                <p className="text-xs text-emerald-700 mt-1 break-all">
+                                    ✔️ {fileVanBangDienTu}
+                                </p>
+                            )}
+                        </div>
+                        <div>
+                            <label className="block text-xs text-gray-700 mb-1">Mã xác thực điện tử</label>
+                            <input
+                                type="text"
+                                value={maXacThucDienTu}
+                                onChange={(e) => setMaXacThucDienTu(e.target.value)}
+                                placeholder="Mã xác thực / QR Code"
+                                className="w-full p-2 border rounded-lg text-input h-9"
+                            />
+                        </div>
+                        <div className="md:col-span-2">
+                            <label className="block text-xs text-gray-700 mb-1">Thông tin chữ ký số</label>
+                            <input
+                                type="text"
+                                value={thongTinChuKySo}
+                                onChange={(e) => setThongTinChuKySo(e.target.value)}
+                                placeholder="Thông tin chữ ký số DIP Campuchia"
+                                className="w-full p-2 border rounded-lg text-input h-9"
+                            />
+                        </div>
+                    </div>
+                    <div className="md:col-span-2">
+                        <label className="block text-gray-700 text-left">Tuyên bố loại trừ phạm vi bảo hộ (Disclaimer)</label>
+                        <input
+                            type="text"
+                            value={tuyenBoLoaiTruBaoHo}
+                            onChange={(e) => setTuyenBoLoaiTruBaoHo(e.target.value)}
+                            placeholder="Thành phần không được bảo hộ riêng..."
+                            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
                         />
                     </div>
                     <div>

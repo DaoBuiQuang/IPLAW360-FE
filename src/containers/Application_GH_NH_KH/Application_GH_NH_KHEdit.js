@@ -3,33 +3,36 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Button, message } from "antd";
 import callAPI from "../../utils/api";
 import { showSuccess, showError } from "../../components/commom/Notification";
-import GCN_NH_Info from "../../components/commom/GCN_NH_Info";
+import GCN_NH_CAM_Info from "../../components/commom/GCN_NH_CAM_Info";
 import DocumentSection_KH from "../../components/TrademarkRegistrationProcess/KH/DocumentSection_KH";
-import FormGiaHan from "../../components/commom/FormGiaHan";
+import FormGiaHan_KH from "../../components/commom/FormGiaHan_KH";
 
 function Application_GH_NH_KHEdit() {
     const navigate = useNavigate();
-    const { id } = useParams(); // ID của affidavit
+    const { id } = useParams();
 
     // -------------------- STATE --------------------
     const [loading, setLoading] = useState(true);
     const [gcnData, setGcnData] = useState(null);
     const [taiLieuList, setTaiLieuList] = useState([]);
 
-    // Các trường form Gia hạn
+    // Các trường form Gia hạn Campuchia
     const [soDon, setSoDon] = useState("");
+    const [lanGiaHan, setLanGiaHan] = useState(1);
     const [ngayNopYCGiaHan, setNgayNopYCGiaHan] = useState(null);
-    const [donGoc, setDonGoc] = useState(null);
-    const [ngayKQThamDinh_DuKien, setNgayKQThamDinh_DuKien] = useState(null);
-    const [trangThaiThamDinh, setTrangThaiThamDinh] = useState(null);
-    const [ngayThongBaoTuChoiGiaHan, setNgayThongBaoTuChoiGiaHan] = useState(null);
-    const [hanTraLoiTuChoiGiaHan, setHanTraLoiTuChoiGiaHan] = useState(null);
-    const [ngayTraLoiThongBaoTuChoiGiaHan, setNgayTraLoiThongBaoTuChoiGiaHan] = useState(null);
-    const [trangThaiTuChoiGiaHan, setTrangThaiTuChoiGiaHan] = useState(null);
-    const [ngayQuyetDinhTuChoiGiaHan, setNgayQuyetDinhTuChoiGiaHan] = useState(null);
-    const [ngayQuyetDinhGiaHan_DuKien, setNgayQuyetDinhGiaHan_DuKien] = useState(null);
+    const [ngayHetHanCu, setNgayHetHanCu] = useState(null);
+    const [ngayHetHanMoi, setNgayHetHanMoi] = useState(null);
+    const [laGiaHanMuon, setLaGiaHanMuon] = useState(false);
+    const [coPhuPhiGiaHanMuon, setCoPhuPhiGiaHanMuon] = useState(false);
+    const [nopBuAffidavitKemTheo, setNopBuAffidavitKemTheo] = useState(false);
+    const [soAffidavitBu, setSoAffidavitBu] = useState("");
+    const [loaiTuyenTheBu, setLoaiTuyenTheBu] = useState("SU_DUNG");
+    const [ngayNopAffidavitBu, setNgayNopAffidavitBu] = useState(null);
+    const [trangThaiDuyet, setTrangThaiDuyet] = useState(0);
+    const [soQuyetDinh, setSoQuyetDinh] = useState("");
     const [ngayQuyetDinhGiaHan, setNgayQuyetDinhGiaHan] = useState(null);
     const [ngayDangBa, setNgayDangBa] = useState(null);
+    const [ghiChu, setGhiChu] = useState("");
     const [idGCN_NH, setIdGCN_NH] = useState(null);
 
     // -------------------- FETCH DETAIL --------------------
@@ -46,26 +49,28 @@ function Application_GH_NH_KHEdit() {
             if (!detail) throw new Error("Không có dữ liệu trả về");
 
             setGcnData(detail.gcn);
-            setIdGCN_NH(detail.gcn?.id || null);
+            setIdGCN_NH(detail.gcn?.id || detail.idGCN_NH || null);
 
-            // Gán dữ liệu vào form (nếu có)
             setSoDon(detail.soDon || "");
+            setLanGiaHan(detail.lanGiaHan || 1);
             setNgayNopYCGiaHan(detail.ngayNopYCGiaHan || null);
-            setDonGoc(detail.donGoc || null);
-            setNgayKQThamDinh_DuKien(detail.ngayKQThamDinh_DuKien || null);
-            setTrangThaiThamDinh(detail.trangThaiThamDinh || null);
-            setNgayThongBaoTuChoiGiaHan(detail.ngayThongBaoTuChoiGiaHan || null);
-            setHanTraLoiTuChoiGiaHan(detail.hanTraLoiTuChoiGiaHan || null);
-            setNgayTraLoiThongBaoTuChoiGiaHan(detail.ngayTraLoiThongBaoTuChoiGiaHan || null);
-            setTrangThaiTuChoiGiaHan(detail.trangThaiTuChoiGiaHan || null);
-            setNgayQuyetDinhTuChoiGiaHan(detail.ngayQuyetDinhTuChoiGiaHan || null);
-            setNgayQuyetDinhGiaHan_DuKien(detail.ngayQuyetDinhGiaHan_DuKien || null);
+            setNgayHetHanCu(detail.ngayHetHanCu || detail.gcn?.ngayHetHanBang || null);
+            setNgayHetHanMoi(detail.ngayHetHanMoi || null);
+            setLaGiaHanMuon(Boolean(detail.laGiaHanMuon));
+            setCoPhuPhiGiaHanMuon(Boolean(detail.coPhuPhiGiaHanMuon));
+            setNopBuAffidavitKemTheo(Boolean(detail.nopBuAffidavitKemTheo));
+            setSoAffidavitBu(detail.soAffidavitBu || "");
+            setLoaiTuyenTheBu(detail.loaiTuyenTheBu || "SU_DUNG");
+            setNgayNopAffidavitBu(detail.ngayNopAffidavitBu || null);
+            setTrangThaiDuyet(detail.trangThaiDuyet ?? 0);
+            setSoQuyetDinh(detail.soQuyetDinh || "");
             setNgayQuyetDinhGiaHan(detail.ngayQuyetDinhGiaHan || null);
             setNgayDangBa(detail.ngayDangBa || null);
+            setGhiChu(detail.ghiChu || "");
             setTaiLieuList(detail.taiLieus || []);
         } catch (error) {
-            console.error("Lỗi khi lấy chi tiết affidavit:", error);
-            showError("Không thể tải thông tin affidavit!");
+            console.error("Lỗi khi lấy chi tiết đơn gia hạn:", error);
+            showError("Không thể tải thông tin đơn gia hạn!");
         } finally {
             setLoading(false);
         }
@@ -82,18 +87,21 @@ function Application_GH_NH_KHEdit() {
                 id,
                 idGCN_NH,
                 soDon,
+                lanGiaHan,
                 ngayNopYCGiaHan,
-                donGoc,
-                ngayKQThamDinh_DuKien,
-                trangThaiThamDinh,
-                ngayThongBaoTuChoiGiaHan,
-                hanTraLoiTuChoiGiaHan,
-                ngayTraLoiThongBaoTuChoiGiaHan,
-                trangThaiTuChoiGiaHan,
-                ngayQuyetDinhTuChoiGiaHan,
-                ngayQuyetDinhGiaHan_DuKien,
+                ngayHetHanCu,
+                ngayHetHanMoi,
+                laGiaHanMuon,
+                coPhuPhiGiaHanMuon,
+                nopBuAffidavitKemTheo,
+                soAffidavitBu: nopBuAffidavitKemTheo ? soAffidavitBu : null,
+                loaiTuyenTheBu: nopBuAffidavitKemTheo ? loaiTuyenTheBu : null,
+                ngayNopAffidavitBu: nopBuAffidavitKemTheo ? ngayNopAffidavitBu : null,
+                trangThaiDuyet,
+                soQuyetDinh,
                 ngayQuyetDinhGiaHan,
                 ngayDangBa,
+                ghiChu,
                 taiLieus: taiLieuList,
             };
 
@@ -127,7 +135,7 @@ function Application_GH_NH_KHEdit() {
                         <h3 className="text-2xl font-semibold text-gray-700 mb-4">
                             Thông tin GCN Nhãn hiệu
                         </h3>
-                        <GCN_NH_Info data={gcnData} />
+                        <GCN_NH_CAM_Info data={gcnData} />
                     </>
                 )}
 
@@ -141,33 +149,40 @@ function Application_GH_NH_KHEdit() {
                         initialTaiLieus={taiLieuList}
                     />
 
-                    <FormGiaHan
+                    <FormGiaHan_KH
+                        gcnData={gcnData}
                         soDon={soDon}
                         setSoDon={setSoDon}
+                        lanGiaHan={lanGiaHan}
+                        setLanGiaHan={setLanGiaHan}
                         ngayNopYCGiaHan={ngayNopYCGiaHan}
                         setNgayNopYCGiaHan={setNgayNopYCGiaHan}
-                        donGoc={donGoc}
-                        setDonGoc={setDonGoc}
-                        ngayKQThamDinh_DuKien={ngayKQThamDinh_DuKien}
-                        setNgayKQThamDinh_DuKien={setNgayKQThamDinh_DuKien}
-                        trangThaiThamDinh={trangThaiThamDinh}
-                        setTrangThaiThamDinh={setTrangThaiThamDinh}
-                        ngayThongBaoTuChoiGiaHan={ngayThongBaoTuChoiGiaHan}
-                        setNgayThongBaoTuChoiGiaHan={setNgayThongBaoTuChoiGiaHan}
-                        hanTraLoiTuChoiGiaHan={hanTraLoiTuChoiGiaHan}
-                        setHanTraLoiTuChoiGiaHan={setHanTraLoiTuChoiGiaHan}
-                        ngayTraLoiThongBaoTuChoiGiaHan={ngayTraLoiThongBaoTuChoiGiaHan}
-                        setNgayTraLoiThongBaoTuChoiGiaHan={setNgayTraLoiThongBaoTuChoiGiaHan}
-                        trangThaiTuChoiGiaHan={trangThaiTuChoiGiaHan}
-                        setTrangThaiTuChoiGiaHan={setTrangThaiTuChoiGiaHan}
-                        ngayQuyetDinhTuChoiGiaHan={ngayQuyetDinhTuChoiGiaHan}
-                        setNgayQuyetDinhTuChoiGiaHan={setNgayQuyetDinhTuChoiGiaHan}
-                        ngayQuyetDinhGiaHan_DuKien={ngayQuyetDinhGiaHan_DuKien}
-                        setNgayQuyetDinhGiaHan_DuKien={setNgayQuyetDinhGiaHan_DuKien}
+                        ngayHetHanCu={ngayHetHanCu}
+                        setNgayHetHanCu={setNgayHetHanCu}
+                        ngayHetHanMoi={ngayHetHanMoi}
+                        setNgayHetHanMoi={setNgayHetHanMoi}
+                        laGiaHanMuon={laGiaHanMuon}
+                        setLaGiaHanMuon={setLaGiaHanMuon}
+                        coPhuPhiGiaHanMuon={coPhuPhiGiaHanMuon}
+                        setCoPhuPhiGiaHanMuon={setCoPhuPhiGiaHanMuon}
+                        nopBuAffidavitKemTheo={nopBuAffidavitKemTheo}
+                        setNopBuAffidavitKemTheo={setNopBuAffidavitKemTheo}
+                        soAffidavitBu={soAffidavitBu}
+                        setSoAffidavitBu={setSoAffidavitBu}
+                        loaiTuyenTheBu={loaiTuyenTheBu}
+                        setLoaiTuyenTheBu={setLoaiTuyenTheBu}
+                        ngayNopAffidavitBu={ngayNopAffidavitBu}
+                        setNgayNopAffidavitBu={setNgayNopAffidavitBu}
+                        trangThaiDuyet={trangThaiDuyet}
+                        setTrangThaiDuyet={setTrangThaiDuyet}
+                        soQuyetDinh={soQuyetDinh}
+                        setSoQuyetDinh={setSoQuyetDinh}
                         ngayQuyetDinhGiaHan={ngayQuyetDinhGiaHan}
                         setNgayQuyetDinhGiaHan={setNgayQuyetDinhGiaHan}
                         ngayDangBa={ngayDangBa}
                         setNgayDangBa={setNgayDangBa}
+                        ghiChu={ghiChu}
+                        setGhiChu={setGhiChu}
                     />
 
                     <div className="flex justify-end mt-6 gap-3">

@@ -7,6 +7,8 @@ import { useTranslation } from "react-i18next";
 import { Modal, Pagination } from "antd";
 import SearchCreatableSelect from "../../components/commom/SearchCreatableSelect";
 import { fetchSharedFilterOptions } from "../../utils/filterOptionsHelper";
+import { getLoaiBanNopLabel } from "../../constants/gcnCamConstants";
+import CreateFollowUpGcnModal_KH from "../../components/commom/CreateFollowUpGcnModal_KH";
 
 function Application_SD_GCN_NH_KHList() {
     const { t } = useTranslation();
@@ -22,6 +24,7 @@ function Application_SD_GCN_NH_KHList() {
     const [partnerOptions, setPartnerOptions] = useState([]);
     const [brandOptions, setBrandOptions] = useState([]);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [showCreateModal, setShowCreateModal] = useState(false);
     const [partnerToDelete, setPartnerToDelete] = useState(null);
     const [pageIndex, setPageIndex] = useState(1);
     const [pageSize, setPageSize] = useState(10);
@@ -174,7 +177,7 @@ function Application_SD_GCN_NH_KHList() {
                             Tìm kiếm
                         </button>
                         <button
-                            onClick={() => navigate("/gcn_nh_camadd")}
+                            onClick={() => setShowCreateModal(true)}
                             className="bg-[#009999] hover:bg-[#007a7a] text-white px-5 py-3 rounded-lg shadow-md transition"
                         >
                             Thêm mới
@@ -243,6 +246,7 @@ function Application_SD_GCN_NH_KHList() {
                             <th className="p-2 text-table">Số bằng</th>
                             <th className="p-2 text-table">Ngày yêu cầu sửa đổi</th>
                             <th className="p-2 text-table">Ngày ghi nhận sửa đổi</th>
+                            <th className="p-2 text-table">Bản gốc GUQ / Tài liệu (KH)</th>
                             <th className="p-2 text-table">Mô tả</th>
                             <th className="p-2 text-table">Lần sửa đổi</th>
 
@@ -260,12 +264,27 @@ function Application_SD_GCN_NH_KHList() {
                     </thead>
                     <tbody>
                         {donGiaHans.map((donGiaHan, index) => (
-                            <tr className="group hover:bg-gray-100 text-center border-b relative">
+                            <tr key={donGiaHan.id || index} className="group hover:bg-gray-100 text-center border-b relative">
                                 <td className="p-2 text-table">{index + 1}</td>
                                 <td className="p-2 text-table">{donGiaHan.gcn?.soBang}</td>
                                 <td className="p-2 text-table">{donGiaHan.ngayYeuCau ? new Date(donGiaHan.ngayYeuCau).toLocaleDateString("vi-VN") : ""}</td>
                                 <td className="p-2 text-table">{donGiaHan.ngayGhiNhanSuaDoi ? new Date(donGiaHan.ngayGhiNhanSuaDoi).toLocaleDateString("vi-VN") : ""}</td>
-                                <td className="p-2 text-table">{donGiaHan.moTa}</td>
+                                <td className="p-2 text-table text-xs">
+                                    <div>
+                                        {getLoaiBanNopLabel(donGiaHan.trangThaiBanGocGUQ)}
+                                        {donGiaHan.daCongChungGUQ && (
+                                            <span className="ml-1 px-1.5 py-0.5 rounded bg-teal-50 text-[#009999] border border-teal-200">
+                                                Công chứng
+                                            </span>
+                                        )}
+                                    </div>
+                                    {donGiaHan.hanNopBanGoc && (
+                                        <div className="text-amber-700 mt-0.5">
+                                            Hạn gốc: {new Date(donGiaHan.hanNopBanGoc).toLocaleDateString("vi-VN")}
+                                        </div>
+                                    )}
+                                </td>
+                                <td className="p-2 text-table">{donGiaHan.moTa || donGiaHan.moTaSuaDoi}</td>
                                 <td className="p-2 text-table">{donGiaHan.lanSuaDoi}</td>
 
 
@@ -344,6 +363,12 @@ function Application_SD_GCN_NH_KHList() {
             >
                 <p>Bạn có chắc chắn muốn xóa đơn sửa đổi GCN này không?</p>
             </Modal>
+
+            <CreateFollowUpGcnModal_KH
+                open={showCreateModal}
+                onClose={() => setShowCreateModal(false)}
+                flowType="SD"
+            />
         </div>
     );
 }

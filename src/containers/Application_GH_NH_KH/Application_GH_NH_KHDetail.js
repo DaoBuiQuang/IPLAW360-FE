@@ -2,12 +2,13 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from 'dayjs';
 import callAPI from "../../utils/api.js";
-import DonProgress from "../../components/commom/DonProgess.js";
+import DonProgress_KH from "../../components/commom/DonProgress_KH.js";
 // import ExportWordButton from "../../components/ExportFile/ExportWordModal.js";
 import 'dayjs/locale/vi';
 import { showSuccess, showError } from "../../components/commom/Notification.js";
 import { Table, Modal, Button, Spin } from "antd";
 import ExportWordModal from "../../components/ExportFile/ExportWordModal.js";
+import { getAffidavitTypeLabel } from "../../constants/gcnCamConstants";
 
 function Application_GH_NH_KHDetail() {
     const navigate = useNavigate();
@@ -33,6 +34,16 @@ function Application_GH_NH_KHDetail() {
     const [hanXuLy, setHanXuLy] = useState(null);
 
     const [ngayNopYCGiaHan, setNgayNopYCGiaHan] = useState(null);
+    const [lanGiaHan, setLanGiaHan] = useState(1);
+    const [ngayHetHanCu, setNgayHetHanCu] = useState(null);
+    const [ngayHetHanMoi, setNgayHetHanMoi] = useState(null);
+    const [laGiaHanMuon, setLaGiaHanMuon] = useState(false);
+    const [coPhuPhiGiaHanMuon, setCoPhuPhiGiaHanMuon] = useState(false);
+    const [nopBuAffidavitKemTheo, setNopBuAffidavitKemTheo] = useState(false);
+    const [soAffidavitBu, setSoAffidavitBu] = useState("");
+    const [loaiTuyenTheBu, setLoaiTuyenTheBu] = useState("");
+    const [ngayNopAffidavitBu, setNgayNopAffidavitBu] = useState(null);
+    const [trangThaiDuyet, setTrangThaiDuyet] = useState(0);
     const [donGoc, setDonGoc] = useState(true);
     const [ngayKQThamDinh_DuKien, setNgayKQThamDinh_DuKien] = useState(null);
     const [trangThaiThamDinh, setTrangThaiThamDinh] = useState(true);
@@ -128,17 +139,27 @@ function Application_GH_NH_KHDetail() {
                     setSoDienThoai(response.khachHang?.sdt || "");
                 // }
                 setSoDon(response.soDon)
-                setMaNhanHieu(response.NhanHieu.maNhanHieu);
-                setTenNhanHieu(response.NhanHieu.tenNhanHieu);
-                setLinkAnh(response.NhanHieu.linkAnh);
+                setMaNhanHieu(response.NhanHieu?.maNhanHieu || "");
+                setTenNhanHieu(response.NhanHieu?.tenNhanHieu || "");
+                setLinkAnh(response.NhanHieu?.linkAnh || "");
                 setTrangThaiDon(response.trangThaiDon);
                 setHanTraLoi(formatDate(response.hanTraLoi));
                 setHanXuLy(formatDate(response.hanXuLy));
                 setBuocXuLy(response.buocXuLy);
-                setMaSPDVList(response.maSPDVList)
+                setMaSPDVList(response.maSPDVList || [])
                 setNgayNopDon(formatDate(response.ngayNopDon));
 
                 setNgayNopYCGiaHan(formatDate(response.ngayNopYCGiaHan));
+                setLanGiaHan(response.lanGiaHan || 1);
+                setNgayHetHanCu(formatDate(response.ngayHetHanCu));
+                setNgayHetHanMoi(formatDate(response.ngayHetHanMoi));
+                setLaGiaHanMuon(Boolean(response.laGiaHanMuon));
+                setCoPhuPhiGiaHanMuon(Boolean(response.coPhuPhiGiaHanMuon));
+                setNopBuAffidavitKemTheo(Boolean(response.nopBuAffidavitKemTheo));
+                setSoAffidavitBu(response.soAffidavitBu || "");
+                setLoaiTuyenTheBu(response.loaiTuyenTheBu || "");
+                setNgayNopAffidavitBu(formatDate(response.ngayNopAffidavitBu));
+                setTrangThaiDuyet(response.trangThaiDuyet ?? 0);
                 setDonGoc(response.donGoc);
                 setNgayKQThamDinh_DuKien(formatDate(response.ngayKQThamDinh_DuKien));
                 setTrangThaiThamDinh(response.trangThaiThamDinh);
@@ -195,8 +216,8 @@ function Application_GH_NH_KHDetail() {
         }
     };
     return (
-        <div className="p-1 bg-gray-100 flex items-center justify-center space-y-4">
-            {/* <DonProgress trangThaiDon={trangThaiDon} /> */}
+        <div className="p-1 bg-gray-100 flex items-start justify-center gap-4">
+            <DonProgress_KH trangThaiDon={trangThaiDon} />
             <div className="bg-white p-4 rounded-lg shadow-md w-full max-w-4xl">
                 <div className="flex justify-between items-center mb-4">
                     <h2 className="text-2xl font-semibold text-gray-700">
@@ -259,9 +280,38 @@ function Application_GH_NH_KHDetail() {
 
                             {ngayNopYCGiaHan && (
                                 <div className="text-left">
-                                    <span className="font-medium">Ngày nộp yêu cầu gia hạn:</span> {formatDateVN(ngayNopYCGiaHan)
-
-                                    }
+                                    <span className="font-medium">Ngày nộp yêu cầu gia hạn:</span> {formatDateVN(ngayNopYCGiaHan)}
+                                </div>
+                            )}
+                            <div className="text-left">
+                                <span className="font-medium">Lần gia hạn:</span> Lần {lanGiaHan}
+                            </div>
+                            <div className="text-left">
+                                <span className="font-medium">Hạn cũ → Hạn mới (+10 năm):</span>{" "}
+                                {formatDateVN(ngayHetHanCu) || "—"} → <b>{formatDateVN(ngayHetHanMoi) || "—"}</b>
+                            </div>
+                            <div className="text-left">
+                                <span className="font-medium">Trạng thái gia hạn KH:</span>{" "}
+                                <span className={`px-2 py-0.5 text-xs rounded-full border ${
+                                    Number(trangThaiDuyet) === 1
+                                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                        : Number(trangThaiDuyet) === 2
+                                        ? "bg-rose-50 text-rose-700 border-rose-200"
+                                        : "bg-amber-50 text-amber-800 border-amber-300"
+                                }`}>
+                                    {Number(trangThaiDuyet) === 1 ? "Đã chấp thuận" : Number(trangThaiDuyet) === 2 ? "Từ chối" : "Đang xử lý"}
+                                </span>
+                                {laGiaHanMuon && (
+                                    <span className="ml-2 px-2 py-0.5 text-xs rounded bg-amber-100 text-amber-800">
+                                        Gia hạn muộn{coPhuPhiGiaHanMuon ? " (Có phụ phí)" : ""}
+                                    </span>
+                                )}
+                            </div>
+                            {nopBuAffidavitKemTheo && (
+                                <div className="text-left md:col-span-2 bg-sky-50 p-2 rounded border border-sky-200 text-xs">
+                                    <b>Kèm nộp bù Affidavit:</b> Số <b>{soAffidavitBu || "—"}</b> | Loại:{" "}
+                                    <b>{getAffidavitTypeLabel(loaiTuyenTheBu) || "—"}</b> | Ngày nộp:{" "}
+                                    <b>{formatDateVN(ngayNopAffidavitBu) || "—"}</b>
                                 </div>
                             )}
                             {donGoc && (

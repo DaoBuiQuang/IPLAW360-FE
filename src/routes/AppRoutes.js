@@ -88,6 +88,14 @@ import GCN_GH_NH_VNAdd from "../containers/GCN_NH_VN/GCN_GH_NH_VNAdd.js";
 import GCN_SD_NH_VNAdd from "../containers/GCN_NH_VN/GCN_SD_NH_VNAdd.js";
 import GCN_SD_NH_VNEdit from "../containers/GCN_NH_VN/GCN_SD_NH_VNEdit.js";
 import GCN_SD_NH_VNDetail from "../containers/GCN_NH_VN/GCN_SD_NH_VNDetail.js";
+import GCN_CQ_NH_KHList from "../containers/GCN_CQ_NH_KH/GCN_CQ_NH_KHList.js";
+import GCN_CQ_NH_KHAdd from "../containers/GCN_CQ_NH_KH/GCN_CQ_NH_KHAdd.js";
+import GCN_CQ_NH_KHEdit from "../containers/GCN_CQ_NH_KH/GCN_CQ_NH_KHEdit.js";
+import GCN_CQ_NH_KHDetail from "../containers/GCN_CQ_NH_KH/GCN_CQ_NH_KHDetail.js";
+import GCN_LX_NH_KHList from "../containers/GCN_LX_NH_KH/GCN_LX_NH_KHList.js";
+import GCN_LX_NH_KHAdd from "../containers/GCN_LX_NH_KH/GCN_LX_NH_KHAdd.js";
+import GCN_LX_NH_KHEdit from "../containers/GCN_LX_NH_KH/GCN_LX_NH_KHEdit.js";
+import GCN_LX_NH_KHDetail from "../containers/GCN_LX_NH_KH/GCN_LX_NH_KHDetail.js";
 import GCN_CQ_NH_VNAdd from "../containers/GCN_NH_VN/GCN_CQ_NH_VNAdd.js";
 import GCN_CQ_NH_VNEdit from "../containers/GCN_NH_VN/GCN_CQ_NH_VNEdit.js";
 import GCN_CQ_NH_VNDetail from "../containers/GCN_NH_VN/GCN_CQ_NH_VNDetail.js";
@@ -115,6 +123,10 @@ import GCN_NH_CAMList from "../containers/GCN_NH_CAM/GCN_NH_CAMList.js";
 import GCN_NH_CAMAdd from "../containers/GCN_NH_CAM/GCN_NH_CAMAdd.js";
 import GCN_NH_CAMDetail from "../containers/GCN_NH_CAM/GCN_NH_CAMDetail.js";
 import AffidavitList from "../containers/GCN_NH_CAM/AffidavitList.js";
+import AffidavitAdd from "../containers/GCN_NH_CAM/AffidavitAdd.js";
+import GCN_GH_NH_KHAdd from "../containers/GCN_NH_CAM/GCN_GH_NH_KHAdd.js";
+import GCN_SD_NH_KHAdd from "../containers/GCN_NH_CAM/GCN_SD_NH_KHAdd.js";
+import PhanDoiForm_KH from "../containers/GCN_NH_CAM/PhanDoiForm_KH.js";
 import GCN_NH_CAMEdit from "../containers/GCN_NH_CAM/GCN_NH_CAMEdit.js";
 import AffdavitEdit from "../containers/GCN_NH_CAM/AffidavitEdit.js";
 import GCN_NH_VNEdit from "../containers/GCN_NH_VN/GCN_NH_VNEdit.js";
@@ -429,7 +441,22 @@ const AppRoutes = ({ notification, setNotification }) => {
           <Route path="/gcn_nh_camedit/:id" element={<GCN_NH_CAMEdit></GCN_NH_CAMEdit>} />
           <Route path="/gcn_nh_camdetail/:id" element={<GCN_NH_CAMDetail></GCN_NH_CAMDetail>} />
           <Route path="/affidavitlist" element={<AffidavitList></AffidavitList>} />
+          <Route path="/affidavit_add/:id" element={<AffidavitAdd />} />
           <Route path="/affidavitedit/:id" element={<AffdavitEdit></AffdavitEdit>} />
+          <Route path="/gcn_gh_nh_kh_add/:id" element={<GCN_GH_NH_KHAdd />} />
+          <Route path="/gcn_sd_nh_kh_add/:id" element={<GCN_SD_NH_KHAdd />} />
+          <Route path="/gcn_pd_nh_kh_add/:id" element={<PhanDoiForm_KH mode="add" />} />
+          <Route path="/gcn_pd_nh_kh_edit/:gcnId/:itemId" element={<PhanDoiForm_KH mode="edit" />} />
+          <Route path="/gcn_cq_nh_kh_list" element={<GCN_CQ_NH_KHList></GCN_CQ_NH_KHList>} />
+          <Route path="/gcn_cq_nh_kh_add" element={<GCN_CQ_NH_KHAdd></GCN_CQ_NH_KHAdd>} />
+          <Route path="/gcn_cq_nh_kh_add/:id" element={<GCN_CQ_NH_KHAdd></GCN_CQ_NH_KHAdd>} />
+          <Route path="/gcn_cq_nh_kh_edit/:id" element={<GCN_CQ_NH_KHEdit></GCN_CQ_NH_KHEdit>} />
+          <Route path="/gcn_cq_nh_kh_detail/:id" element={<GCN_CQ_NH_KHDetail></GCN_CQ_NH_KHDetail>} />
+          <Route path="/gcn_lx_nh_kh_list" element={<GCN_LX_NH_KHList></GCN_LX_NH_KHList>} />
+          <Route path="/gcn_lx_nh_kh_add" element={<GCN_LX_NH_KHAdd></GCN_LX_NH_KHAdd>} />
+          <Route path="/gcn_lx_nh_kh_add/:id" element={<GCN_LX_NH_KHAdd></GCN_LX_NH_KHAdd>} />
+          <Route path="/gcn_lx_nh_kh_edit/:id" element={<GCN_LX_NH_KHEdit></GCN_LX_NH_KHEdit>} />
+          <Route path="/gcn_lx_nh_kh_detail/:id" element={<GCN_LX_NH_KHDetail></GCN_LX_NH_KHDetail>} />
 
           <Route path="/grouplist" element={<GroupList></GroupList>} />
           <Route path="/groupadd" element={<GroupAdd></GroupAdd>} />
