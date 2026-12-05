@@ -1,475 +1,528 @@
-import React, { useState, useEffect, useRef } from 'react';
-import dayjs from 'dayjs';
-import { DatePicker } from 'antd';
-import 'dayjs/locale/vi';
-const ContentReview = ({
-    ngayKQThamDinhND_DuKien,
-    setNgayKQThamDinhND_DuKien,
-    ngayKQThamDinhND,
-    setNgayKQThamDinhND,
-    lichSuThamDinhND,
-    setLichSuThamDinhND,
-    ngayKQThamDinhND_DK_SauKN,
-    setNgayKQThamDinhND_DK_SauKN,
-    buocXuLy,
-    setBuocXuLy,
-    isViewOnly
+import React, { useState, useEffect } from "react";
+import dayjs from "dayjs";
+import { DatePicker, Select as AntSelect } from "antd";
+import "dayjs/locale/vi";
+import {
+  LOAI_THONG_BAO_TU_CHOI_KH_OPTIONS,
+  LY_DO_TU_CHOI_KH_OPTIONS,
+  calcHanTraLoiTuChoiKH,
+  calcHanGiaHanTuChoiKH,
+} from "../../../constants/gcnCamConstants";
+
+const ContentReview_KH = ({
+  ngayKQThamDinhND_DuKien,
+  setNgayKQThamDinhND_DuKien,
+  ngayKQThamDinhND,
+  setNgayKQThamDinhND,
+  lichSuThamDinhND = [],
+  setLichSuThamDinhND,
+  setBuocXuLy,
+  isViewOnly = false,
 }) => {
-    const [daDat, setDaDat] = useState(false);
-    const [daKNThanhCong, setDaKNThanhCong] = useState(false);
-    const [showLichSu, setShowLichSu] = useState(true);
+  const [daDat, setDaDat] = useState(false);
+  const [showLichSu, setShowLichSu] = useState(true);
 
-    useEffect(() => {
-        lichSuThamDinhND.forEach((item, index) => {
-            if (item.hanKhieuNaiCSHTT && !item.showKhieuNaiCSHCTForm) {
-                updateRefusal(index, 'showKhieuNaiCSHCTForm', true);
-            }
-            if (item.hanKhieuNaiBKHCN && !item.showKhieuNaiBKHCNForm) {
-                updateRefusal(index, 'showKhieuNaiBKHCNForm', true);
-            }
-            if (item.ketQuaKhieuNaiBKHCN === "ThanhCong" || item.ketQuaKhieuNaiCSHTT === "ThanhCong") {
-                handleKNThanhCong();
-            }
-            if (item.ngayNhanThongBaoTuChoiTD && !item.ngayNhanQuyetDinhTuChoi && !item.trangThaiBiNhanQuyetDinhTuChoi && !item.ngayTraLoiThongBaoTuChoi) {
-                setBuocXuLy(`Chờ trả lời thông báo từ chối thẩm định nội dung lần: ${item.lanThamDinh}`);
-            }
-            if (item.ngayNhanThongBaoTuChoiTD && !item.trangThaiBiNhanQuyetDinhTuChoi && item.ngayTraLoiThongBaoTuChoi) {
-                setBuocXuLy(`Chờ cục phản hồi trả lời thông báo từ chối thẩm định nội dung lần: ${item.lanThamDinh}`);
-            }
-            if ((item.ketQuaKhieuNaiCSHTT === "ThatBai" || !item.ketQuaKhieuNaiCSHTT) && item.ngayKhieuNaiCSHTT) {
-                setBuocXuLy("Chờ kết quả khiếu nại cục sở hữu trí tuệ");
-            }
-            if ((item.ketQuaKhieuNaiBKHCN === "ThatBai" || !item.ketQuaKhieuNaiBKHCN) && item.ngayKhieuNaiBKHCN) {
-                setBuocXuLy("Chờ kết quả khiếu nại bộ khoa học và công nghệ");
-            }
-        });
-    }, [lichSuThamDinhND]);
-    const handleFailure = () => {
-        const today = dayjs();
-        const hanTraLoi = today.add(2, 'month').format('YYYY-MM-DD');
+  useEffect(() => {
+    (lichSuThamDinhND || []).forEach((item) => {
+      if (item.ngayNhanThongBaoTuChoiTD && !item.ngayTraLoiThongBaoTuChoi) {
+        setBuocXuLy?.(
+          `Chờ trả lời thông báo từ chối tạm thời lần ${item.lanThamDinh || 1}`
+        );
+      } else if (item.ngayNhanThongBaoTuChoiTD && item.ngayTraLoiThongBaoTuChoi) {
+        setBuocXuLy?.(
+          `Đã phản hồi từ chối lần ${item.lanThamDinh || 1} – Chờ kết quả thẩm định lại`
+        );
+      }
+    });
+  }, [lichSuThamDinhND, setBuocXuLy]);
 
-        setLichSuThamDinhND(prev => [
-            ...prev,
-            {
-                loaiThamDinh: 'NoiDung',
-                lanThamDinh: prev.length + 1,
-                ngayNhanThongBaoTuChoiTD: today,
-                hanTraLoi: hanTraLoi,
-                giaHan: false,
-                ghiChu: ""
+  const handleFailure = () => {
+    const today = dayjs().format("YYYY-MM-DD");
+    const hanTraLoi = calcHanTraLoiTuChoiKH(today, "NOI_DUNG_60_NGAY");
+
+    setLichSuThamDinhND((prev) => [
+      ...(prev || []),
+      {
+        loaiThamDinh: "NoiDung",
+        loaiThongBao: "NOI_DUNG_60_NGAY",
+        lyDoTuChoi: "THIEU_KHA_NANG_PHAN_BIET",
+        noiDungTuChoi: "",
+        lanThamDinh: (prev?.length || 0) + 1,
+        ngayNhanThongBaoTuChoiTD: today,
+        hanTraLoi,
+        giaHan: false,
+        soNgayGiaHan: 60,
+        giaHanList: [],
+        ghiChu: "",
+      },
+    ]);
+  };
+
+  const handleDat = () => {
+    const today = dayjs().format("YYYY-MM-DD");
+    setNgayKQThamDinhND(today);
+    setDaDat(true);
+    setBuocXuLy?.("Thẩm định đạt – Chuyển sang cấp văn bằng điện tử");
+  };
+
+  const updateRefusal = (index, field, value) => {
+    const updated = [...lichSuThamDinhND];
+    updated[index] = { ...updated[index], [field]: value };
+
+    if (field === "ngayNhanThongBaoTuChoiTD" || field === "loaiThongBao") {
+      const ngayTB =
+        field === "ngayNhanThongBaoTuChoiTD"
+          ? value
+          : updated[index].ngayNhanThongBaoTuChoiTD;
+      const loaiTB =
+        field === "loaiThongBao"
+          ? value
+          : updated[index].loaiThongBao || "NOI_DUNG_60_NGAY";
+      updated[index].hanTraLoi = calcHanTraLoiTuChoiKH(ngayTB, loaiTB);
+    }
+
+    setLichSuThamDinhND(updated);
+  };
+
+  const deleteRefusal = (index) => {
+    const updated = lichSuThamDinhND.filter((_, i) => i !== index);
+    setLichSuThamDinhND(updated);
+    if (updated.length === 0) setDaDat(false);
+  };
+
+  /** Campuchia: mỗi thông báo từ chối chỉ được gia hạn tối đa 01 lần */
+  const addGiaHan = (refusalIndex) => {
+    setLichSuThamDinhND((prev) => {
+      const updated = [...prev];
+      const target = { ...updated[refusalIndex] };
+      const list = Array.isArray(target.giaHanList) ? [...target.giaHanList] : [];
+      if (list.length >= 1) {
+        return prev;
+      }
+      const soNgay = Number(target.soNgayGiaHan) > 0 ? Number(target.soNgayGiaHan) : 60;
+      const baseHan = target.hanTraLoi;
+      list.push({
+        lanGiaHan: 1,
+        ngayYeuCauGiaHan: dayjs().format("YYYY-MM-DD"),
+        ngayCapGiaHan: null,
+        soNgayGiaHan: soNgay,
+        hanTraLoiGiaHan: calcHanGiaHanTuChoiKH(baseHan, soNgay),
+      });
+      target.giaHan = true;
+      target.giaHanList = list;
+      target.hanTraLoiGiaHan = list[0].hanTraLoiGiaHan;
+      updated[refusalIndex] = target;
+      return updated;
+    });
+  };
+
+  const updateGiaHan = (refusalIndex, giaHanIndex, field, value) => {
+    setLichSuThamDinhND((prev) => {
+      const updated = [...prev];
+      const target = { ...updated[refusalIndex] };
+      const list = [...(target.giaHanList || [])];
+      const gh = { ...list[giaHanIndex], [field]: value };
+
+      if (field === "soNgayGiaHan" || field === "ngayYeuCauGiaHan") {
+        const days =
+          field === "soNgayGiaHan"
+            ? Number(value) || 60
+            : Number(gh.soNgayGiaHan) || 60;
+        const newHan = calcHanGiaHanTuChoiKH(target.hanTraLoi, days);
+        gh.hanTraLoiGiaHan = newHan;
+        target.hanTraLoiGiaHan = newHan;
+        target.soNgayGiaHan = days;
+      }
+      if (field === "hanTraLoiGiaHan") {
+        target.hanTraLoiGiaHan = value;
+      }
+      list[giaHanIndex] = gh;
+      target.giaHanList = list;
+      updated[refusalIndex] = target;
+      return updated;
+    });
+  };
+
+  return (
+    <div className="flex-1 mt-4 p-4 rounded-lg border border-gray-200 bg-gray-50/60">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h3 className="text-lg font-semibold text-[#009999]">
+          📌 Thẩm định (Hình thức & Nội dung) – Thông báo từ chối tạm thời (Campuchia)
+        </h3>
+        {lichSuThamDinhND.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowLichSu(!showLichSu)}
+            className="text-blue-600 underline text-sm"
+          >
+            {showLichSu ? "Ẩn lịch sử từ chối" : "Hiển thị lịch sử từ chối"}
+          </button>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-gray-700 text-left text-sm font-medium">
+            Ngày kết quả thẩm định dự kiến (Thông thường 9–12 tháng)
+          </label>
+          <DatePicker
+            value={ngayKQThamDinhND_DuKien ? dayjs(ngayKQThamDinhND_DuKien) : null}
+            onChange={(date) =>
+              setNgayKQThamDinhND_DuKien(
+                dayjs.isDayjs(date) && date.isValid() ? date.format("YYYY-MM-DD") : null
+              )
             }
-        ]);
-    };
+            format="DD/MM/YYYY"
+            disabled={isViewOnly}
+            className="mt-1 w-full"
+          />
+        </div>
 
-    const handleDat = () => {
-        const today = dayjs().format('YYYY-MM-DD');
-        setNgayKQThamDinhND(today);
-        setDaDat(true);
-    };
-    const handleKNThanhCong = () => {
-        setDaKNThanhCong(true);
-        setDaDat(true);
-    };
-    const handleKNThatBai = () => {
-        setDaKNThanhCong(false);
-        setDaDat(false);
-        setNgayKQThamDinhND_DK_SauKN(null);
-    };
-    const updateRefusal = (index, field, value) => {
-        const updated = [...lichSuThamDinhND];
-        updated[index][field] = value;
-        if (field === "ngayNhanThongBaoTuChoiTD") {
-            if (value) {
-                const newHan = dayjs(value).add(59, 'day').format('YYYY-MM-DD');
-                updated[index].hanTraLoi = newHan;
-            } else {
-                updated[index].hanTraLoi = null;
-            }
-        }
-        if (field === "giaHan") {
-            const refusal = updated[index];
-            let hanTraLoi = dayjs(refusal.hanTraLoi);
+        {(daDat || ngayKQThamDinhND || isViewOnly) && (
+          <div>
+            <label className="block text-gray-700 text-left text-sm font-medium">
+              Ngày chấp thuận / Kết quả thẩm định đạt
+            </label>
+            <DatePicker
+              value={ngayKQThamDinhND ? dayjs(ngayKQThamDinhND) : null}
+              onChange={(date) =>
+                setNgayKQThamDinhND(
+                  dayjs.isDayjs(date) && date.isValid() ? date.format("YYYY-MM-DD") : null
+                )
+              }
+              format="DD/MM/YYYY"
+              placeholder="Chọn ngày có KQ thẩm định"
+              disabled={isViewOnly}
+              className="mt-1 w-full"
+            />
+          </div>
+        )}
+      </div>
 
-            if (value) {
-                hanTraLoi = hanTraLoi.add(3, 'month');
-            } else {
-                hanTraLoi = hanTraLoi.subtract(3, 'month');
-            }
-            updated[index].hanTraLoi = hanTraLoi.format('YYYY-MM-DD');
-        }
-        if (field === 'showKhieuNaiCSHCTForm' && value === true) {
-            const ngayTuChoi = updated[index].ngayNhanQuyetDinhTuChoi;
-            if (ngayTuChoi) {
-                const newHan = dayjs(ngayTuChoi).add(90, 'day').format('YYYY-MM-DD');
-                updated[index].hanKhieuNaiCSHTT = newHan;
-            }
-        }
-        if (field === 'showKhieuNaiBKHCNForm' && value === true) {
-            const ngayTuChoi = updated[index].ngayKQ_KN_CSHTT;
-            if (ngayTuChoi) {
-                const newHan = dayjs(ngayTuChoi).add(30, 'day').format('YYYY-MM-DD');
-                updated[index].hanKhieuNaiBKHCN = newHan;
-            }
-        }
-        setLichSuThamDinhND(updated);
-    };
+      {lichSuThamDinhND.length === 0 && !isViewOnly && (
+        <div className="mt-4 flex space-x-2">
+          <button
+            type="button"
+            onClick={handleDat}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 rounded text-sm font-medium"
+          >
+            ✅ Chấp thuận (Đạt thẩm định)
+          </button>
+          <button
+            type="button"
+            onClick={handleFailure}
+            className="bg-rose-600 hover:bg-rose-700 text-white px-4 py-1.5 rounded text-sm font-medium"
+          >
+            ⚠️ Ghi nhận Thông báo từ chối tạm thời / Yêu cầu sửa đổi
+          </button>
+        </div>
+      )}
 
-    const deleteRefusal = (index) => {
-        const updated = lichSuThamDinhND.filter((_, i) => i !== index);
-        setLichSuThamDinhND(updated);
-        setDaDat(true);
-    };
-    const addGiaHan = (refusalIndex) => {
-        setLichSuThamDinhND((prev) => {
-            const updated = [...prev];
-            if (!updated[refusalIndex].giaHanList) {
-                updated[refusalIndex].giaHanList = [];
-            }
-            // Xác định số lần gia hạn hiện tại + 1
-            const lanGiaHanMoi = updated[refusalIndex].giaHanList.length + 1;
+      {lichSuThamDinhND.length > 0 && showLichSu && (
+        <div className="mt-4 space-y-3">
+          {lichSuThamDinhND.map((refusal, index) => {
+            const giaHanList = Array.isArray(refusal.giaHanList) ? refusal.giaHanList : [];
+            const effectiveDeadline =
+              giaHanList[0]?.hanTraLoiGiaHan ||
+              refusal.hanTraLoiGiaHan ||
+              refusal.hanTraLoi;
+            const isOverdue =
+              effectiveDeadline &&
+              !refusal.ngayTraLoiThongBaoTuChoi &&
+              dayjs().startOf("day").isAfter(dayjs(effectiveDeadline), "day");
 
-            updated[refusalIndex].giaHanList.push({
-                lanGiaHan: lanGiaHanMoi,
-                ngayYeuCauGiaHan: null,
-                ngayCapGiaHan: null,
-                hanTraLoiGiaHan: null
-            });
+            return (
+              <div
+                key={index}
+                className="p-3 rounded-lg border border-gray-300 bg-white text-sm space-y-3"
+              >
+                <div className="flex justify-between items-center border-b pb-1.5">
+                  <span className="font-semibold text-gray-800">
+                    Thông báo từ chối tạm thời / Yêu cầu sửa đổi #{index + 1}
+                  </span>
+                  {!isViewOnly && (
+                    <button
+                      type="button"
+                      onClick={() => deleteRefusal(index)}
+                      className="text-red-500 hover:text-red-700 text-xs"
+                    >
+                      🗑 Xóa
+                    </button>
+                  )}
+                </div>
 
-            return updated;
-        });
-    };
+                {isOverdue && (
+                  <div className="p-2 rounded border border-red-300 bg-red-50 text-red-800 text-xs font-medium text-left">
+                    🚨 Đã quá hạn phản hồi ({dayjs(effectiveDeadline).format("DD/MM/YYYY")}) mà chưa có ngày trả lời — Theo quy định Campuchia đơn sẽ chuyển trạng thái <b>Hết hiệu lực / Từ bỏ đơn</b> (không hoàn phí).
+                  </div>
+                )}
 
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs text-gray-600 text-left mb-1">
+                      Loại thông báo (60 ngày / 45 ngày)
+                    </label>
+                    <AntSelect
+                      value={refusal.loaiThongBao || "NOI_DUNG_60_NGAY"}
+                      onChange={(val) => updateRefusal(index, "loaiThongBao", val)}
+                      options={LOAI_THONG_BAO_TU_CHOI_KH_OPTIONS}
+                      disabled={isViewOnly}
+                      className="w-full text-left"
+                    />
+                  </div>
 
-    const updateGiaHan = (refusalIndex, giaHanIndex, field, value) => {
-        setLichSuThamDinhND((prev) => {
-            const updated = [...prev];
-            updated[refusalIndex].giaHanList[giaHanIndex][field] = value;
-            return updated;
-        });
-    };
-
-    return (
-        <div className="flex-1">
-            <h3 className="text-lg font-semibold text-blue-700 mb-2">📌 Thẩm định</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label className="block text-gray-700 text-left">
-                        Ngày kết quả thẩm định dự kiến
+                  <div>
+                    <label className="block text-xs text-gray-600 text-left mb-1">
+                      Ngày nhận thông báo
                     </label>
                     <DatePicker
-                        value={ngayKQThamDinhND_DuKien ? dayjs(ngayKQThamDinhND_DuKien) : null}
-                        onChange={(date) => {
-                            if (dayjs.isDayjs(date) && date.isValid()) {
-                                setNgayKQThamDinhND_DuKien(date.format("YYYY-MM-DD"));
-                            } else {
-                                setNgayKQThamDinhND_DuKien(null);
-                            }
-                        }}
-                        format="DD/MM/YYYY"
-                        disabled
-                        className="mt-1 w-full"
+                      value={
+                        refusal.ngayNhanThongBaoTuChoiTD
+                          ? dayjs(refusal.ngayNhanThongBaoTuChoiTD)
+                          : null
+                      }
+                      onChange={(date) =>
+                        updateRefusal(
+                          index,
+                          "ngayNhanThongBaoTuChoiTD",
+                          dayjs.isDayjs(date) && date.isValid()
+                            ? date.format("YYYY-MM-DD")
+                            : null
+                        )
+                      }
+                      format="DD/MM/YYYY"
+                      disabled={isViewOnly}
+                      className="w-full"
                     />
-                </div>
-                {(daDat || ngayKQThamDinhND) && (
-                    <>
-                        {(daKNThanhCong || ngayKQThamDinhND_DK_SauKN) && (
-                            <div>
-                                <label className="block text-gray-700 text-left">
-                                    Ngày KQ thẩm định sau KN dự kiến
-                                </label>
-                                <DatePicker
-                                    value={ngayKQThamDinhND_DK_SauKN ? dayjs(ngayKQThamDinhND_DK_SauKN) : null}
-                                    onChange={(date) => {
-                                        if (dayjs.isDayjs(date) && date.isValid()) {
-                                            setNgayKQThamDinhND_DK_SauKN(date.format("YYYY-MM-DD"));
-                                        } else {
-                                            setNgayKQThamDinhND_DK_SauKN(null);
-                                        }
-                                    }}
-                                    placeholder='Chọn ngày KQ thẩm định nội dung sau KN'
-                                    format="DD/MM/YYYY"
-                                    className="mt-1 w-full"
-                                />
-                            </div>
-                        )}
-                        <div>
-                            <label className="block text-gray-700 text-left">
-                                Ngày kết quả thẩm định
-                            </label>
+                  </div>
 
-                            <DatePicker
-                                value={ngayKQThamDinhND ? dayjs(ngayKQThamDinhND) : null}
-                                onChange={(date) => {
-                                    if (dayjs.isDayjs(date) && date.isValid()) {
-                                        setNgayKQThamDinhND(date.format("YYYY-MM-DD"));
-                                    } else {
-                                        setNgayKQThamDinhND(null);
-                                    }
-                                }}
-                                format="DD/MM/YYYY"
-                                placeholder="Chọn ngày kết quả thẩm định nội dung"
-                                className="mt-1 w-full"
-                            />
-                        </div>
-                    </>
+                  <div>
+                    <label className="block text-xs text-gray-600 text-left mb-1">
+                      Hạn chót trả lời ban đầu
+                    </label>
+                    <DatePicker
+                      value={refusal.hanTraLoi ? dayjs(refusal.hanTraLoi) : null}
+                      onChange={(date) =>
+                        updateRefusal(
+                          index,
+                          "hanTraLoi",
+                          dayjs.isDayjs(date) && date.isValid()
+                            ? date.format("YYYY-MM-DD")
+                            : null
+                        )
+                      }
+                      format="DD/MM/YYYY"
+                      disabled={isViewOnly}
+                      className="w-full"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-gray-600 text-left mb-1">
+                      Phân loại lý do từ chối
+                    </label>
+                    <AntSelect
+                      value={refusal.lyDoTuChoi || "THIEU_KHA_NANG_PHAN_BIET"}
+                      onChange={(val) => updateRefusal(index, "lyDoTuChoi", val)}
+                      options={LY_DO_TU_CHOI_KH_OPTIONS}
+                      disabled={isViewOnly}
+                      className="w-full text-left"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-gray-600 text-left mb-1">
+                      Ngày trả lời thông báo thực tế
+                    </label>
+                    <DatePicker
+                      value={
+                        refusal.ngayTraLoiThongBaoTuChoi
+                          ? dayjs(refusal.ngayTraLoiThongBaoTuChoi)
+                          : null
+                      }
+                      onChange={(date) =>
+                        updateRefusal(
+                          index,
+                          "ngayTraLoiThongBaoTuChoi",
+                          dayjs.isDayjs(date) && date.isValid()
+                            ? date.format("YYYY-MM-DD")
+                            : null
+                        )
+                      }
+                      format="DD/MM/YYYY"
+                      disabled={isViewOnly}
+                      className="w-full"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-gray-600 text-left mb-1">
+                      Ghi chú / Nội dung từ chối
+                    </label>
+                    <input
+                      type="text"
+                      value={refusal.noiDungTuChoi || refusal.ghiChu || ""}
+                      onChange={(e) => {
+                        updateRefusal(index, "noiDungTuChoi", e.target.value);
+                      }}
+                      disabled={isViewOnly}
+                      placeholder="Chi tiết lý do từ chối..."
+                      className="w-full p-2 border rounded h-8 text-xs"
+                    />
+                  </div>
+                </div>
+
+                {/* Gia hạn trả lời: tối đa 01 lần */}
+                {giaHanList.map((gh, ghIndex) => (
+                  <div
+                    key={ghIndex}
+                    className="border border-blue-200 rounded-lg p-3 bg-blue-50/40 space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-blue-700">
+                        📅 Gia hạn thời gian trả lời (Tối đa 01 lần theo quy định Campuchia)
+                      </span>
+                      {!isViewOnly && (
+                        <button
+                          type="button"
+                          className="text-red-500 hover:text-red-700 text-xs"
+                          onClick={() => {
+                            setLichSuThamDinhND((prev) => {
+                              const updated = [...prev];
+                              updated[index] = {
+                                ...updated[index],
+                                giaHan: false,
+                                hanTraLoiGiaHan: null,
+                                giaHanList: [],
+                              };
+                              return updated;
+                            });
+                          }}
+                        >
+                          🗑 Xóa gia hạn
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block text-xs text-gray-600 text-left">
+                          Ngày yêu cầu gia hạn
+                        </label>
+                        <DatePicker
+                          value={gh.ngayYeuCauGiaHan ? dayjs(gh.ngayYeuCauGiaHan) : null}
+                          onChange={(d) =>
+                            updateGiaHan(
+                              index,
+                              ghIndex,
+                              "ngayYeuCauGiaHan",
+                              d && d.isValid() ? d.format("YYYY-MM-DD") : null
+                            )
+                          }
+                          format="DD/MM/YYYY"
+                          disabled={isViewOnly}
+                          className="w-full mt-1"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-gray-600 text-left">
+                          Số ngày gia hạn (theo thông báo)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={gh.soNgayGiaHan || 60}
+                          onChange={(e) =>
+                            updateGiaHan(index, ghIndex, "soNgayGiaHan", e.target.value)
+                          }
+                          disabled={isViewOnly}
+                          className="w-full p-2 mt-1 border rounded h-8 bg-white text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-gray-600 text-left">
+                          Ngày cấp gia hạn
+                        </label>
+                        <DatePicker
+                          value={gh.ngayCapGiaHan ? dayjs(gh.ngayCapGiaHan) : null}
+                          onChange={(d) =>
+                            updateGiaHan(
+                              index,
+                              ghIndex,
+                              "ngayCapGiaHan",
+                              d && d.isValid() ? d.format("YYYY-MM-DD") : null
+                            )
+                          }
+                          format="DD/MM/YYYY"
+                          disabled={isViewOnly}
+                          className="w-full mt-1"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-gray-600 text-left">
+                          Hạn trả lời sau gia hạn
+                        </label>
+                        <DatePicker
+                          value={gh.hanTraLoiGiaHan ? dayjs(gh.hanTraLoiGiaHan) : null}
+                          onChange={(d) =>
+                            updateGiaHan(
+                              index,
+                              ghIndex,
+                              "hanTraLoiGiaHan",
+                              d && d.isValid() ? d.format("YYYY-MM-DD") : null
+                            )
+                          }
+                          format="DD/MM/YYYY"
+                          disabled={isViewOnly}
+                          className="w-full mt-1"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+                {!isViewOnly && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    {giaHanList.length < 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => addGiaHan(index)}
+                        className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-xs"
+                      >
+                        + Yêu cầu gia hạn (Tối đa 1 lần)
+                      </button>
+                    ) : (
+                      <span className="text-xs text-gray-500 italic">
+                        Đã sử dụng tối đa 1/1 lần gia hạn cho thông báo này.
+                      </span>
+                    )}
+
+                    {index === lichSuThamDinhND.length - 1 && (
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={handleDat}
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1 rounded text-xs"
+                        >
+                          ✅ Thẩm định Đạt
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleFailure}
+                          className="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1 rounded text-xs"
+                        >
+                          + Thêm lần từ chối mới
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )}
-            </div>
-            {lichSuThamDinhND.length > 0 && (
-                <button
-                    type="button"
-                    onClick={() => setShowLichSu(!showLichSu)} // <-- đúng
-                    className="text-blue-600 underline text-sm"
-                >
-                    {showLichSu ? "Ẩn lịch sử thẩm định" : "Hiển thị lịch sử thẩm định"}
-                </button>
-            )}
-            {lichSuThamDinhND.length === 0 && !isViewOnly && (
-                <div className="mt-4 flex space-x-2">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            handleDat(); // gọi logic cũ nếu cần 
-                        }}
-                        disabled={isViewOnly}
-                        className="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded text-sm"
-                    >
-                        Đạt
-                    </button>
-                    <button
-                        type="button"
-                        onClick={handleFailure}
-                        disabled={isViewOnly}
-                        className="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded text-sm"
-                    >
-                        Không đạt
-                    </button>
-                </div>
-            )}
-            {lichSuThamDinhND.length > 0 && showLichSu && (
-                <div className="mt-4 border">
-                    {lichSuThamDinhND.map((refusal, index) => {
-                        const hanTraLoi = refusal.hanTraLoi;
-
-                        // const baseHanTraLoi = dayjs(refusal.ngayNhanThongBaoTuChoiTD).add(3, 'month');
-                        // const ngayTraLoiThongBaoTuChoi = refusal.ngayTraLoiThongBaoTuChoi;
-                        // const hanTraLoi = baseHanTraLoi.format('YYYY-MM-DD');
-                        //  const basengayYeuCauGiaHan= dayjs(refusal.ngayYeuCauGiaHan).add(3, 'month');
-                        const hanTraLoiGiaHan = refusal.hanTraLoiGiaHan;
-
-                        return (
-                            <div key={index} className="p-1  rounded-md bg-gray-50 text-sm">
-                                <div className="flex justify-between items-center ">
-                                    <span className="font-semibold text-gray-700">Lần từ chối #{index + 1}</span>
-                                    {!isViewOnly && (
-                                        <button
-                                            type="button"
-                                            onClick={() => deleteRefusal(index)}
-                                            className="text-red-500 hover:text-red-700 text-xs"
-                                            disabled={isViewOnly}
-                                        >
-                                            🗑 Xóa
-                                        </button>
-                                    )}
-                                </div>
-
-                                <div className="grid grid-cols-1 md:grid-cols-10 gap-3 items-center">
-                                    <div className="md:col-span-3">
-                                        <label className="block text-gray-600 text-left">Ngày thông báo từ chối</label>
-                                        <DatePicker
-                                            value={refusal.ngayNhanThongBaoTuChoiTD ? dayjs(refusal.ngayNhanThongBaoTuChoiTD) : null}
-                                            onChange={(date) => {
-                                                if (dayjs.isDayjs(date) && date.isValid()) {
-                                                    updateRefusal(index, 'ngayNhanThongBaoTuChoiTD', date.format("YYYY-MM-DD"));
-                                                } else {
-                                                    updateRefusal(index, 'ngayNhanThongBaoTuChoiTD', null);
-                                                }
-                                            }}
-                                            format="DD/MM/YYYY"
-                                            placeholder="Chọn ngày thông báo từ chối"
-                                            disabled={isViewOnly}
-                                            className="mt-1 w-full"
-                                        />
-                                    </div>
-                                    <div className="md:col-span-3">
-                                        <label className="block text-gray-600 text-left">Hạn trả lời</label>
-                                        <DatePicker
-                                            value={hanTraLoi ? dayjs(hanTraLoi) : null}
-                                            format="DD/MM/YYYY"
-                                            className="w-full disabled"
-                                            disabled
-                                        />
-                                    </div>
-                                    <div className="md:col-span-3">
-                                        <label className="block text-gray-600 text-left">Ghi chú</label>
-                                        <input
-                                            type="text"
-                                            placeholder='Nhập ghi chú...'
-                                            value={refusal.ghiChu || ''}
-                                            onChange={(e) => updateRefusal(index, 'ghiChu', e.target.value)}
-                                            disabled={isViewOnly}
-                                            className="w-full p-2 mt-1 border rounded-md text-input"
-                                        />
-                                    </div>
-                                    {/* Danh sách các lần gia hạn */}
-                                    {refusal.giaHanList
-                                        ?.slice() // copy mảng tránh mutate trực tiếp
-                                        .sort((a, b) => {
-                                            // ưu tiên sort theo lanGiaHan nếu có
-                                            if (a.lanGiaHan != null && b.lanGiaHan != null) {
-                                                return a.lanGiaHan - b.lanGiaHan;
-                                            }
-                                            // nếu không có lanGiaHan, sort theo ngày yêu cầu gia hạn
-                                            if (a.ngayYeuCauGiaHan && b.ngayYeuCauGiaHan) {
-                                                return new Date(a.ngayYeuCauGiaHan) - new Date(b.ngayYeuCauGiaHan);
-                                            }
-                                            return 0;
-                                        })
-                                        .map((gh, ghIndex) => (
-                                            <div
-                                                key={ghIndex}
-                                                className="md:col-span-10 border border-gray-300 rounded-lg p-3 my-2 bg-white shadow-sm"
-                                            >
-                                                <h4 className="text-sm font-semibold text-blue-600 mb-2">
-                                                    📅 Lần gia hạn #{ghIndex + 1}
-                                                </h4>
-
-                                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                                    {/* Ngày yêu cầu gia hạn */}
-                                                    <div>
-                                                        <label className="block text-gray-600 text-left text-xs">Ngày yêu cầu gia hạn</label>
-                                                        <DatePicker
-                                                            value={gh.ngayYeuCauGiaHan ? dayjs(gh.ngayYeuCauGiaHan) : null}
-                                                            onChange={(date) => {
-                                                                if (dayjs.isDayjs(date) && date.isValid()) {
-                                                                    updateGiaHan(index, ghIndex, 'ngayYeuCauGiaHan', date.format("YYYY-MM-DD"));
-                                                                    const baseDate = ghIndex === 0 ? hanTraLoi : refusal.giaHanList[ghIndex - 1].hanTraLoiGiaHan;
-                                                                    const newHan = dayjs(baseDate).add(59, 'day').format('YYYY-MM-DD');
-                                                                    updateGiaHan(index, ghIndex, 'hanTraLoiGiaHan', newHan);
-                                                                } else {
-                                                                    updateGiaHan(index, ghIndex, 'ngayYeuCauGiaHan', null);
-                                                                    updateGiaHan(index, ghIndex, 'hanTraLoiGiaHan', null);
-                                                                }
-                                                            }}
-                                                            format="DD/MM/YYYY"
-                                                            placeholder="Chọn ngày yêu cầu"
-                                                            disabled={isViewOnly}
-                                                            className="w-full"
-                                                        />
-                                                    </div>
-
-                                                    {/* Ngày cấp gia hạn */}
-                                                    <div>
-                                                        <label className="block text-gray-600 text-left text-xs">Ngày cấp gia hạn</label>
-                                                        <DatePicker
-                                                            value={gh.ngayCapGiaHan ? dayjs(gh.ngayCapGiaHan) : null}
-                                                            onChange={(date) => {
-                                                                if (dayjs.isDayjs(date) && date.isValid()) {
-                                                                    updateGiaHan(index, ghIndex, 'ngayCapGiaHan', date.format("YYYY-MM-DD"));
-                                                                } else {
-                                                                    updateGiaHan(index, ghIndex, 'ngayCapGiaHan', null);
-                                                                }
-                                                            }}
-                                                            format="DD/MM/YYYY"
-                                                            placeholder="Chọn ngày cấp"
-                                                            disabled={isViewOnly}
-                                                            className="w-full"
-                                                        />
-                                                    </div>
-
-                                                    {/* Hạn trả lời sau gia hạn */}
-                                                    <div>
-                                                        <label className="block text-gray-600 text-left text-xs">Hạn trả lời sau gia hạn</label>
-                                                        <DatePicker
-                                                            value={gh.hanTraLoiGiaHan ? dayjs(gh.hanTraLoiGiaHan) : null}
-                                                            format="DD/MM/YYYY"
-                                                            disabled
-                                                            className="w-full"
-                                                        />
-                                                    </div>
-                                                </div>
-
-                                                {/* Nút Xóa lần gia hạn */}
-                                                {!isViewOnly && (
-                                                    <div className="flex justify-end mt-2">
-                                                        <button
-                                                            type="button"
-                                                            className="text-red-500 hover:text-red-700 text-xs"
-                                                            onClick={() => {
-                                                                setLichSuThamDinhND(prev => {
-                                                                    const updated = [...prev];
-                                                                    updated[index].giaHanList.splice(ghIndex, 1);
-                                                                    return updated;
-                                                                });
-                                                            }}
-                                                        >
-                                                            🗑 Xóa
-                                                        </button>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        ))}
-                                    {!isViewOnly && (
-                                        <div className="md:col-span-10">
-                                            <button
-                                                type="button"
-                                                onClick={() => addGiaHan(index)}
-                                                className="bg-blue-500 hover:bg-blue-600 text-white px-2 py-1 rounded-md text-xs"
-                                            >
-                                                + Thêm gia hạn
-                                            </button>
-                                        </div>
-                                    )}
-                                    <div className="md:col-span-3">
-                                        <label className="block text-gray-600 text-left">Ngày trả lời</label>
-                                        <DatePicker
-                                            value={refusal.ngayTraLoiThongBaoTuChoi ? dayjs(refusal.ngayTraLoiThongBaoTuChoi) : null}
-                                            onChange={(date) => {
-                                                if (dayjs.isDayjs(date) && date.isValid()) {
-                                                    updateRefusal(index, 'ngayTraLoiThongBaoTuChoi', date.format("YYYY-MM-DD"));
-                                                } else {
-                                                    updateRefusal(index, 'ngayTraLoiThongBaoTuChoi', null);
-                                                }
-                                            }}
-                                            format="DD/MM/YYYY"
-                                            placeholder="Chọn trả lời"
-                                            disabled={isViewOnly}
-                                            className="mt-1 w-full"
-                                        />
-                                    </div>
-
-                                </div>
-                                {!isViewOnly && index === lichSuThamDinhND.length - 1 && !refusal.showKhieuNaiForm && (
-                                    <div className="flex space-x-2 mt-3">
-                                        {!refusal.trangThaiBiNhanQuyetDinhTuChoi && (
-                                            <>
-                                                <button
-                                                    type="button"
-                                                    onClick={handleDat}
-                                                    className="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded-md text-xs"
-                                                >
-                                                    Đạt
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={handleFailure}
-                                                    className="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded-md text-xs"
-                                                >
-                                                    Không đạt
-                                                </button>
-                                            </>)}
-
-                                    </div>
-                                )
-                                }
-                            </div>
-                        );
-                    })}
-                </div>
-            )
-            }
-
-        </div >
-    );
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 };
 
-export default ContentReview;
+export default ContentReview_KH;

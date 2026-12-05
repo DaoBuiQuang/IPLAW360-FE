@@ -12,7 +12,7 @@ import DegreeInformation from "../../components/TrademarkRegistrationProcess/Deg
 import ContentReview from "../../components/TrademarkRegistrationProcess/ContentReview";
 import CompleteDocumentation from "../../components/TrademarkRegistrationProcess/CompleteDocumentation";
 import DonProgress from "../../components/commom/DonProgess.js";
-import { DatePicker, Radio } from 'antd';
+import { DatePicker, Radio, Spin } from 'antd';
 import 'dayjs/locale/vi';
 import { showSuccess, showError } from "../../components/commom/Notification";
 import BrandBasicForm from "../../components/BrandBasicForm";
@@ -20,6 +20,10 @@ import FormHoSo from "../../components/commom/FormHoSo.js";
 import DSVuViec from "../../components/VuViecForm/DSVuViec.js";
 import useVietnamTrademarkDeadlines from "../../utils/useVietnamTrademarkDeadlines";
 import useVietnamTrademarkOutcomeDeadlines from "../../utils/useVietnamTrademarkOutcomeDeadlines";
+import {
+    buildClonedApplicationState,
+    extractMaKhachHangPrefix,
+} from "../../utils/applicationCloneHelper";
 function ApplicationAdd() {
     const navigate = useNavigate();
     const location = useLocation();
@@ -72,7 +76,7 @@ function ApplicationAdd() {
     const [ngayCongBo, setNgayCongBo] = useState(null);
 
     const [ngayKQThamDinhND_DuKien, setNgayKQThamDinhND_DuKien] = useState(null);
-    const isNewProcess = useVietnamTrademarkDeadlines({
+    useVietnamTrademarkDeadlines({
         filingDate: ngayNopDon,
         formalAcceptanceDate: ngayKQThamDinhHinhThuc,
         publicationDate: ngayCongBo,
@@ -128,6 +132,11 @@ function ApplicationAdd() {
     const [idGUQ, setIdGUQ] = useState(null);
     const [daiDienSHTT, setDaiDienSHTT] = useState("Công ty tư vấn SHTT IPAC");
     const [laDonTiepNhan, setLaDonTiepNhan] = useState(Boolean(navState.autoTiepNhan));
+    const [loadingClone, setLoadingClone] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    const [cloneInfo, setCloneInfo] = useState(null);
+    const [keepClientsRefOnClone, setKeepClientsRefOnClone] = useState(false);
+    const customersCacheRef = useRef(null);
     const [errors, setErrors] = useState({});
     const hasTenNhanHieu =
         (tenNhanHieu || "").trim() !== "" || String(maNhanHieuOld || "").trim() !== "";
@@ -192,10 +201,180 @@ function ApplicationAdd() {
             console.error("Lỗi khi lấy danh sách sản phẩm/dịch vụ:", error);
         }
     };
+
+    const resolveMaKhachHang = async (targetIdKhachHang, fallbackMaHoSo) => {
+        if (maKhachHang && typeof maKhachHang === "object" && maKhachHang.ma) {
+            if (!targetIdKhachHang || Number(maKhachHang.id) === Number(targetIdKhachHang)) {
+                return maKhachHang.ma;
+            }
+        }
+        if (typeof maKhachHang === "string" && maKhachHang.trim()) {
+            return maKhachHang.trim();
+        }
+        if (targetIdKhachHang) {
+            try {
+                if (!customersCacheRef.current) {
+                    const res = await callAPI({
+                        method: "post",
+                        endpoint: "/customers/by-name",
+                        data: {},
+                    });
+                    customersCacheRef.current = Array.isArray(res) ? res : [];
+                }
+                const matched = customersCacheRef.current.find(
+                    (c) => Number(c.id) === Number(targetIdKhachHang)
+                );
+                if (matched?.maKhachHang) {
+                    setMaKhachHang({ id: matched.id, ma: matched.maKhachHang });
+                    return matched.maKhachHang;
+                }
+            } catch (error) {
+                console.error("Lỗi khi tra cứu mã khách hàng:", error);
+            }
+        }
+        return extractMaKhachHangPrefix(fallbackMaHoSo);
+    };
+
+    const generateNextCaseCode = async (targetIdKhachHang, fallbackMaHoSo) => {
+        const resolvedMaKH = await resolveMaKhachHang(targetIdKhachHang, fallbackMaHoSo);
+        if (!resolvedMaKH) return "";
+        try {
+            const response = await callAPI({
+                method: "post",
+                endpoint: "/case/generate-code-case",
+                data: { maKhachHang: resolvedMaKH },
+            });
+            return response?.maHoSoVuViec || "";
+        } catch (error) {
+            console.error("Lỗi khi sinh mã hồ sơ vụ việc tiếp theo:", error);
+            return "";
+        }
+    };
+
+    const applyClonedState = async (source, { keepClientsRef = false, clonedCount = 0 } = {}) => {
+        const cloned = buildClonedApplicationState(source, { keepClientsRef });
+
+        setLoaiDon(cloned.loaiDon);
+        setIdKhachHang(cloned.idKhachHang);
+        setIdDoiTac(cloned.idDoiTac);
+        setDaiDienSHTT(cloned.daiDienSHTT);
+        setNgayTiepNhan(cloned.ngayTiepNhan);
+        setNgayXuLy(cloned.ngayXuLy);
+        setNgayNopDon(cloned.ngayNopDon);
+        setTrangThaiVuViec(cloned.trangThaiVuViec);
+        setNguoiXuLyChinh(cloned.nguoiXuLyChinh);
+        setNguoiXuLyPhu(cloned.nguoiXuLyPhu);
+        setClientsRef(cloned.clientsRef);
+        setGhiChu(cloned.ghiChu);
+        setIdGUQ(cloned.idGUQ);
+        setGiayUyQuyenGoc(cloned.giayUyQuyenGoc);
+        setMaUyQuyen(cloned.maUyQuyen);
+        setMaNhanHieuOld(cloned.maNhanHieuOld);
+        setTenNhanHieu(cloned.tenNhanHieu);
+        setLinkAnh(cloned.linkAnh);
+        setTaiLieuList(cloned.taiLieuList);
+
+        setSoDon(cloned.soDon);
+        setMaSPDVList(cloned.maSPDVList);
+        setNgayDongHS(null);
+        setNgayRutHS(null);
+        setExpenseNotes("");
+
+        // Reset tiến trình sau nộp đơn
+        setDaChonNgayNopDon(Boolean(cloned.ngayNopDon));
+        setDaChonNgayHoanThanhHSTL(Boolean(cloned.ngayNopDon));
+        setDaChonNgayCongBoDon(false);
+        setDaChonNgayThamDinhNoiDung(false);
+        setDaChonNgayTraLoiThamDinhNoiDung(false);
+        setDaChonHoanTatThuTucNhapBang(false);
+
+        setNgayHoanThanhHSTL(null);
+        setTrangThaiHoanThanhHSTL("");
+        setNgayKQThamDinhHinhThuc(null);
+        setLichSuThamDinhHT([]);
+        setNgayKQThamDinhHinhThuc_DK_SauKN(null);
+        setNgayCongBo_DuKien(null);
+        setNgayCongBo(null);
+        setNgayKQThamDinhND_DuKien(null);
+        setNgayKQThamDinhND(null);
+        setLichSuThamDinhND([]);
+        setNgayKQThamDinhND_DK_SauKN(null);
+        setTrangThaiTraLoiKQThamDinhND(null);
+        setNgayTraLoiKQThamDinhND_DuKien(null);
+        setNgayTraLoiKQThamDinhND(null);
+        setNgayThongBaoCapBang(null);
+        setTrangThaiCapBang(null);
+        setHanNopYKien(null);
+        setNgayNopYKien(null);
+        setNgayNhanKQYKien(null);
+        setKetQuaYKien(null);
+        setHanNopPhiCapBang(null);
+        setNgayNopPhiCapBang(null);
+        setNgayNhanBang(null);
+        setNgayGuiBangChoKH(null);
+        setSoBang("");
+        setQuyetDinhSo("");
+        setNgayCapBang(null);
+        setNgayHetHanBang(null);
+        setIdSoBangOld(null);
+        setVuViecList([]);
+        setBuocXuLy("");
+        setErrors({});
+        updateTrangThaiDon(cloned.trangThaiDon);
+
+        const nextMaHoSo = await generateNextCaseCode(
+            cloned.idKhachHang,
+            cloned.cloneMeta.sourceMaHoSo
+        );
+        setMaHoSoVuViec(nextMaHoSo);
+
+        setCloneInfo({
+            ...cloned.cloneMeta,
+            clonedCount,
+        });
+
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
     useEffect(() => {
         fetchBrands();
         fetchItems();
-    }, [])
+    }, []);
+
+    useEffect(() => {
+        const cloneId = navState.cloneFromMaDonDangKy;
+        if (!cloneId) return;
+
+        let cancelled = false;
+        const loadSourceApplication = async () => {
+            setLoadingClone(true);
+            try {
+                const detail = await callAPI({
+                    method: "post",
+                    endpoint: "application/detail",
+                    data: { maDonDangKy: cloneId },
+                });
+                if (!cancelled && detail) {
+                    await applyClonedState(detail, { keepClientsRef: false, clonedCount: 0 });
+                }
+            } catch (error) {
+                if (!cancelled) {
+                    console.error("Lỗi khi tải thông tin đơn nguồn để sao chép:", error);
+                    showError("Thất bại!", "Không thể tải thông tin đơn nguồn để sao chép.", error);
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoadingClone(false);
+                }
+            }
+        };
+
+        loadSourceApplication();
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [navState.cloneFromMaDonDangKy]);
     const trangThaiDonRef = useRef();
 
     const updateTrangThaiDon = (trangThaiMoi) => {
@@ -302,7 +481,16 @@ function ApplicationAdd() {
         }));
     };
 
-    const handleApplication = async () => {
+    const handleApplication = async (cloneAfterSave = false) => {
+        if (!laDonTiepNhan && giayUyQuyenGoc === false && !(maUyQuyen || "").trim()) {
+            showError(
+                "Thiếu thông tin!",
+                "Vui lòng nhập số đơn có giấy ủy quyền gốc khi sử dụng bản sao giấy ủy quyền."
+            );
+            return;
+        }
+
+        setSubmitting(true);
         try {
             const response = await callAPI({
                 method: "post",
@@ -341,7 +529,7 @@ function ApplicationAdd() {
                     ngayKQThamDinhND: ngayKQThamDinhND,
                     lichSuThamDinhND: lichSuThamDinhND,
                     ngayKQThamDinhND_DK_SauKN: ngayKQThamDinhND_DK_SauKN,
-                    trangtrangThaiTraLoiKQThamDinhND: trangThaiTraLoiKQThamDinhND,
+                    trangThaiTraLoiKQThamDinhND: trangThaiTraLoiKQThamDinhND,
                     ngayTraLoiKQThamDinhND_DuKien: ngayTraLoiKQThamDinhND_DuKien,
                     ngayTraLoiKQThamDinhND: ngayTraLoiKQThamDinhND,
                     ngayThongBaoCapBang: ngayThongBaoCapBang,
@@ -371,8 +559,48 @@ function ApplicationAdd() {
                     maNguoiXuLy2: nguoiXuLyPhu,
                 },
             });
+            const createdDon = response?.don || response?.data || {};
+            const createdMaDon = createdDon?.maDonDangKy || response?.maDonDangKy;
+
+            if (cloneAfterSave && !fromFlow) {
+                const savedCode = createdDon.maHoSoVuViec || maHoSoVuViec;
+                await showSuccess(
+                    "Thành công!",
+                    `Đã lưu đơn ${savedCode || ""}! Đã sẵn sàng nhập đơn sao chép tiếp theo.`
+                );
+                const snapshot = {
+                    idKhachHang,
+                    idDoiTac,
+                    loaiDon,
+                    daiDienSHTT,
+                    ngayTiepNhan,
+                    ngayXuLy,
+                    ngayNopDon,
+                    maNguoiXuLy1: nguoiXuLyChinh,
+                    maNguoiXuLy2: nguoiXuLyPhu,
+                    clientsRef,
+                    ghiChu,
+                    idGUQ,
+                    giayUyQuyenGoc,
+                    maUyQuyen,
+                    maHoSoVuViec: savedCode,
+                    soDon: createdDon.soDon || soDon,
+                    maNhanHieu: createdDon.maNhanHieu || maNhanHieuOld || null,
+                    nhanHieu: {
+                        maNhanHieu: createdDon.maNhanHieu || maNhanHieuOld || null,
+                        tenNhanHieu,
+                        linkAnh,
+                    },
+                    taiLieuList,
+                };
+                await applyClonedState(snapshot, {
+                    keepClientsRef: keepClientsRefOnClone,
+                    clonedCount: (cloneInfo?.clonedCount || 0) + 1,
+                });
+                return;
+            }
+
             await showSuccess("Thành công!", "Thêm đơn đăng ký nhãn hiệu thành công!");
-            const createdMaDon = response?.don?.maDonDangKy || response?.maDonDangKy || response?.data?.maDonDangKy;
             if (fromFlow === "SD" && createdMaDon) {
                 navigate(`/application_sd_nh_vn_add/${createdMaDon}`, {
                     replace: true,
@@ -389,11 +617,12 @@ function ApplicationAdd() {
         } catch (error) {
             showError("Thất bại!", "Đã xảy ra lỗi.", error);
             console.error("Lỗi khi thêm đơn đăng ký!", error);
+        } finally {
+            setSubmitting(false);
         }
     };
     const handleSubmit = () => {
-        handleApplication();
-
+        handleApplication(false);
     };
 
     const handleTaiLieuChange = (list) => {
@@ -407,6 +636,7 @@ function ApplicationAdd() {
         <div className="p-1 bg-gray-100 flex  items-center justify-center space-y-4">
             <DonProgress trangThaiDon={trangThaiDon} />
             <div className="bg-white p-4 rounded-lg shadow-md w-full max-w-4xl">
+                <Spin spinning={loadingClone || submitting} tip="Đang xử lý..." size="large">
                 <div className="flex justify-between items-center mb-4">
                     <h2 className="text-2xl font-semibold text-gray-700 uppercase">
                         📌 Thêm đơn đăng ký nhãn hiệu mới Việt Nam
@@ -417,6 +647,46 @@ function ApplicationAdd() {
                         className="w-20 h-15"
                     />
                 </div>
+                {cloneInfo && (
+                    <div className="mb-4 px-4 py-3 rounded-lg border border-teal-300 bg-teal-50 text-left text-sm text-teal-900 space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                            <div>
+                                <p className="font-semibold">
+                                    Đang tạo đơn sao chép từ hồ sơ{" "}
+                                    <span className="font-mono">{cloneInfo.sourceMaHoSo || "(vừa lưu)"}</span>
+                                    {" "}(Số đơn nguồn:{" "}
+                                    <span className="font-mono">{cloneInfo.sourceSoDon || "chưa có"}</span>)
+                                    {cloneInfo.clonedCount > 0 && (
+                                        <span className="ml-2 text-xs font-normal text-teal-700">
+                                            (Đã lưu {cloneInfo.clonedCount} đơn trong lượt này)
+                                        </span>
+                                    )}
+                                </p>
+                                <p className="text-xs text-teal-800 mt-0.5">
+                                    Giấy ủy quyền đã tự chuyển sang <strong>bản sao</strong> trỏ về số đơn{" "}
+                                    <span className="font-mono font-semibold">
+                                        {cloneInfo.originalPoaSoDon || "chưa điền"}
+                                    </span>{" "}
+                                    — chỉ cần nhập <strong>Số đơn</strong>, <strong>Nhóm SPDV</strong> và kiểm tra{" "}
+                                    <strong>Mã hồ sơ</strong>.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setCloneInfo(null)}
+                                className="text-xs text-teal-700 hover:text-teal-900 underline shrink-0"
+                            >
+                                Ẩn thông báo
+                            </button>
+                        </div>
+                        {(cloneInfo.missingOriginalSoDon || (!giayUyQuyenGoc && !(maUyQuyen || "").trim())) && (
+                            <p className="text-xs text-amber-800 bg-amber-100 border border-amber-300 rounded px-2 py-1">
+                                ⚠️ Đơn nguồn chưa có số đơn gốc để làm bản sao GUQ. Vui lòng nhập{" "}
+                                <strong>Số đơn có giấy ủy quyền gốc</strong> ở mục Danh sách tài liệu trước khi lưu.
+                            </p>
+                        )}
+                    </div>
+                )}
                 <div className="mb-4 px-3 py-2 rounded-lg border border-teal-200 bg-teal-50/60 flex items-center gap-2.5">
                     <input
                         id="laDonTiepNhan"
@@ -596,9 +866,12 @@ function ApplicationAdd() {
                             />
                         </div>
                     )}
-                    {daChonNgayNopDon && (
+                    {(daChonNgayNopDon || giayUyQuyenGoc === false) && (
                         <div className="col-span-2">
-                            <DocumentSection onTaiLieuChange={handleTaiLieuChange} isAddOnly={isAddOnly}
+                            <DocumentSection
+                                initialTaiLieus={taiLieuList.length > 0 ? taiLieuList : undefined}
+                                onTaiLieuChange={handleTaiLieuChange}
+                                isAddOnly={isAddOnly}
                                 maHoSoVuViec={maHoSoVuViec}
                                 giayUyQuyenGoc={giayUyQuyenGoc}
                                 setGiayUyQuyenGoc={setGiayUyQuyenGoc}
@@ -626,7 +899,7 @@ function ApplicationAdd() {
                             />
                         </div>
                     )}
-                    {(ngayKQThamDinhHinhThuc || (isNewProcess && ngayNopDon)) && (
+                    {(ngayKQThamDinhHinhThuc || ngayCongBo) && (
                         <div className="col-span-2">
                             <AnnouncementOfApplication
                                 ngayCongBo_DuKien={ngayCongBo_DuKien}
@@ -719,14 +992,42 @@ function ApplicationAdd() {
                     )}
                 </div>
 
-                <div className="flex justify-center gap-4 mt-4">
+                {!fromFlow && (
+                    <div className="flex justify-center mt-4">
+                        <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                checked={keepClientsRefOnClone}
+                                onChange={(e) => setKeepClientsRefOnClone(e.target.checked)}
+                                className="h-4 w-4 accent-[#009999]"
+                            />
+                            Giữ Client's Ref khi sao chép tiếp
+                        </label>
+                    </div>
+                )}
+
+                <div className="flex flex-wrap justify-center gap-4 mt-4">
                     <button onClick={() => navigate(-1)} className="bg-gray-300 hover:bg-gray-400 px-4 py-2 rounded-lg">Quay lại</button>
-                    <button onClick={handleSubmit} disabled={!isFormValid}
-                        className={`px-4 py-2 rounded-lg text-white ${isFormValid
+                    <button onClick={handleSubmit} disabled={!isFormValid || submitting}
+                        className={`px-4 py-2 rounded-lg text-white ${isFormValid && !submitting
                             ? "bg-blue-600 hover:bg-blue-700"
                             : "bg-blue-300 cursor-not-allowed"
                             }`}>Thêm đơn đăng ký</button>
+                    {!fromFlow && (
+                        <button
+                            type="button"
+                            onClick={() => handleApplication(true)}
+                            disabled={!isFormValid || submitting}
+                            className={`px-4 py-2 rounded-lg text-white ${isFormValid && !submitting
+                                ? "bg-teal-600 hover:bg-teal-700"
+                                : "bg-teal-300 cursor-not-allowed"
+                                }`}
+                        >
+                            Lưu &amp; Sao chép tiếp
+                        </button>
+                    )}
                 </div>
+                </Spin>
             </div>
         </div>
     );

@@ -26,7 +26,7 @@ export default function useVietnamTrademarkDeadlines({
 }) {
     const previous = useRef(null);
     const isNewProcess = usesNewVietnamTrademarkProcess(filingDate);
-    const publicationBase = normalizeDate(isNewProcess ? filingDate : formalAcceptanceDate);
+    const publicationBase = normalizeDate(formalAcceptanceDate);
     const contentBase = normalizeDate(publicationDate);
     const contentMonths = isNewProcess ? 5 : 9;
 
@@ -40,7 +40,12 @@ export default function useVietnamTrademarkDeadlines({
         const last = previous.current;
         previous.current = current;
 
-        if (!last && preserveOnLoad) return;
+        if (!last && preserveOnLoad) {
+            if (!publicationBase && !contentBase) {
+                setPublicationDeadline(null);
+            }
+            return;
+        }
 
         if (!last || last.publicationBase !== publicationBase) {
             setPublicationDeadline(publicationBase

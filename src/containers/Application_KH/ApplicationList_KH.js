@@ -10,6 +10,10 @@ import { openTraineeRequestModal } from "../../utils/traineeRequestHelper";
 import { DatePicker, Modal, Spin, Pagination } from "antd";
 import { useTranslation } from "react-i18next";
 import SearchCreatableSelect from "../../components/commom/SearchCreatableSelect";
+import {
+  TRANG_THAI_HO_SO_KH_OPTIONS,
+  KENH_NOP_DON_KH_OPTIONS,
+} from "../../constants/gcnCamConstants";
 
 const FILTER_STORAGE_KEY_KH = "applicationListKHFilters";
 const STATE_STORAGE_KEY_KH = "applicationListKHState";
@@ -256,6 +260,8 @@ function ApplicationList_KH() {
   const [productAndService, setProductAndService] = useState([]);
   const [selectedProductAndService, setSelectedProductAndService] = useState([]);
   const [selectedTrangThaiDon, setSelectedTrangThaiDon] = useState(null);
+  const [selectedTrangThaiHoSoKH, setSelectedTrangThaiHoSoKH] = useState(null);
+  const [selectedKenhNopDon, setSelectedKenhNopDon] = useState(null);
 
   const [selectedField, setSelectedField] = useState("");
   const [fromDate, setFromDate] = useState("");
@@ -433,6 +439,8 @@ function ApplicationList_KH() {
         maNguoiXuLy1: overrides.selectedNhanSu ?? selectedNhanSu,
         maSPDVList: overrides.selectedProductAndService ?? selectedProductAndService,
         trangThaiDon: overrides.selectedTrangThaiDon ?? selectedTrangThaiDon,
+        trangThaiHoSoKH: overrides.selectedTrangThaiHoSoKH ?? selectedTrangThaiHoSoKH,
+        kenhNopDon: overrides.selectedKenhNopDon ?? selectedKenhNopDon,
         trangThaiVuViec: overrides.selectedTrangThaiVV ?? selectedTrangThaiVV,
         loaiDon: overrides.selectedLoaiDon ?? selectedLoaiDon,
 
@@ -549,6 +557,8 @@ function ApplicationList_KH() {
         setSelectedBrand(savedFilters.selectedBrand || null);
         setSelectedProductAndService(savedFilters.selectedProductAndService || []);
         setSelectedTrangThaiDon(savedFilters.selectedTrangThaiDon || null);
+        setSelectedTrangThaiHoSoKH(savedFilters.selectedTrangThaiHoSoKH || null);
+        setSelectedKenhNopDon(savedFilters.selectedKenhNopDon || null);
         setSelectedTrangThaiHTTL(savedFilters.selectedTrangThaiHTTL || null);
         setSelectedField(savedFilters.selectedField || null);
         setFromDate(savedFilters.fromDate || "");
@@ -615,6 +625,8 @@ function ApplicationList_KH() {
           setSelectedBrand(savedFilters.selectedBrand || null);
           setSelectedProductAndService(savedFilters.selectedProductAndService || []);
           setSelectedTrangThaiDon(savedFilters.selectedTrangThaiDon || null);
+          setSelectedTrangThaiHoSoKH(savedFilters.selectedTrangThaiHoSoKH || null);
+          setSelectedKenhNopDon(savedFilters.selectedKenhNopDon || null);
           setSelectedTrangThaiHTTL(savedFilters.selectedTrangThaiHTTL || null);
           setSelectedField(savedFilters.selectedField || null);
           setFromDate(savedFilters.fromDate || "");
@@ -688,6 +700,8 @@ function ApplicationList_KH() {
       brandName,
       selectedProductAndService,
       selectedTrangThaiDon,
+      selectedTrangThaiHoSoKH,
+      selectedKenhNopDon,
       selectedTrangThaiVV,     // ✅ thêm
       selectedTrangThaiHTTL,
       selectedNhanSu,          // ✅ thêm
@@ -714,6 +728,8 @@ function ApplicationList_KH() {
     selectedBrand,
     selectedProductAndService,
     selectedTrangThaiDon,
+    selectedTrangThaiHoSoKH,
+    selectedKenhNopDon,
     selectedTrangThaiHTTL,
     selectedField,
     fromDate,
@@ -773,6 +789,8 @@ function ApplicationList_KH() {
     setSelectedBrand(null);
     setSelectedProductAndService([]);
     setSelectedTrangThaiDon(null);
+    setSelectedTrangThaiHoSoKH(null);
+    setSelectedKenhNopDon(null);
     setSelectedField(null);
     setFromDate("");
     setToDate("");
@@ -940,6 +958,36 @@ function ApplicationList_KH() {
                   setSelectedLoaiDon(selectedOption ? selectedOption.value : null)
                 }
                 placeholder="Chọn trạng loại đơn"
+                className="text-left"
+                isClearable
+              />
+            </div>
+            <div className="w-full md:w-1/6">
+              <label className="block text-sm font-medium text-gray-700 mb-1 text-left">
+                Trạng thái HS (KH)
+              </label>
+              <Select
+                options={TRANG_THAI_HO_SO_KH_OPTIONS}
+                value={TRANG_THAI_HO_SO_KH_OPTIONS.find((opt) => opt.value === selectedTrangThaiHoSoKH) || null}
+                onChange={(selectedOption) =>
+                  setSelectedTrangThaiHoSoKH(selectedOption ? selectedOption.value : null)
+                }
+                placeholder="Trạng thái Campuchia"
+                className="text-left"
+                isClearable
+              />
+            </div>
+            <div className="w-full md:w-1/6">
+              <label className="block text-sm font-medium text-gray-700 mb-1 text-left">
+                Kênh nộp đơn
+              </label>
+              <Select
+                options={KENH_NOP_DON_KH_OPTIONS}
+                value={KENH_NOP_DON_KH_OPTIONS.find((opt) => opt.value === selectedKenhNopDon) || null}
+                onChange={(selectedOption) =>
+                  setSelectedKenhNopDon(selectedOption ? selectedOption.value : null)
+                }
+                placeholder="Quốc gia / Madrid"
                 className="text-left"
                 isClearable
               />

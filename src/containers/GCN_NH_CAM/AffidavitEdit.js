@@ -4,7 +4,7 @@ import { Button, message } from "antd";
 import callAPI from "../../utils/api";
 import { showSuccess, showError } from "../../components/commom/Notification";
 import FormAffidavit from "../../components/commom/FormAffidavit";
-import GCN_NH_Info from "../../components/commom/GCN_NH_Info";
+import GCN_NH_CAM_Info from "../../components/commom/GCN_NH_CAM_Info";
 import DocumentSection_KH from "../../components/TrademarkRegistrationProcess/KH/DocumentSection_KH";
 function AffdavitEdit() {
     const navigate = useNavigate();
@@ -16,9 +16,14 @@ function AffdavitEdit() {
     const [soAffidavit, setSoAffidavit] = useState("");
     const [idGCN_NH, setIdGCN_NH] = useState(null);
     const [lanNop, setLanNop] = useState(1);
+    const [chuKyGiaHan, setChuKyGiaHan] = useState(0);
     const [ngayNop, setNgayNop] = useState(null);
     const [ngayGhiNhan, setNgayGhiNhan] = useState(null);
     const [loaiTuyenThe, setLoaiTuyenThe] = useState(null);
+    const [trangThaiAffidavit, setTrangThaiAffidavit] = useState("CHUA_DEN_HAN");
+    const [lyDoKhongSuDungChinhDang, setLyDoKhongSuDungChinhDang] = useState("");
+    const [soThongBaoGhiNhan, setSoThongBaoGhiNhan] = useState("");
+    const [fileThongBaoGhiNhan, setFileThongBaoGhiNhan] = useState("");
     const [ghiChu, setGhiChu] = useState("");
     const [isAutoImport, setIsAutoImport] = useState(false);
     const [taiLieuList, setTaiLieuList] = useState([]);
@@ -39,9 +44,14 @@ function AffdavitEdit() {
             setSoAffidavit(detail?.soAffidavit || "");
             setIdGCN_NH(detail?.idGCN_NH || null);
             setLanNop(detail?.lanNop || 1);
+            setChuKyGiaHan(detail?.chuKyGiaHan ?? 0);
             setNgayNop(detail?.ngayNop || null);
             setNgayGhiNhan(detail?.ngayGhiNhan || null);
             setLoaiTuyenThe(detail?.loaiTuyenThe || null);
+            setTrangThaiAffidavit(detail?.trangThaiAffidavit || "CHUA_DEN_HAN");
+            setLyDoKhongSuDungChinhDang(detail?.lyDoKhongSuDungChinhDang || "");
+            setSoThongBaoGhiNhan(detail?.soThongBaoGhiNhan || "");
+            setFileThongBaoGhiNhan(detail?.fileThongBaoGhiNhan || "");
             setGhiChu(detail?.ghiChu || "");
             setIsAutoImport(detail?.isAutoImport || false);
             setTaiLieuList(detail?.taiLieu || []);
@@ -64,9 +74,14 @@ function AffdavitEdit() {
             idGCN_NH,
             soAffidavit,
             lanNop,
+            chuKyGiaHan,
             ngayNop,
             ngayGhiNhan,
             loaiTuyenThe,
+            trangThaiAffidavit,
+            lyDoKhongSuDungChinhDang: loaiTuyenThe === "KHONG_SU_DUNG" ? lyDoKhongSuDungChinhDang : null,
+            soThongBaoGhiNhan,
+            fileThongBaoGhiNhan,
             ghiChu,
             isAutoImport,
             taiLieus: taiLieuList,
@@ -101,7 +116,7 @@ function AffdavitEdit() {
                         <h3 className="text-2xl font-semibold text-gray-700 mb-4">
                             Thông tin GCN Nhãn hiệu
                         </h3>
-                        <GCN_NH_Info data={gcnData} />
+                        <GCN_NH_CAM_Info data={gcnData} />
                     </>
                 )}
 
@@ -110,7 +125,7 @@ function AffdavitEdit() {
                     <h3 className="text-2xl font-semibold text-gray-800 mb-4">
                         Cập nhật Affidavit
                     </h3>
-                    <div className="col-span-2">
+                    <div className="col-span-2 mb-4">
                         <DocumentSection_KH onTaiLieuChange={handleTaiLieuChange} initialTaiLieus={taiLieuList}
                         />
                     </div>
@@ -121,12 +136,22 @@ function AffdavitEdit() {
                         setIdGCN_NH={setIdGCN_NH}
                         lanNop={lanNop}
                         setLanNop={setLanNop}
+                        chuKyGiaHan={chuKyGiaHan}
+                        setChuKyGiaHan={setChuKyGiaHan}
                         ngayNop={ngayNop}
                         setNgayNop={setNgayNop}
                         ngayGhiNhan={ngayGhiNhan}
                         setNgayGhiNhan={setNgayGhiNhan}
                         loaiTuyenThe={loaiTuyenThe}
                         setLoaiTuyenThe={setLoaiTuyenThe}
+                        trangThaiAffidavit={trangThaiAffidavit}
+                        setTrangThaiAffidavit={setTrangThaiAffidavit}
+                        lyDoKhongSuDungChinhDang={lyDoKhongSuDungChinhDang}
+                        setLyDoKhongSuDungChinhDang={setLyDoKhongSuDungChinhDang}
+                        soThongBaoGhiNhan={soThongBaoGhiNhan}
+                        setSoThongBaoGhiNhan={setSoThongBaoGhiNhan}
+                        fileThongBaoGhiNhan={fileThongBaoGhiNhan}
+                        setFileThongBaoGhiNhan={setFileThongBaoGhiNhan}
                         ghiChu={ghiChu}
                         setGhiChu={setGhiChu}
                         isAutoImport={isAutoImport}

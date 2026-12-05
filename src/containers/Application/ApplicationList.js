@@ -1495,6 +1495,18 @@ function ApplicationList() {
                             onClick={(e) => e.stopPropagation()}
                           >
                             <button
+                              className="px-3 py-1 bg-teal-100 text-teal-700 rounded-md hover:bg-teal-200"
+                              title="Sao chép đơn để nhập nhanh"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigate("/applicationadd", {
+                                  state: { cloneFromMaDonDangKy: app.maDonDangKy },
+                                });
+                              }}
+                            >
+                              📋
+                            </button>
+                            <button
                               className="px-3 py-1 bg-gray-200 rounded-md hover:bg-gray-300"
                               onClick={(e) => {
                                 e.stopPropagation();

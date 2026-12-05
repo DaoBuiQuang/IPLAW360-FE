@@ -6,7 +6,13 @@ import { useSelector } from 'react-redux';
 import { useTranslation } from "react-i18next";
 import { Modal, Pagination } from "antd";
 import SearchCreatableSelect from "../../components/commom/SearchCreatableSelect";
+import CreateFollowUpGcnModal_KH from "../../components/commom/CreateFollowUpGcnModal_KH";
 import { fetchSharedFilterOptions } from "../../utils/filterOptionsHelper";
+import {
+    getAffidavitTypeLabel,
+    getAffidavitStatusLabel,
+    getAffidavitStatusBadgeClass,
+} from "../../constants/gcnCamConstants";
 
 function AffidavitList() {
     const { t } = useTranslation();
@@ -26,6 +32,7 @@ function AffidavitList() {
     const [pageIndex, setPageIndex] = useState(1);
     const [pageSize, setPageSize] = useState(10);
     const [totalItems, setTotalItems] = useState(0);
+    const [showCreateModal, setShowCreateModal] = useState(false);
     const navigate = useNavigate();
 
     const searchOptions = React.useMemo(() => {
@@ -172,6 +179,12 @@ function AffidavitList() {
                             Tìm kiếm
                         </button>
                         <button
+                            onClick={() => setShowCreateModal(true)}
+                            className="bg-[#009999] hover:bg-[#007a7a] text-white px-5 py-3 rounded-lg shadow-md transition"
+                        >
+                            + Thêm mới
+                        </button>
+                        <button
                             onClick={handleClearFilters}
                             className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-5 py-3 rounded-lg shadow-md transition"
                         >
@@ -233,9 +246,12 @@ function AffidavitList() {
                     <tr className=" text-[#667085] text-center font-normal">
                         <th className="p-2 text-table">STT</th>
                         <th className="p-2 text-table">Số Affidavit</th>
-                        <th className="p-2 text-table">Lần nộp</th>
+                        <th className="p-2 text-table">Lần / Chu kỳ GH</th>
+                        <th className="p-2 text-table">Loại tuyên thệ</th>
+                        <th className="p-2 text-table">Trạng thái Affidavit</th>
                         <th className="p-2 text-table">Ngày nộp</th>
                         <th className="p-2 text-table">Ngày ghi nhận</th>
+                        <th className="p-2 text-table">Số TB ghi nhận</th>
                         <th className="p-2 text-table">Ghi chú</th>
 
                         <th className="p-2 text-table">Số bằng</th>
@@ -244,7 +260,7 @@ function AffidavitList() {
                         <th className="p-2 text-table">Tên chủ bằng</th>
                         <th className="p-2 text-table">Đại diện SHCN</th>
                         <th className="p-2 text-table">Tên nhãn hiệu</th>
-                        <th className="p-2 text-table">Hạn nộp tuyên thệ</th>
+                        <th className="p-2 text-table">Hạn chót tuyên thệ</th>
                         <th className="p-2 text-table">Nhóm SPDV</th>
                         <th className="p-2 text-table">Ngày nộp đơn</th>
                         <th className="p-2 text-table">Ngày cấp bằng</th>
@@ -253,7 +269,7 @@ function AffidavitList() {
                 </thead>
                 <tbody>
                     {affidavits.map((affidavit, index) => (
-                        <tr className="group hover:bg-gray-100 text-center border-b relative">
+                        <tr key={affidavit.id || index} className="group hover:bg-gray-100 text-center border-b relative">
                             <td className="p-2 text-table">{index + 1}</td>
                             <td
                                 className="p-2 text-table text-blue-500 cursor-pointer hover:underline"
@@ -262,24 +278,32 @@ function AffidavitList() {
                                     navigate(`/affidavitedit/${affidavit.id}`);
                                 }}
                             >
-                                {affidavit.soAffidavit}
+                                {affidavit.soAffidavit || `#${affidavit.id}`}
                             </td>
-                            <td className="p-2 text-table">{affidavit.lanNop}</td>
+                            <td className="p-2 text-table">
+                                Lần {affidavit.lanNop || 1} (Chu kỳ {affidavit.chuKyGiaHan ?? 0})
+                            </td>
+                            <td className="p-2 text-table">{getAffidavitTypeLabel(affidavit.loaiTuyenThe)}</td>
+                            <td className="p-2 text-table">
+                                <span className={`inline-block px-2 py-0.5 text-xs font-medium rounded-full border ${getAffidavitStatusBadgeClass(affidavit.trangThaiAffidavit)}`}>
+                                    {getAffidavitStatusLabel(affidavit.trangThaiAffidavit)}
+                                </span>
+                            </td>
                             <td className="p-2 text-table">{affidavit.ngayNop}</td>
                             <td className="p-2 text-table">{affidavit.ngayGhiNhan}</td>
+                            <td className="p-2 text-table">{affidavit.soThongBaoGhiNhan || "—"}</td>
                             <td className="p-2 text-table">{affidavit.ghiChu}</td>
                         
-                            <td className="p-2 text-table">{affidavit.gcn.soBang}</td>
-                            <td className="p-2 text-table">{affidavit.gcn.soDon}</td>
-                            <td className="p-2 text-table">{affidavit.gcn.maHoSo}</td>
-                            <td className="p-2 text-table">{affidavit.gcn.KhachHangCuoi?.tenKhachHang}</td>
-                            <td className="p-2 text-table">{affidavit.gcn.DoiTac?.tenDoiTac}</td>
-                            <td className="p-2 text-table">{affidavit.gcn.NhanHieu?.tenNhanHieu}</td>
-                            <td className="p-2 text-table">{affidavit.gcn.hanNopTuyenThe}</td>
-                            {/* <td className="p-2 text-table">Màu</td> */}
-                            <td className="p-2 text-table">{affidavit.gcn.dsNhomSPDV}</td>
-                            <td className="p-2 text-table">{affidavit.gcn.ngayNopDon}</td>
-                            <td className="p-2 text-table">{affidavit.gcn.ngayCapBang}</td>
+                            <td className="p-2 text-table">{affidavit.gcn?.soBang}</td>
+                            <td className="p-2 text-table">{affidavit.gcn?.soDon}</td>
+                            <td className="p-2 text-table">{affidavit.gcn?.maHoSo}</td>
+                            <td className="p-2 text-table">{affidavit.gcn?.KhachHangCuoi?.tenKhachHang}</td>
+                            <td className="p-2 text-table">{affidavit.gcn?.DoiTac?.tenDoiTac}</td>
+                            <td className="p-2 text-table">{affidavit.gcn?.NhanHieu?.tenNhanHieu}</td>
+                            <td className="p-2 text-table">{affidavit.gcn?.hanChotNopTuyenThe || affidavit.gcn?.hanNopTuyenThe}</td>
+                            <td className="p-2 text-table">{affidavit.gcn?.dsNhomSPDV}</td>
+                            <td className="p-2 text-table">{affidavit.gcn?.ngayNopDon}</td>
+                            <td className="p-2 text-table">{affidavit.gcn?.ngayCapBang}</td>
                        
                          
                             <td className="p-2 relative">
@@ -348,6 +372,12 @@ function AffidavitList() {
             >
                 <p>Bạn có chắc chắn muốn xóa bản ghi Affidavit này không?</p>
             </Modal>
+
+            <CreateFollowUpGcnModal_KH
+                open={showCreateModal}
+                onClose={() => setShowCreateModal(false)}
+                flowType="AFF"
+            />
         </div>
     );
 }

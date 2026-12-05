@@ -225,8 +225,9 @@ function Application_SD_NH_KHAdd() {
             setDaChonHoanTatThuTucNhapBang(true);
         }
         if (ngayNopDon) {
+            const duKienHSTL = dayjs(ngayNopDon).add(2, 'month').format('YYYY-MM-DD');
             const duKien = dayjs(ngayNopDon).add(1, 'month').format('YYYY-MM-DD');
-            setNgayHoanThanhHSTL_DuKien(duKien);
+            setNgayHoanThanhHSTL_DuKien(duKienHSTL);
             setNgayKQThamDinhHinhThuc_DuKien(duKien);
             // 👉 Chỉ set ngày hết hạn nếu chưa có
             if (!ngayHetHanBang && soBang) {
