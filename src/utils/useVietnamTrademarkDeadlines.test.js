@@ -12,8 +12,8 @@ const createProps = (overrides = {}) => ({
 
 test.each([
     ["2026-03-31", false, "2026-07-10", "2027-03-15"],
-    ["2026-04-01", true, "2026-06-01", "2026-11-15"],
-    ["2026-04-02", true, "2026-06-02", "2026-11-15"],
+    ["2026-04-01", true, "2026-07-10", "2026-11-15"],
+    ["2026-04-02", true, "2026-07-10", "2026-11-15"],
 ])("filing on %s selects the appropriate deadlines", (filingDate, isNew, publication, content) => {
     const props = createProps({ filingDate });
     const { result } = renderHook(() => useVietnamTrademarkDeadlines(props));
@@ -22,11 +22,25 @@ test.each([
     expect(props.setContentReviewDeadline).toHaveBeenLastCalledWith(content);
 });
 
-test("new process calculates publication before formal acceptance, but waits for actual publication to calculate content review", () => {
+test("new process waits for formal acceptance for publication and actual publication for content review", () => {
     const props = createProps({ formalAcceptanceDate: null, publicationDate: null });
     renderHook(() => useVietnamTrademarkDeadlines(props));
-    expect(props.setPublicationDeadline).toHaveBeenLastCalledWith("2026-06-01");
+    expect(props.setPublicationDeadline).toHaveBeenLastCalledWith(null);
     expect(props.setContentReviewDeadline).toHaveBeenLastCalledWith(null);
+});
+
+test("preserveOnLoad clears stale publication deadline when unaccepted and unpublished", () => {
+    const props = createProps({
+        filingDate: "2026-11-27",
+        formalAcceptanceDate: null,
+        publicationDate: null,
+        ready: false,
+        preserveOnLoad: true,
+    });
+    const { rerender } = renderHook((values) => useVietnamTrademarkDeadlines(values), { initialProps: props });
+    rerender({ ...props, ready: true });
+    expect(props.setPublicationDeadline).toHaveBeenLastCalledWith(null);
+    expect(props.setContentReviewDeadline).not.toHaveBeenCalled();
 });
 
 test("legacy process waits for formal acceptance", () => {
@@ -45,27 +59,27 @@ test.each(["2026-03-31", "2026-04-01"])("editing a saved application from %s pre
     expect(props.setContentReviewDeadline).not.toHaveBeenCalled();
 });
 
-test("changing filing date across the cutoff recalculates both deadlines in either direction", () => {
+test("changing filing date across the cutoff recalculates content review deadline without shifting publication onto filing date", () => {
     const props = createProps({ filingDate: "2026-03-31", preserveOnLoad: true });
     const { rerender } = renderHook((values) => useVietnamTrademarkDeadlines(values), { initialProps: props });
     rerender({ ...props, filingDate: "2026-04-01" });
-    expect(props.setPublicationDeadline).toHaveBeenLastCalledWith("2026-06-01");
+    expect(props.setPublicationDeadline).not.toHaveBeenCalled();
     expect(props.setContentReviewDeadline).toHaveBeenLastCalledWith("2026-11-15");
     rerender(props);
-    expect(props.setPublicationDeadline).toHaveBeenLastCalledWith("2026-07-10");
+    expect(props.setPublicationDeadline).not.toHaveBeenCalled();
     expect(props.setContentReviewDeadline).toHaveBeenLastCalledWith("2027-03-15");
 });
 
-test("changing formal acceptance only recalculates legacy publication deadlines", () => {
+test("changing or clearing formal acceptance recalculates publication deadline for both legacy and new processes", () => {
     const props = createProps({ filingDate: "2026-03-31", preserveOnLoad: true });
     const { rerender } = renderHook((values) => useVietnamTrademarkDeadlines(values), { initialProps: props });
     rerender({ ...props, formalAcceptanceDate: "2026-05-20" });
     expect(props.setPublicationDeadline).toHaveBeenLastCalledWith("2026-07-20");
     expect(props.setContentReviewDeadline).not.toHaveBeenCalled();
-    rerender({ ...props, filingDate: "2026-04-01" });
-    props.setPublicationDeadline.mockClear();
     rerender({ ...props, filingDate: "2026-04-01", formalAcceptanceDate: "2026-05-25" });
-    expect(props.setPublicationDeadline).not.toHaveBeenCalled();
+    expect(props.setPublicationDeadline).toHaveBeenLastCalledWith("2026-07-25");
+    rerender({ ...props, filingDate: "2026-04-01", formalAcceptanceDate: null });
+    expect(props.setPublicationDeadline).toHaveBeenLastCalledWith(null);
 });
 
 test("editing or clearing the actual publication date updates only the content deadline", () => {
@@ -78,10 +92,10 @@ test("editing or clearing the actual publication date updates only the content d
     expect(props.setPublicationDeadline).not.toHaveBeenCalled();
 });
 
-test("month-end filing uses calendar months and clearing it removes its publication deadline", () => {
-    const props = createProps({ filingDate: "2026-12-31", formalAcceptanceDate: null, publicationDate: null });
+test("formal acceptance at month-end uses calendar months and clearing it removes publication deadline", () => {
+    const props = createProps({ filingDate: "2026-12-31", formalAcceptanceDate: "2026-12-31", publicationDate: null });
     const { rerender } = renderHook((values) => useVietnamTrademarkDeadlines(values), { initialProps: props });
     expect(props.setPublicationDeadline).toHaveBeenLastCalledWith("2027-02-28");
-    rerender({ ...props, filingDate: null });
+    rerender({ ...props, formalAcceptanceDate: null });
     expect(props.setPublicationDeadline).toHaveBeenLastCalledWith(null);
 });

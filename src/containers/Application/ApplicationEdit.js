@@ -70,7 +70,7 @@ function ApplicationEdit() {
     const [ngayCongBo, setNgayCongBo] = useState(null);
 
     const [ngayKQThamDinhND_DuKien, setNgayKQThamDinhND_DuKien] = useState(null);
-    const isNewProcess = useVietnamTrademarkDeadlines({
+    useVietnamTrademarkDeadlines({
         filingDate: ngayNopDon,
         formalAcceptanceDate: ngayKQThamDinhHinhThuc,
         publicationDate: ngayCongBo,
@@ -713,7 +713,7 @@ function ApplicationEdit() {
                                 />
                             </div>
                         )}
-                        {(ngayKQThamDinhHinhThuc || (isNewProcess && ngayNopDon)) && (
+                        {(ngayKQThamDinhHinhThuc || ngayCongBo) && (
                             <div className="col-span-2">
                                 <AnnouncementOfApplication
                                     ngayCongBo_DuKien={ngayCongBo_DuKien}
@@ -810,6 +810,13 @@ function ApplicationEdit() {
                 </Spin>
                 <div className="flex justify-center gap-4 mt-4">
                     <button onClick={() => navigate(-1)} className="bg-gray-300 hover:bg-gray-400 px-4 py-2 rounded-lg">Quay lại</button>
+                    <button
+                        type="button"
+                        onClick={() => navigate("/applicationadd", { state: { cloneFromMaDonDangKy: maDonDangKy } })}
+                        className="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg"
+                    >
+                        Sao chép đơn
+                    </button>
                     {donGoc !== 1 && (
                         <button
                             onClick={handleSubmit}
