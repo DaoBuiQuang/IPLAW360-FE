@@ -22,7 +22,6 @@ import useVietnamTrademarkDeadlines from "../../utils/useVietnamTrademarkDeadlin
 import useVietnamTrademarkOutcomeDeadlines from "../../utils/useVietnamTrademarkOutcomeDeadlines";
 import {
     buildClonedApplicationState,
-    extractMaKhachHangPrefix,
 } from "../../utils/applicationCloneHelper";
 function ApplicationAdd() {
     const navigate = useNavigate();
@@ -136,7 +135,8 @@ function ApplicationAdd() {
     const [submitting, setSubmitting] = useState(false);
     const [cloneInfo, setCloneInfo] = useState(null);
     const [keepClientsRefOnClone, setKeepClientsRefOnClone] = useState(false);
-    const customersCacheRef = useRef(null);
+    const [keepFilingDateOnClone, setKeepFilingDateOnClone] = useState(false);
+    const prevIdKhachHangRef = useRef(null);
     const [errors, setErrors] = useState({});
     const hasTenNhanHieu =
         (tenNhanHieu || "").trim() !== "" || String(maNhanHieuOld || "").trim() !== "";
@@ -202,58 +202,23 @@ function ApplicationAdd() {
         }
     };
 
-    const resolveMaKhachHang = async (targetIdKhachHang, fallbackMaHoSo) => {
-        if (maKhachHang && typeof maKhachHang === "object" && maKhachHang.ma) {
-            if (!targetIdKhachHang || Number(maKhachHang.id) === Number(targetIdKhachHang)) {
-                return maKhachHang.ma;
-            }
+    useEffect(() => {
+        const prev = prevIdKhachHangRef.current;
+        prevIdKhachHangRef.current = idKhachHang;
+        if (prev !== null && prev !== undefined && String(prev) !== String(idKhachHang || "")) {
+            setIdGUQ(null);
+            setMaUyQuyen(null);
+            setGiayUyQuyenGoc(true);
         }
-        if (typeof maKhachHang === "string" && maKhachHang.trim()) {
-            return maKhachHang.trim();
-        }
-        if (targetIdKhachHang) {
-            try {
-                if (!customersCacheRef.current) {
-                    const res = await callAPI({
-                        method: "post",
-                        endpoint: "/customers/by-name",
-                        data: {},
-                    });
-                    customersCacheRef.current = Array.isArray(res) ? res : [];
-                }
-                const matched = customersCacheRef.current.find(
-                    (c) => Number(c.id) === Number(targetIdKhachHang)
-                );
-                if (matched?.maKhachHang) {
-                    setMaKhachHang({ id: matched.id, ma: matched.maKhachHang });
-                    return matched.maKhachHang;
-                }
-            } catch (error) {
-                console.error("Lỗi khi tra cứu mã khách hàng:", error);
-            }
-        }
-        return extractMaKhachHangPrefix(fallbackMaHoSo);
-    };
+    }, [idKhachHang]);
 
-    const generateNextCaseCode = async (targetIdKhachHang, fallbackMaHoSo) => {
-        const resolvedMaKH = await resolveMaKhachHang(targetIdKhachHang, fallbackMaHoSo);
-        if (!resolvedMaKH) return "";
-        try {
-            const response = await callAPI({
-                method: "post",
-                endpoint: "/case/generate-code-case",
-                data: { maKhachHang: resolvedMaKH },
-            });
-            return response?.maHoSoVuViec || "";
-        } catch (error) {
-            console.error("Lỗi khi sinh mã hồ sơ vụ việc tiếp theo:", error);
-            return "";
-        }
-    };
+    const applyClonedState = (
+        source,
+        { keepClientsRef = false, keepFilingDate = false, clonedCount = 0 } = {}
+    ) => {
+        const cloned = buildClonedApplicationState(source, { keepClientsRef, keepFilingDate });
 
-    const applyClonedState = async (source, { keepClientsRef = false, clonedCount = 0 } = {}) => {
-        const cloned = buildClonedApplicationState(source, { keepClientsRef });
-
+        prevIdKhachHangRef.current = cloned.idKhachHang;
         setLoaiDon(cloned.loaiDon);
         setIdKhachHang(cloned.idKhachHang);
         setIdDoiTac(cloned.idDoiTac);
@@ -274,6 +239,7 @@ function ApplicationAdd() {
         setLinkAnh(cloned.linkAnh);
         setTaiLieuList(cloned.taiLieuList);
 
+        setMaHoSoVuViec(cloned.maHoSoVuViec);
         setSoDon(cloned.soDon);
         setMaSPDVList(cloned.maSPDVList);
         setNgayDongHS(null);
@@ -322,12 +288,6 @@ function ApplicationAdd() {
         setErrors({});
         updateTrangThaiDon(cloned.trangThaiDon);
 
-        const nextMaHoSo = await generateNextCaseCode(
-            cloned.idKhachHang,
-            cloned.cloneMeta.sourceMaHoSo
-        );
-        setMaHoSoVuViec(nextMaHoSo);
-
         setCloneInfo({
             ...cloned.cloneMeta,
             clonedCount,
@@ -355,7 +315,11 @@ function ApplicationAdd() {
                     data: { maDonDangKy: cloneId },
                 });
                 if (!cancelled && detail) {
-                    await applyClonedState(detail, { keepClientsRef: false, clonedCount: 0 });
+                    applyClonedState(detail, {
+                        keepClientsRef: false,
+                        keepFilingDate: false,
+                        clonedCount: 0,
+                    });
                 }
             } catch (error) {
                 if (!cancelled) {
@@ -585,6 +549,7 @@ function ApplicationAdd() {
                     maUyQuyen,
                     maHoSoVuViec: savedCode,
                     soDon: createdDon.soDon || soDon,
+                    maSPDVList,
                     maNhanHieu: createdDon.maNhanHieu || maNhanHieuOld || null,
                     nhanHieu: {
                         maNhanHieu: createdDon.maNhanHieu || maNhanHieuOld || null,
@@ -593,8 +558,9 @@ function ApplicationAdd() {
                     },
                     taiLieuList,
                 };
-                await applyClonedState(snapshot, {
+                applyClonedState(snapshot, {
                     keepClientsRef: keepClientsRefOnClone,
+                    keepFilingDate: keepFilingDateOnClone,
                     clonedCount: (cloneInfo?.clonedCount || 0) + 1,
                 });
                 return;
@@ -667,8 +633,8 @@ function ApplicationAdd() {
                                     <span className="font-mono font-semibold">
                                         {cloneInfo.originalPoaSoDon || "chưa điền"}
                                     </span>{" "}
-                                    — chỉ cần nhập <strong>Số đơn</strong>, <strong>Nhóm SPDV</strong> và kiểm tra{" "}
-                                    <strong>Mã hồ sơ</strong>.
+                                    — vui lòng nhập <strong>Mã hồ sơ vụ việc</strong>, <strong>Số đơn</strong>,{" "}
+                                    <strong>Ngày nộp đơn</strong> và kiểm tra <strong>Nhóm SP/DV</strong>.
                                 </p>
                             </div>
                             <button
@@ -993,7 +959,16 @@ function ApplicationAdd() {
                 </div>
 
                 {!fromFlow && (
-                    <div className="flex justify-center mt-4">
+                    <div className="flex flex-wrap justify-center gap-6 mt-4">
+                        <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                checked={keepFilingDateOnClone}
+                                onChange={(e) => setKeepFilingDateOnClone(e.target.checked)}
+                                className="h-4 w-4 accent-[#009999]"
+                            />
+                            Giữ Ngày nộp đơn khi sao chép tiếp
+                        </label>
                         <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
                             <input
                                 type="checkbox"

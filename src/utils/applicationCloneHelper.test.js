@@ -93,26 +93,33 @@ describe("buildClonedApplicationState", () => {
         expect(cloned.cloneMeta.missingOriginalSoDon).toBe(true);
     });
 
-    test("clears soDon and maSPDVList, preserves brand ID, strips document attachment IDs/links, and respects keepClientsRef", () => {
-        const withoutRef = buildClonedApplicationState({
+    test("leaves maHoSoVuViec, soDon, ngayNopDon empty by default, copies maSPDVList as new array, preserves brand ID, strips document attachment IDs/links, and respects keepClientsRef & keepFilingDate", () => {
+        const source = {
             ...baseSource,
             giayUyQuyenGoc: true,
-        });
-        expect(withoutRef.soDon).toBe("");
-        expect(withoutRef.maSPDVList).toEqual([]);
-        expect(withoutRef.maNhanHieuOld).toBe(99);
-        expect(withoutRef.tenNhanHieu).toBe("RADIANT");
-        expect(withoutRef.linkAnh).toBe("data:image/png;base64,abc");
-        expect(withoutRef.clientsRef).toBe("");
-        expect(withoutRef.taiLieuList).toEqual([
+        };
+        const withoutOpts = buildClonedApplicationState(source);
+        expect(withoutOpts.maHoSoVuViec).toBe("");
+        expect(withoutOpts.soDon).toBe("");
+        expect(withoutOpts.ngayNopDon).toBeNull();
+        expect(withoutOpts.trangThaiDon).toBe("Nộp đơn");
+        expect(withoutOpts.maSPDVList).toEqual(["35", "42"]);
+        expect(withoutOpts.maSPDVList).not.toBe(source.maSPDVList);
+        expect(withoutOpts.maNhanHieuOld).toBe(99);
+        expect(withoutOpts.tenNhanHieu).toBe("RADIANT");
+        expect(withoutOpts.linkAnh).toBe("data:image/png;base64,abc");
+        expect(withoutOpts.clientsRef).toBe("");
+        expect(withoutOpts.taiLieuList).toEqual([
             { tenTaiLieu: "Giấy ủy quyền", linkTaiLieu: "", trangThai: "Đã nộp" },
             { tenTaiLieu: "Mẫu nhãn hiệu", linkTaiLieu: "", trangThai: "Đã nộp" },
         ]);
 
-        const withRef = buildClonedApplicationState(
-            { ...baseSource, giayUyQuyenGoc: true },
-            { keepClientsRef: true }
-        );
-        expect(withRef.clientsRef).toBe("CLIENT-REF-01");
+        const withOpts = buildClonedApplicationState(source, {
+            keepClientsRef: true,
+            keepFilingDate: true,
+        });
+        expect(withOpts.clientsRef).toBe("CLIENT-REF-01");
+        expect(withOpts.ngayNopDon).toBe("2026-12-05");
+        expect(withOpts.trangThaiDon).toBe("Thẩm định hình thức");
     });
 });

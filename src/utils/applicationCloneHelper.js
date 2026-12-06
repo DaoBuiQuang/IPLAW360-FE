@@ -35,7 +35,10 @@ export function extractMaKhachHangPrefix(maHoSoVuViec) {
  * Transforms a source VN trademark application (API detail or form snapshot)
  * into pre-filled state for cloning a new application with copy POA handling.
  */
-export function buildClonedApplicationState(source = {}, { keepClientsRef = false } = {}) {
+export function buildClonedApplicationState(
+    source = {},
+    { keepClientsRef = false, keepFilingDate = false } = {}
+) {
     const safeSource = source || {};
     const sourceSoDon = typeof safeSource.soDon === "string" ? safeSource.soDon.trim() : "";
     const sourceMaUyQuyen = typeof safeSource.maUyQuyen === "string" ? safeSource.maUyQuyen.trim() : "";
@@ -68,7 +71,7 @@ export function buildClonedApplicationState(source = {}, { keepClientsRef = fals
         }))
         : DEFAULT_TAI_LIEU_LIST.map((doc) => ({ ...doc }));
 
-    const ngayNopDon = normalizeDateValue(safeSource.ngayNopDon);
+    const ngayNopDon = keepFilingDate ? normalizeDateValue(safeSource.ngayNopDon) : null;
     const maNhanHieuOld =
         safeSource.nhanHieu?.maNhanHieu ??
         safeSource.maNhanHieu ??
@@ -82,6 +85,10 @@ export function buildClonedApplicationState(source = {}, { keepClientsRef = fals
         safeSource.nhanHieu?.linkAnh ??
         safeSource.linkAnh ??
         "";
+
+    const maSPDVList = Array.isArray(safeSource.maSPDVList)
+        ? [...safeSource.maSPDVList]
+        : [];
 
     return {
         idKhachHang: safeSource.idKhachHang ?? null,
@@ -103,8 +110,9 @@ export function buildClonedApplicationState(source = {}, { keepClientsRef = fals
         tenNhanHieu,
         linkAnh,
         taiLieuList,
+        maHoSoVuViec: "",
         soDon: "",
-        maSPDVList: [],
+        maSPDVList,
         trangThaiDon: ngayNopDon ? "Thẩm định hình thức" : "Nộp đơn",
         cloneMeta: {
             sourceMaHoSo: safeSource.maHoSoVuViec || safeSource.maHoSo || "",
