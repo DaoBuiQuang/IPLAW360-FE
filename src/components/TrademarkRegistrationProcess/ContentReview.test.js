@@ -39,3 +39,47 @@ test("loading preserves saved refusal dates; changing process updates all refusa
     rerender(<Form responseMonths={2} />);
     expect(rows().map(row => row.hanTraLoi)).toEqual(["2026-10-15", "2026-10-15"]);
 });
+
+test("clicking Không đạt stores YYYY-MM-DD string and Đạt / completed date clears buocXuLy", () => {
+    const buocCalls = [];
+    const setBuocXuLy = val => buocCalls.push(val);
+
+    function Wrapper({ ngayKQThamDinhND = null }) {
+        const [list, setList] = useState([]);
+        const [kqDate, setKqDate] = useState(ngayKQThamDinhND);
+        return (
+            <>
+                <ContentReview
+                    responseMonths={3}
+                    lichSuThamDinhND={list}
+                    setLichSuThamDinhND={setList}
+                    ngayKQThamDinhND={kqDate}
+                    setNgayKQThamDinhND={setKqDate}
+                    setBuocXuLy={setBuocXuLy}
+                />
+                <output data-testid="rows2">{JSON.stringify(list)}</output>
+            </>
+        );
+    }
+
+    render(<Wrapper />);
+    fireEvent.click(screen.getByRole("button", { name: "Không đạt" }));
+    const parsed = JSON.parse(screen.getByTestId("rows2").textContent);
+    expect(typeof parsed[0].ngayNhanThongBaoTuChoiTD).toBe("string");
+    expect(parsed[0].ngayNhanThongBaoTuChoiTD).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(buocCalls[buocCalls.length - 1]).toBe("Chờ trả lời thông báo từ chối thẩm định nội dung lần: 1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Đạt" }));
+    expect(buocCalls[buocCalls.length - 1]).toBe("");
+});
+
+test("deleting a middle refusal renumbers lanThamDinh sequentially", () => {
+    const initialRows = [
+        { lanThamDinh: 1, ngayNhanThongBaoTuChoiTD: "2026-01-01", hanTraLoi: "2026-04-01", giaHan: false },
+        { lanThamDinh: 2, ngayNhanThongBaoTuChoiTD: "2026-02-01", hanTraLoi: "2026-05-01", giaHan: false },
+    ];
+    render(<Form responseMonths={3} initialRows={initialRows} />);
+    const deleteButtons = screen.getAllByRole("button", { name: /Xóa/ });
+    fireEvent.click(deleteButtons[0]);
+    expect(rows().map(r => r.lanThamDinh)).toEqual([1]);
+});

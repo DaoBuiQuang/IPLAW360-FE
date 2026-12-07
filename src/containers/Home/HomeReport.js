@@ -248,6 +248,7 @@ function HomeReport() {
   const navigate = useNavigate();
 
   const [data, setData] = useState(null);
+  const [khAlerts, setKhAlerts] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const gotoApplicationList = (country, state = {}) => {
@@ -258,11 +259,18 @@ function HomeReport() {
   useEffect(() => {
     const fetchDashboard = async () => {
       try {
-        const res = await callAPI({
-          method: "post",
-          endpoint: "/deadline-dashboard",
-        });
+        const [res, alertsRes] = await Promise.all([
+          callAPI({
+            method: "post",
+            endpoint: "/deadline-dashboard",
+          }),
+          callAPI({
+            method: "get",
+            endpoint: "/kh/alerts/summary",
+          }).catch(() => null),
+        ]);
         setData(res?.data ?? res);
+        setKhAlerts(alertsRes?.data ?? alertsRes ?? null);
       } catch (err) {
         console.error("Dashboard error:", err);
       } finally {
@@ -561,6 +569,48 @@ function HomeReport() {
                 />
               </div>
             </div>
+
+            {khAlerts?.counts && (
+              <div className="bg-white rounded-xl border border-teal-200 p-3 mt-3">
+                <div className="text-sm font-semibold text-[#009999] mb-2">
+                  Cảnh báo 8 mốc thời hạn Campuchia (Hạn {khAlerts.daysAhead ?? 30} ngày tới)
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                  {[
+                    { key: "boSungBanGocGUQ", label: "Bổ sung bản gốc GUQ (+1th)", to: "/applicationlist_kh" },
+                    { key: "boSungBanGocUuTien", label: "Bổ sung gốc Ưu tiên (+1th)", to: "/applicationlist_kh" },
+                    { key: "traLoiTuChoiTamThoi", label: "Trả lời từ chối tạm thời", to: "/applicationlist_kh" },
+                    { key: "phanDoiSauCapBang", label: "Cửa sổ phản đối (90d)", to: "/gcn_nh_camlist" },
+                    { key: "phanBienPhanDoi", label: "Nộp phản biện PĐ (45d)", to: "/gcn_nh_camlist" },
+                    { key: "affidavit", label: "Nộp Affidavit (Năm 5–6)", to: "/gcn_nh_camlist" },
+                    { key: "giaHanVanBang", label: "Gia hạn văn bằng (10y)", to: "/gcn_nh_camlist" },
+                    { key: "anHanGiaHan", label: "Ân hạn gia hạn (+6th)", to: "/gcn_nh_camlist" },
+                  ].map((item) => {
+                    const c = khAlerts.counts[item.key] || { overdue: 0, upcoming: 0 };
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => navigate(item.to)}
+                        className="text-left p-2 rounded-lg border bg-gray-50 hover:bg-teal-50 hover:border-teal-300 transition"
+                      >
+                        <div className="font-medium text-gray-700 truncate" title={item.label}>
+                          {item.label}
+                        </div>
+                        <div className="mt-1 flex items-center gap-2">
+                          <span className="px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 font-bold">
+                            Quá hạn: {c.overdue ?? 0}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-bold">
+                            Sắp tới: {c.upcoming ?? 0}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

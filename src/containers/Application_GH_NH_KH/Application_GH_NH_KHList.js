@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Modal, Pagination } from "antd";
 import SearchCreatableSelect from "../../components/commom/SearchCreatableSelect";
 import { fetchSharedFilterOptions } from "../../utils/filterOptionsHelper";
+import CreateFollowUpGcnModal_KH from "../../components/commom/CreateFollowUpGcnModal_KH";
 
 function Application_GH_NH_KHList() {
     const { t } = useTranslation();
@@ -22,6 +23,7 @@ function Application_GH_NH_KHList() {
     const [partnerOptions, setPartnerOptions] = useState([]);
     const [brandOptions, setBrandOptions] = useState([]);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [showCreateModal, setShowCreateModal] = useState(false);
     const [partnerToDelete, setPartnerToDelete] = useState(null);
     const [pageIndex, setPageIndex] = useState(1);
     const [pageSize, setPageSize] = useState(10);
@@ -173,7 +175,7 @@ function Application_GH_NH_KHList() {
                             Tìm kiếm
                         </button>
                         <button
-                            onClick={() => navigate("/gcn_nh_camadd")}
+                            onClick={() => setShowCreateModal(true)}
                             className="bg-[#009999] hover:bg-[#007a7a] text-white px-5 py-3 rounded-lg shadow-md transition"
                         >
                             Thêm mới
@@ -240,7 +242,9 @@ function Application_GH_NH_KHList() {
                         <tr className=" text-[#667085] text-center font-normal">
                             <th className="p-2 text-table">STT</th>
                             <th className="p-2 text-table">Số đơn gia hạn</th>
+                            <th className="p-2 text-table">Lần GH</th>
                             <th className="p-2 text-table">Ngày nộp yêu cầu gia hạn</th>
+                            <th className="p-2 text-table">Gia hạn muộn / Nộp bù Affidavit</th>
                             <th className="p-2 text-table">Ngày quyết định gia hạn</th>
                             <th className="p-2 text-table">Ngày đăng bạ</th>
                             <th className="p-2 text-table">Ghi chú</th>
@@ -253,7 +257,7 @@ function Application_GH_NH_KHList() {
                             <th className="p-2 text-table">Nhóm SPDV</th>
                             <th className="p-2 text-table">Ngày nộp đơn</th>
                             <th className="p-2 text-table">Ngày cấp bằng</th>
-                            <th className="p-2 text-table">Ngày yêu cầu gia hạn</th>
+                            <th className="p-2 text-table">Hạn gia hạn</th>
                             <th className="p-2 text-center text-table"></th>
                         </tr>
                     </thead>
@@ -265,12 +269,28 @@ function Application_GH_NH_KHList() {
                                     className="p-2 text-table text-blue-500 cursor-pointer hover:underline"
                                     onClick={(e) => {
                                         e.stopPropagation();
-                                        navigate(`/affidavitedit/${donGiaHan.id}`);
+                                        navigate(`/application_gh_nh_kh_detail/${donGiaHan.id}`);
                                     }}
                                 >
-                                    {donGiaHan.soDon}
+                                    {donGiaHan.soDon || `#${donGiaHan.id}`}
                                 </td>
+                                <td className="p-2 text-table">Lần {donGiaHan.lanGiaHan || 1}</td>
                                 <td className="p-2 text-table">{donGiaHan.ngayNopYCGiaHan ? new Date(donGiaHan.ngayNopYCGiaHan).toLocaleDateString("vi-VN") : ""}</td>
+                                <td className="p-2 text-table space-y-1">
+                                    {donGiaHan.laGiaHanMuon && (
+                                        <span className="inline-block px-2 py-0.5 text-xs rounded-full bg-amber-100 text-amber-800 border border-amber-300 mr-1">
+                                            Gia hạn muộn{donGiaHan.coPhuPhiGiaHanMuon ? " (+phụ phí)" : ""}
+                                        </span>
+                                    )}
+                                    {donGiaHan.nopBuAffidavitKemTheo && (
+                                        <span className="inline-block px-2 py-0.5 text-xs rounded-full bg-sky-100 text-sky-800 border border-sky-300">
+                                            Kèm Affidavit bù
+                                        </span>
+                                    )}
+                                    {!donGiaHan.laGiaHanMuon && !donGiaHan.nopBuAffidavitKemTheo && (
+                                        <span className="text-xs text-emerald-700">Đúng hạn</span>
+                                    )}
+                                </td>
                                 <td className="p-2 text-table">{donGiaHan.ngayQuyetDinhGiaHan ? new Date(donGiaHan.ngayQuyetDinhGiaHan).toLocaleDateString("vi-VN") : ""}</td>
                                 <td className="p-2 text-table">{donGiaHan.ngayDangBa ? new Date(donGiaHan.ngayDangBa).toLocaleDateString("vi-VN") : ""}</td>
                                 <td className="p-2 text-table">{donGiaHan.ghiChu}</td>
@@ -350,6 +370,12 @@ function Application_GH_NH_KHList() {
             >
                 <p>Bạn có chắc chắn muốn xóa đơn gia hạn này không?</p>
             </Modal>
+
+            <CreateFollowUpGcnModal_KH
+                open={showCreateModal}
+                onClose={() => setShowCreateModal(false)}
+                flowType="GH"
+            />
         </div>
     );
 }

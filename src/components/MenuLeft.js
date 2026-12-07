@@ -94,6 +94,8 @@ function MenuLeft() {
     location.pathname.startsWith("/gcn_nh_cam") ||
     location.pathname.startsWith("/application_gh_nh_kh") ||
     location.pathname.startsWith("/application_sd_gcn_nh_kh") ||
+    location.pathname.startsWith("/gcn_cq_nh_kh") ||
+    location.pathname.startsWith("/gcn_lx_nh_kh") ||
     location.pathname.startsWith("/affidavit");
 
   // ✅ Duy nhất 1 renderMenuGroup dùng Redux openMenu + setOpenAtLevel
@@ -476,6 +478,18 @@ function MenuLeft() {
                           <NavLink to="/affidavitlist" className={navLinkClass}>
                             <FileText size={14} />
                             <span className="text-left w-full">Đơn nộp tuyên thệ sử dụng - Affidavit</span>
+                          </NavLink>
+                        </li>
+                        <li>
+                          <NavLink to="/gcn_cq_nh_kh_list" className={navLinkClass}>
+                            <FileText size={14} />
+                            <span className="text-left w-full">Chuyển nhượng văn bằng</span>
+                          </NavLink>
+                        </li>
+                        <li>
+                          <NavLink to="/gcn_lx_nh_kh_list" className={navLinkClass}>
+                            <FileText size={14} />
+                            <span className="text-left w-full">Hợp đồng Li-xăng</span>
                           </NavLink>
                         </li>
                       </ul>

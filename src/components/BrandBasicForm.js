@@ -37,6 +37,9 @@ function BrandBasicForm({
     setImageError("");
     const reader = new FileReader();
     reader.onloadend = () => {
+      if (maNhanHieuOld && typeof setMaNhanHieuOld === "function") {
+        setMaNhanHieuOld("");
+      }
       setLinkAnh(reader.result);
     };
     reader.readAsDataURL(file);
@@ -135,51 +138,61 @@ function BrandBasicForm({
 
       {/* Tên nhãn hiệu + Ảnh trên cùng 1 dòng */}
       {!showSelectExisting && (
-        <div className="col-span-2 flex gap-4">
-          <div className="w-1/2">
-            <label className="block text-gray-700 text-left">
-              Tên nhãn hiệu {!laDonTiepNhan && <span className="text-red-500">*</span>}
-            </label>
-            <input
-              type="text"
-              value={tenNhanHieu}
-              onChange={(e) => {
-                setTenNhanHieu(e.target.value);
-                validateField("tenNhanHieu", e.target.value);
-              }}
-              placeholder="Nhập tên nhãn hiệu"
-              disabled={isViewOnly}
-              className={`w-full p-2 mt-1 border rounded-lg text-input ${isViewOnly ? 'bg-gray-200' : ''}`}
-            />
-            {errors?.tenNhanHieu && (
-              <p className="text-red-500 text-xs mt-1 text-left">{errors.tenNhanHieu}</p>
-            )}
+        <div className="col-span-2">
+          <div className="flex gap-4">
+            <div className="w-1/2">
+              <label className="block text-gray-700 text-left">
+                Tên nhãn hiệu {!laDonTiepNhan && <span className="text-red-500">*</span>}
+              </label>
+              <input
+                type="text"
+                value={tenNhanHieu}
+                onChange={(e) => {
+                  if (maNhanHieuOld && typeof setMaNhanHieuOld === "function") {
+                    setMaNhanHieuOld("");
+                  }
+                  setTenNhanHieu(e.target.value);
+                  validateField("tenNhanHieu", e.target.value);
+                }}
+                placeholder="Nhập tên nhãn hiệu"
+                disabled={isViewOnly}
+                className={`w-full p-2 mt-1 border rounded-lg text-input ${isViewOnly ? 'bg-gray-200' : ''}`}
+              />
+              {errors?.tenNhanHieu && (
+                <p className="text-red-500 text-xs mt-1 text-left">{errors.tenNhanHieu}</p>
+              )}
+            </div>
+            <div className="w-1/2">
+              {!isViewOnly && (
+                <>
+                  <label className="block text-gray-700 text-left">Mẫu ảnh nhãn hiệu</label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageChange}
+                    className="w-full p-2 mt-1 border rounded-lg"
+                  />
+                </>
+              )}
+              {imageError && (
+                <p className="text-red-500 text-xs mt-1 text-left">{imageError}</p>
+              )}
+              {linkAnh && (
+                <div className="mt-2">
+                  <img
+                    src={linkAnh}
+                    alt="Ảnh xem trước"
+                    className="h-32 object-contain rounded-lg border"
+                  />
+                </div>
+              )}
+            </div>
           </div>
-          <div className="w-1/2">
-            {!isViewOnly && (
-              <>
-                <label className="block text-gray-700 text-left">Mẫu ảnh nhãn hiệu</label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageChange}
-                  className="w-full p-2 mt-1 border rounded-lg"
-                />
-              </>
-            )}
-            {imageError && (
-              <p className="text-red-500 text-xs mt-1 text-left">{imageError}</p>
-            )}
-            {linkAnh && (
-              <div className="mt-2">
-                <img
-                  src={linkAnh}
-                  alt="Ảnh xem trước"
-                  className="h-32 object-contain rounded-lg border"
-                />
-              </div>
-            )}
-          </div>
+          {!isEditOnly && !isViewOnly && maNhanHieuOld && (
+            <p className="text-xs text-teal-700 mt-1 text-left">
+              Đang dùng lại nhãn hiệu từ đơn nguồn (chỉnh sửa tên hoặc ảnh sẽ tạo nhãn mới).
+            </p>
+          )}
         </div>
       )}
 

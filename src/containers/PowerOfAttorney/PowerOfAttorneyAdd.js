@@ -127,14 +127,14 @@ function PowerOfAttorneyAdd() {
                     idDoiTac,
                     maQuocGia,
                     soDonGoc,
-                    ngayUyQuyen,
-                    ngayHetHan,
+                    ngayUyQuyen: ngayUyQuyen || null,
+                    ngayHetHan: ngayHetHan || null,
                     linkAnh,
                     ghiChu,
-                    soGUQ,
+                    soGUQ: (soGUQ || "").trim(),
                     loaiGUQ,
-                    nguoiKy,
-                    chucDanh,
+                    nguoiKy: (nguoiKy || "").trim(),
+                    chucDanh: (chucDanh || "").trim(),
                 },
             });
 
@@ -269,7 +269,7 @@ function PowerOfAttorneyAdd() {
                         <DatePicker
                             value={ngayUyQuyen ? dayjs(ngayUyQuyen) : null}
                             onChange={(d) =>
-                                setNgayUyQuyen(d ? d.format("YYYY-MM-DD") : "")
+                                setNgayUyQuyen(d ? d.format("YYYY-MM-DD") : null)
                             }
                             format="DD/MM/YYYY"
                             className="w-full"
@@ -284,7 +284,7 @@ function PowerOfAttorneyAdd() {
                         <DatePicker
                             value={ngayHetHan ? dayjs(ngayHetHan) : null}
                             onChange={(d) =>
-                                setNgayHetHan(d ? d.format("YYYY-MM-DD") : "")
+                                setNgayHetHan(d ? d.format("YYYY-MM-DD") : null)
                             }
                             format="DD/MM/YYYY"
                             className="w-full"
@@ -354,7 +354,10 @@ function PowerOfAttorneyAdd() {
 
                         {linkAnh && (
                             <a
-                                href={`/api/files/view/${linkAnh}`}
+                                href={`${(process.env.REACT_APP_API_URL || "").replace(
+                                    /\/api\/?$/,
+                                    ""
+                                )}/api/files/view/${linkAnh}`}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="text-blue-500 underline block mt-2"

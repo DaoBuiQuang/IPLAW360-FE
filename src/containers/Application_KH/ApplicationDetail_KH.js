@@ -1,7 +1,13 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import callAPI from "../../utils/api.js";
-import DonProgress from "../../components/commom/DonProgess.js";
+import DonProgress_KH from "../../components/commom/DonProgress_KH.js";
+import ECertPreviewModal_KH, { resolveECertFileUrl } from "../../components/commom/ECertPreviewModal_KH.js";
+import {
+  getTrangThaiHoSoKHLabel,
+  getLoaiDauHieuKHLabel,
+  getLoaiBanNopLabel,
+} from "../../constants/gcnCamConstants.js";
 import "dayjs/locale/vi";
 import dayjs from "dayjs";
 import { Table, Modal, Button, Spin, Radio, DatePicker, Input } from "antd";
@@ -29,7 +35,33 @@ function ApplicationDetail_KH() {
   const [maNhanHieu, setMaNhanHieu] = useState("");
   const [tenNhanHieu, setTenNhanHieu] = useState("");
   const [linkAnh, setLinkAnh] = useState("");
+  const [loaiDauHieu, setLoaiDauHieu] = useState("");
+  const [mauSacYeuCauBaoHo, setMauSacYeuCauBaoHo] = useState("");
+  const [maPhanLoaiVienna, setMaPhanLoaiVienna] = useState("");
+  const [phienAm, setPhienAm] = useState("");
+  const [dichNghia, setDichNghia] = useState("");
+  const [tuyenBoLoaiTruBaoHo, setTuyenBoLoaiTruBaoHo] = useState("");
   const [maSPDVList, setMaSPDVList] = useState([]);
+  const [spdvDetails, setSpdvDetails] = useState([]);
+
+  // Thông tin đặc thù Campuchia
+  const [kenhNopDon, setKenhNopDon] = useState("QUOC_GIA");
+  const [soDangKyQuocTe, setSoDangKyQuocTe] = useState("");
+  const [daiDienSHTT, setDaiDienSHTT] = useState("");
+  const [diaChiGiaoDichDaiDienKH, setDiaChiGiaoDichDaiDienKH] = useState("");
+  const [trangThaiHoSoKH, setTrangThaiHoSoKH] = useState("");
+  const [yeuCauThamDinhNhanh, setYeuCauThamDinhNhanh] = useState(false);
+  const [lyDoThamDinhNhanh, setLyDoThamDinhNhanh] = useState("");
+  const [lePhiTronGoi, setLePhiTronGoi] = useState(null);
+  const [coQuyenUuTien, setCoQuyenUuTien] = useState(false);
+  const [soDonUuTien, setSoDonUuTien] = useState("");
+  const [ngayUuTien, setNgayUuTien] = useState(null);
+  const [maQuocGiaUuTien, setMaQuocGiaUuTien] = useState("");
+  const [trangThaiBanGocGUQ, setTrangThaiBanGocGUQ] = useState("");
+  const [hanNopBanGocGUQ, setHanNopBanGocGUQ] = useState(null);
+  const [ngayNopBanGocGUQ, setNgayNopBanGocGUQ] = useState(null);
+  const [hanNopBanGocUuTien, setHanNopBanGocUuTien] = useState(null);
+  const [daNopBanGocUuTien, setDaNopBanGocUuTien] = useState(false);
 
   // Deadline chung
   const [hanTraLoi, setHanTraLoi] = useState(null);
@@ -41,35 +73,23 @@ function ApplicationDetail_KH() {
   const [trangThaiHoanThanhHSTL, setTrangThaiHoanThanhHSTL] = useState("");
   const [taiLieuList, setTaiLieuList] = useState([]);
 
-  // Hình thức
-  const [ngayKQThamDinhHinhThuc_DuKien, setNgayKQThamDinhHinhThuc_DuKien] = useState(null);
-  const [ngayKQThamDinhHinhThuc, setNgayKQThamDinhHinhThuc] = useState(null);
-  const [ngayKQThamDinhHinhThuc_DK_SauKN, setNgayKQThamDinhHinhThuc_DK_SauKN] = useState(null);
-
-  // Công bố
-  const [ngayCongBo_DuKien, setNgayCongBo_DuKien] = useState(null);
+  // Công bố & Phản đối sau cấp bằng
   const [ngayCongBo, setNgayCongBo] = useState(null);
+  const [soCongBao, setSoCongBao] = useState("");
+  const [hanPhanDoi, setHanPhanDoi] = useState(null);
 
-  // Nội dung
+  // Nội dung thẩm định (Campuchia thẩm định gộp Hình thức & Nội dung)
   const [ngayKQThamDinhND_DuKien, setNgayKQThamDinhND_DuKien] = useState(null);
   const [ngayKQThamDinhND, setNgayKQThamDinhND] = useState(null);
   const [ngayKQThamDinhND_DK_SauKN, setNgayKQThamDinhND_DK_SauKN] = useState(null);
   const [trangThaiTraLoiKQThamDinhND, setTrangThaiTraLoiKQThamDinhND] = useState(null);
 
-  // Trả lời ND
-  const [ngayTraLoiKQThamDinhND_DuKien, setNgayTraLoiKQThamDinhND_DuKien] = useState(null);
-  const [ngayTraLoiKQThamDinhND, setNgayTraLoiKQThamDinhND] = useState(null);
-
-  // Cấp bằng
-  const [ngayThongBaoCapBang, setNgayThongBaoCapBang] = useState(null);
-  const [trangThaiCapBang, setTrangThaiCapBang] = useState(null);
-  const [ngayNopYKien, setNgayNopYKien] = useState(null);
-  const [ngayNhanKQYKien, setNgayNhanKQYKien] = useState(null);
-  const [ketQuaYKien, setKetQuaYKien] = useState(null);
-  const [ngayPhanHoiKQYKien, setNgayPhanHoiKQYKien] = useState(null);
-
-  const [ngayNopPhiCapBang, setNgayNopPhiCapBang] = useState(null);
-  const [ngayNhanBang, setNgayNhanBang] = useState(null);
+  // Văn bằng điện tử
+  const [laVanBangDienTu, setLaVanBangDienTu] = useState(true);
+  const [fileVanBangDienTu, setFileVanBangDienTu] = useState("");
+  const [maXacThucDienTu, setMaXacThucDienTu] = useState("");
+  const [thongTinChuKySo, setThongTinChuKySo] = useState("");
+  const [previewECertOpen, setPreviewECertOpen] = useState(false);
   const [ngayGuiBangChoKH, setNgayGuiBangChoKH] = useState(null);
   const [soBang, setSoBang] = useState("");
   const [quyetDinhSo, setQuyetDinhSo] = useState("");
@@ -173,50 +193,68 @@ function ApplicationDetail_KH() {
       setMaNhanHieu(response.nhanHieu?.maNhanHieu || "");
       setTenNhanHieu(response.nhanHieu?.tenNhanHieu || "");
       setLinkAnh(response.nhanHieu?.linkAnh || "");
+      setLoaiDauHieu(response.nhanHieu?.loaiDauHieu || "");
+      setMauSacYeuCauBaoHo(response.nhanHieu?.mauSacYeuCauBaoHo || "");
+      setMaPhanLoaiVienna(response.nhanHieu?.maPhanLoaiVienna || "");
+      setPhienAm(response.nhanHieu?.phienAm || "");
+      setDichNghia(response.nhanHieu?.dichNghia || "");
+      setTuyenBoLoaiTruBaoHo(response.nhanHieu?.tuyenBoLoaiTruBaoHo || "");
 
       setTrangThaiDon(response.trangThaiDon || "");
+      setTrangThaiHoSoKH(response.trangThaiHoSoKH || "");
       setHanTraLoi(formatDate(response.hanTraLoi));
       setHanXuLy(formatDate(response.hanXuLy));
       setBuocXuLy(response.buocXuLy || "");
 
       setMaSPDVList(response.maSPDVList || []);
+      setSpdvDetails(response.spdvDetails || []);
       setNgayNopDon(formatDate(response.ngayNopDon));
 
-      // ✅ CLIENTS REF – DÒNG QUYẾT ĐỊNH
       setClientsRef(response.clientsRef || "");
+      setKenhNopDon(response.kenhNopDon || "QUOC_GIA");
+      setSoDangKyQuocTe(response.soDangKyQuocTe || "");
+      setDaiDienSHTT(response.daiDienSHTT || "");
+      setDiaChiGiaoDichDaiDienKH(response.diaChiGiaoDichDaiDienKH || "");
+      setYeuCauThamDinhNhanh(Boolean(response.yeuCauThamDinhNhanh));
+      setLyDoThamDinhNhanh(response.lyDoThamDinhNhanh || "");
+      setLePhiTronGoi(response.lePhiTronGoi ?? null);
+      setCoQuyenUuTien(Boolean(response.coQuyenUuTien));
+      setSoDonUuTien(response.soDonUuTien || "");
+      setNgayUuTien(formatDate(response.ngayUuTien));
+      setMaQuocGiaUuTien(response.maQuocGiaUuTien || "");
+      setTrangThaiBanGocGUQ(response.trangThaiBanGocGUQ || "");
+      setHanNopBanGocGUQ(formatDate(response.hanNopBanGocGUQ));
+      setNgayNopBanGocGUQ(formatDate(response.ngayNopBanGocGUQ));
+      setHanNopBanGocUuTien(formatDate(response.hanNopBanGocUuTien));
+      setDaNopBanGocUuTien(Boolean(response.daNopBanGocUuTien));
 
       // Hồ sơ tài liệu
       setNgayHoanThanhHSTL_DuKien(formatDate(response.ngayHoanThanhHoSoTaiLieu_DuKien));
       setNgayHoanThanhHSTL(formatDate(response.ngayHoanThanhHoSoTaiLieu));
       setTrangThaiHoanThanhHSTL(response.trangThaiHoanThienHoSoTaiLieu || "");
 
-      // Hình thức
-      setNgayKQThamDinhHinhThuc_DuKien(formatDate(response.ngayKQThamDinhHinhThuc_DuKien));
-      setNgayKQThamDinhHinhThuc(formatDate(response.ngayKQThamDinhHinhThuc));
-      setNgayKQThamDinhHinhThuc_DK_SauKN(response.ngayKQThamDinhHinhThuc_DK_SauKN);
+      // Công bố & Phản đối sau cấp bằng
+      setNgayCongBo(formatDate(response.ngayCongBo || response.ngayCongBoDon));
+      setSoCongBao(response.soCongBao || "");
+      setHanPhanDoi(formatDate(response.hanPhanDoi));
 
-      // Công bố
-      setNgayCongBo_DuKien(formatDate(response.ngayCongBoDonDuKien));
-      setNgayCongBo(formatDate(response.ngayCongBoDon));
-
-      // Nội dung
-      setNgayKQThamDinhND_DuKien(formatDate(response.ngayKQThamDinhND_DuKien));
-      setNgayKQThamDinhND(formatDate(response.ngayKQThamDinhND));
-      setNgayTraLoiKQThamDinhND_DuKien(formatDate(response.ngayTraLoiKQThamDinhND_DuKien));
-      setNgayTraLoiKQThamDinhND(formatDate(response.ngayTraLoiKQThamDinhND));
-      setNgayKQThamDinhND_DK_SauKN(response.ngayKQThamDinhND_DK_SauKN);
+      // Nội dung (ưu tiên trường chuẩn ngayKQThamDinh_DuKien & ngayKQThamDinh)
+      setNgayKQThamDinhND_DuKien(
+        formatDate(response.ngayKQThamDinh_DuKien ?? response.ngayKQThamDinhND_DuKien)
+      );
+      setNgayKQThamDinhND(
+        formatDate(response.ngayKQThamDinh ?? response.ngayKQThamDinhND)
+      );
+      setNgayKQThamDinhND_DK_SauKN(
+        formatDate(response.ngayKQThamDinh_DK_SauKN ?? response.ngayKQThamDinhND_DK_SauKN)
+      );
       setTrangThaiTraLoiKQThamDinhND(response.trangThaiTraLoiKQThamDinhND);
 
-      // Cấp bằng
-      setNgayThongBaoCapBang(formatDate(response.ngayThongBaoCapBang));
-      setTrangThaiCapBang(response.trangThaiDYTBCapBang);
-      setNgayNopYKien(formatDate(response.ngayNopYKien));
-      setNgayNhanKQYKien(formatDate(response.ngayNhanKQYKien));
-      setKetQuaYKien(response.ketQuaYKien);
-      setNgayPhanHoiKQYKien(formatDate(response.ngayPhanHoiKQYKien));
-
-      setNgayNopPhiCapBang(formatDate(response.ngayNopPhiCapBang));
-      setNgayNhanBang(formatDate(response.ngayNhanBang));
+      // Văn bằng điện tử
+      setLaVanBangDienTu(response.laVanBangDienTu !== undefined ? Boolean(response.laVanBangDienTu) : true);
+      setFileVanBangDienTu(response.fileVanBangDienTu || "");
+      setMaXacThucDienTu(response.maXacThucDienTu || "");
+      setThongTinChuKySo(response.thongTinChuKySo || "");
       setNgayGuiBangChoKH(formatDate(response.ngayGuiBangChoKhachHang));
       setSoBang(response.soBang || "");
       setQuyetDinhSo(response.quyetDinhSo || "");
@@ -321,9 +359,8 @@ function ApplicationDetail_KH() {
   };
 
   return (
-    <div className="p-1 bg-gray-100 flex items-center justify-center space-y-4">
-      {/* ✅ Thêm DonProgress để giống VN */}
-      <DonProgress trangThaiDon={trangThaiDon} />
+    <div className="p-1 bg-gray-100 flex items-start justify-center gap-4">
+      <DonProgress_KH trangThaiHoSoKH={trangThaiHoSoKH} trangThaiDon={trangThaiDon} />
 
       <div className="bg-white p-4 rounded-lg shadow-md w-full max-w-4xl">
         <div className="flex justify-between items-center mb-4">
@@ -469,11 +506,100 @@ function ApplicationDetail_KH() {
               <div className="text-left"><span className="font-medium">Địa chỉ:</span> {diaChi}</div>
               <div className="text-left"><span className="font-medium">Số điện thoại:</span> {soDienThoai}</div>
               <div className="text-left"><span className="font-medium">Số đơn:</span> {soDon}</div>
-              <div className="text-left"><span className="font-medium">Số bằng:</span> {soBang}</div>
-              <div className="text-left"><span className="font-medium">Ngày nộp đơn:</span> {formatDateVN(ngayNopDon)}</div>
+              <div className="text-left">
+                <span className="font-medium">Kênh nộp đơn:</span>{" "}
+                {kenhNopDon === "MADRID"
+                  ? `Madrid chỉ định Campuchia${soDangKyQuocTe ? ` (IRN: ${soDangKyQuocTe})` : ""}`
+                  : "Quốc gia trực tiếp (DIP Campuchia)"}
+              </div>
+              <div className="text-left">
+                <span className="font-medium">Trạng thái nghiệp vụ KH:</span>{" "}
+                <span className="px-2 py-0.5 text-xs font-semibold rounded bg-teal-50 text-[#009999] border border-teal-200">
+                  {getTrangThaiHoSoKHLabel(trangThaiHoSoKH) || trangThaiDon || "—"}
+                </span>
+              </div>
+              <div className="text-left"><span className="font-medium">Số bằng:</span> {soBang || "—"}</div>
+              <div className="text-left"><span className="font-medium">Ngày nộp đơn:</span> {formatDateVN(ngayNopDon) || "—"}</div>
+              <div className="text-left"><span className="font-medium">Đại diện tại Campuchia:</span> {daiDienSHTT || "—"}</div>
+              {diaChiGiaoDichDaiDienKH && (
+                <div className="text-left col-span-1 md:col-span-2">
+                  <span className="font-medium">Địa chỉ giao dịch đại diện KH:</span> {diaChiGiaoDichDaiDienKH}
+                </div>
+              )}
               <div className="text-left"><span className="font-medium">Tên nhãn hiệu:</span> {tenNhanHieu}</div>
-              <div className="text-left"><span className="font-medium">Số giấy ủy quyền:</span> {soGUQ}</div>
-              <div className="text-left"><span className="font-medium">Số đơn gốc giấy ủy quyền:</span> {soDonUQGoc}</div>
+              <div className="text-left"><span className="font-medium">Loại dấu hiệu:</span> {getLoaiDauHieuKHLabel(loaiDauHieu) || "—"}</div>
+              {mauSacYeuCauBaoHo && (
+                <div className="text-left"><span className="font-medium">Màu sắc yêu cầu bảo hộ:</span> {mauSacYeuCauBaoHo}</div>
+              )}
+              {maPhanLoaiVienna && (
+                <div className="text-left"><span className="font-medium">Mã phân loại hình Vienna:</span> {maPhanLoaiVienna}</div>
+              )}
+              {phienAm && (
+                <div className="text-left"><span className="font-medium">Phiên âm:</span> {phienAm}</div>
+              )}
+              {dichNghia && (
+                <div className="text-left"><span className="font-medium">Dịch nghĩa:</span> {dichNghia}</div>
+              )}
+              {tuyenBoLoaiTruBaoHo && (
+                <div className="text-left col-span-1 md:col-span-2">
+                  <span className="font-medium">Tuyên bố loại trừ bảo hộ (Disclaimer):</span> {tuyenBoLoaiTruBaoHo}
+                </div>
+              )}
+              <div className="text-left"><span className="font-medium">Số giấy ủy quyền:</span> {soGUQ || maUyQuyen || "—"}</div>
+              <div className="text-left">
+                <span className="font-medium">Bản gốc GUQ:</span> {getLoaiBanNopLabel(trangThaiBanGocGUQ)}
+                {hanNopBanGocGUQ ? ` (Hạn: ${formatDateVN(hanNopBanGocGUQ)})` : ""}
+              </div>
+              {yeuCauThamDinhNhanh && (
+                <div className="text-left col-span-1 md:col-span-2 text-amber-800 bg-amber-50 p-2 rounded border border-amber-200">
+                  <span className="font-medium">⚡ Yêu cầu thẩm định nhanh:</span> {lyDoThamDinhNhanh || "Có yêu cầu"}
+                </div>
+              )}
+              {lePhiTronGoi !== null && lePhiTronGoi !== "" && (
+                <div className="text-left">
+                  <span className="font-medium">Lệ phí nhà nước trọn gói:</span> {Number(lePhiTronGoi).toLocaleString()} USD
+                </div>
+              )}
+              {coQuyenUuTien && (
+                <div className="text-left col-span-1 md:col-span-2 bg-sky-50 p-2 rounded border border-sky-200">
+                  <span className="font-medium">Quyền ưu tiên Paris:</span> Số đơn gốc <b>{soDonUuTien || "—"}</b> | Ngày ưu tiên <b>{formatDateVN(ngayUuTien) || "—"}</b> | Nước <b>{maQuocGiaUuTien || "—"}</b> | Bản gốc: <b>{daNopBanGocUuTien ? "Đã nộp" : "Chưa nộp"}</b>
+                </div>
+              )}
+              {(soBang || fileVanBangDienTu || maXacThucDienTu) && (
+                <div className="text-left col-span-1 md:col-span-2 bg-teal-50 p-3 rounded border border-teal-200 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="font-semibold text-[#009999]">
+                      {laVanBangDienTu ? "Văn bằng điện tử (Campuchia)" : "Thông tin văn bằng"}
+                    </div>
+                    <div className="text-xs text-gray-700 mt-0.5">
+                      Mã xác thực: <b>{maXacThucDienTu || "—"}</b> | Chữ ký số: <b>{thongTinChuKySo || "—"}</b>
+                      {soCongBao ? ` | Số công báo: ${soCongBao}` : ""}
+                      {hanPhanDoi ? ` | Hạn phản đối (90d): ${formatDateVN(hanPhanDoi)}` : ""}
+                    </div>
+                  </div>
+                  {fileVanBangDienTu && (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewECertOpen(true)}
+                      className="px-3 py-1.5 text-xs font-semibold rounded bg-[#009999] text-white hover:bg-teal-700"
+                    >
+                      👁️ Xem tệp văn bằng điện tử
+                    </button>
+                  )}
+                </div>
+              )}
+              {Array.isArray(spdvDetails) && spdvDetails.length > 0 && (
+                <div className="col-span-1 md:col-span-2 text-left bg-gray-50 p-3 rounded border border-gray-200">
+                  <div className="font-semibold text-gray-700 mb-1.5">Danh mục HHDV chi tiết theo nhóm Nice:</div>
+                  <div className="space-y-1 text-xs">
+                    {spdvDetails.map((s, idx) => (
+                      <div key={s.maSPDV || idx}>
+                        <b>{s.tenSPDV || s.maSPDV}:</b> {s.danhSachChiTiet || <span className="italic text-gray-400">Chưa nhập danh mục chi tiết</span>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               {/* Ảnh + Ghi chú */}
               <div className="col-span-1 md:col-span-2 my-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -501,7 +627,7 @@ function ApplicationDetail_KH() {
                 </div>
               </div>
 
-              {/* Hai cột Tình trạng & Dự kiến – giống VN */}
+              {/* Hai cột Tình trạng & Dự kiến */}
               <div className="col-span-1 md:col-span-2 mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Tình trạng xử lý */}
                 <div>
@@ -513,82 +639,28 @@ function ApplicationDetail_KH() {
                         <span>Ngày nộp đơn</span>
                       </div>
                     )}
+                    {ngayNopBanGocGUQ && (
+                      <div className="flex">
+                        <span className="w-32 font-medium">{formatDateVN(ngayNopBanGocGUQ)}</span>
+                        <span>Ngày nộp bản gốc GUQ</span>
+                      </div>
+                    )}
                     {ngayHoanThanhHSTL && (
                       <div className="flex">
                         <span className="w-32 font-medium">{formatDateVN(ngayHoanThanhHSTL)}</span>
                         <span>Ngày hoàn thành hồ sơ</span>
                       </div>
                     )}
-                    {ngayKQThamDinhHinhThuc && (
-                      <div className="flex">
-                        <span className="w-32 font-medium">{formatDateVN(ngayKQThamDinhHinhThuc)}</span>
-                        <span>Ngày KQ TĐ hình thức</span>
-                      </div>
-                    )}
-                    {ngayKQThamDinhHinhThuc_DK_SauKN && (
-                      <div className="flex">
-                        <span className="w-32 font-medium">{formatDateVN(ngayKQThamDinhHinhThuc_DK_SauKN)}</span>
-                        <span>Ngày KQ TĐ hình thức sau khiếu nại</span>
-                      </div>
-                    )}
-                    {ngayCongBo && (
-                      <div className="flex">
-                        <span className="w-32 font-medium">{formatDateVN(ngayCongBo)}</span>
-                        <span>Ngày công bố</span>
-                      </div>
-                    )}
                     {ngayKQThamDinhND && (
                       <div className="flex">
                         <span className="w-32 font-medium">{formatDateVN(ngayKQThamDinhND)}</span>
-                        <span>Ngày KQ TĐ nội dung</span>
+                        <span>Ngày KQ thẩm định (Hình thức &amp; Nội dung)</span>
                       </div>
                     )}
                     {ngayKQThamDinhND_DK_SauKN && (
                       <div className="flex">
                         <span className="w-32 font-medium">{formatDateVN(ngayKQThamDinhND_DK_SauKN)}</span>
-                        <span>Ngày KQ TĐ nội dung sau khiếu nại</span>
-                      </div>
-                    )}
-                    {ngayTraLoiKQThamDinhND && (
-                      <div className="flex">
-                        <span className="w-32 font-medium">{formatDateVN(ngayTraLoiKQThamDinhND)}</span>
-                        <span>Ngày trả lời TĐND</span>
-                      </div>
-                    )}
-                    {ngayThongBaoCapBang && (
-                      <div className="flex">
-                        <span className="w-32 font-medium">{formatDateVN(ngayThongBaoCapBang)}</span>
-                        <span>Ngày thông báo cấp bằng</span>
-                      </div>
-                    )}
-                    {ngayNopYKien && (
-                      <div className="flex">
-                        <span className="w-32 font-medium">{formatDateVN(ngayNopYKien)}</span>
-                        <span>Ngày nộp ý kiến</span>
-                      </div>
-                    )}
-                    {ngayNhanKQYKien && (
-                      <div className="flex">
-                        <span className="w-32 font-medium">{formatDateVN(ngayNhanKQYKien)}</span>
-                        <span>Ngày nhận KQ ý kiến</span>
-                      </div>
-                    )}
-                    {ngayPhanHoiKQYKien && (
-                      <div className="flex">
-                        <span className="w-32 font-medium">{formatDateVN(ngayPhanHoiKQYKien)}</span>
-                        <span>Ngày phản hồi KQ ý kiến</span>
-                      </div>
-                    )}
-                    {ngayNopPhiCapBang && (
-                      <div className="flex">
-                        <span className="w-32 font-medium">{formatDateVN(ngayNopPhiCapBang)}</span>
-                        <span>Ngày nộp phí cấp bằng</span>
-                      </div>
-                    )}
-                    {ngayNhanBang && (
-                      <div className="flex">
-                        <span className="w-32 font-medium">{formatDateVN(ngayNhanBang)}</span>
-                        <span>Ngày nhận bằng</span>
+                        <span>Ngày KQ TĐ sau gia hạn / phản hồi</span>
                       </div>
                     )}
                     {ngayGuiBangChoKH && (
@@ -600,13 +672,19 @@ function ApplicationDetail_KH() {
                     {ngayCapBang && (
                       <div className="flex">
                         <span className="w-32 font-medium">{formatDateVN(ngayCapBang)}</span>
-                        <span>Ngày cấp bằng</span>
+                        <span>Ngày cấp văn bằng</span>
+                      </div>
+                    )}
+                    {ngayCongBo && (
+                      <div className="flex">
+                        <span className="w-32 font-medium">{formatDateVN(ngayCongBo)}</span>
+                        <span>Ngày công bố (sau cấp bằng)</span>
                       </div>
                     )}
                     {ngayHetHanBang && (
                       <div className="flex">
                         <span className="w-32 font-medium">{formatDateVN(ngayHetHanBang)}</span>
-                        <span>Ngày hết hạn bằng</span>
+                        <span>Ngày hết hạn bằng (10 năm từ ngày nộp)</span>
                       </div>
                     )}
                     {Array.isArray(danhSachDonSuaDoi) &&
@@ -665,42 +743,38 @@ function ApplicationDetail_KH() {
                   </div>
                 </div>
 
-                {/* Ngày dự kiến */}
+                {/* Ngày dự kiến & Hạn chót */}
                 <div>
-                  <h2 className="text-base font-semibold mb-2 text-left">Ngày dự kiến</h2>
+                  <h2 className="text-base font-semibold mb-2 text-left">Ngày dự kiến &amp; Thời hạn Campuchia</h2>
                   <div className="space-y-2 text-sm text-gray-800">
-                    <div className="flex" style={{ height: "20px" }}>
-                      <span className="w-32 font-medium"> </span>
-                      <span> </span>
-                    </div>
+                    {hanNopBanGocGUQ && (
+                      <div className="flex">
+                        <span className="w-32 font-medium">{formatDateVN(hanNopBanGocGUQ)}</span>
+                        <span>Hạn nộp bản gốc GUQ (+1 tháng) {daysLeft(hanNopBanGocGUQ)}</span>
+                      </div>
+                    )}
+                    {hanNopBanGocUuTien && (
+                      <div className="flex">
+                        <span className="w-32 font-medium">{formatDateVN(hanNopBanGocUuTien)}</span>
+                        <span>Hạn nộp bản gốc ưu tiên (+1 tháng) {daysLeft(hanNopBanGocUuTien)}</span>
+                      </div>
+                    )}
                     {ngayHoanThanhHSTL_DuKien && (
                       <div className="flex">
                         <span className="w-32 font-medium">{formatDateVN(ngayHoanThanhHSTL_DuKien)}</span>
-                        <span>Hoàn thành hồ sơ (dự kiến)</span>
-                      </div>
-                    )}
-                    {ngayKQThamDinhHinhThuc_DuKien && (
-                      <div className="flex">
-                        <span className="w-32 font-medium">{formatDateVN(ngayKQThamDinhHinhThuc_DuKien)}</span>
-                        <span>KQ TĐ hình thức (dự kiến)</span>
-                      </div>
-                    )}
-                    {ngayCongBo_DuKien && (
-                      <div className="flex">
-                        <span className="w-32 font-medium">{formatDateVN(ngayCongBo_DuKien)}</span>
-                        <span>Công bố (dự kiến)</span>
+                        <span>Hoàn thành tài liệu bắt buộc dự kiến (+2 tháng) {daysLeft(ngayHoanThanhHSTL_DuKien)}</span>
                       </div>
                     )}
                     {ngayKQThamDinhND_DuKien && (
                       <div className="flex">
                         <span className="w-32 font-medium">{formatDateVN(ngayKQThamDinhND_DuKien)}</span>
-                        <span>KQ TĐ nội dung (dự kiến)</span>
+                        <span>KQ thẩm định (dự kiến)</span>
                       </div>
                     )}
-                    {ngayTraLoiKQThamDinhND_DuKien && (
+                    {hanPhanDoi && (
                       <div className="flex">
-                        <span className="w-32 font-medium">{formatDateVN(ngayTraLoiKQThamDinhND_DuKien)}</span>
-                        <span>Trả lời TĐND (dự kiến)</span>
+                        <span className="w-32 font-medium">{formatDateVN(hanPhanDoi)}</span>
+                        <span>Hết hạn phản đối (90 ngày sau công bố) {daysLeft(hanPhanDoi)}</span>
                       </div>
                     )}
                   </div>
@@ -711,10 +785,11 @@ function ApplicationDetail_KH() {
             {/* Danh sách tài liệu */}
             <div className="mt-8">
               <div className="text-lg font-semibold text-gray-700 mb-2">Danh sách tài liệu</div>
-              <table className="w-full text-sm border border-gray-200 rounded-md overflow-hidden">
+              <table className="w-full text-sm border border-gray-200 rounded-md overflow-hidden mb-4">
                 <thead className="bg-gray-100 text-left">
                   <tr>
                     <th className="px-3 py-2 border-b">Tên tài liệu</th>
+                    <th className="px-3 py-2 border-b">Loại bản nộp</th>
                     <th className="px-3 py-2 border-b">Trạng thái</th>
                     <th className="px-3 py-2 border-b">Link</th>
                   </tr>
@@ -722,8 +797,16 @@ function ApplicationDetail_KH() {
                 <tbody>
                   {taiLieuList?.length > 0 ? (
                     taiLieuList.map((item) => (
-                      <tr key={item.maTaiLieu} className="hover:bg-gray-50 text-left">
-                        <td className="px-3 py-2 border-b">{item.tenTaiLieu}</td>
+                      <tr key={item.maTaiLieu || item.tenTaiLieu} className="hover:bg-gray-50 text-left">
+                        <td className="px-3 py-2 border-b">
+                          {item.tenTaiLieu}
+                          {item.daCongChung && (
+                            <span className="ml-2 px-1.5 py-0.5 text-[10px] rounded bg-teal-50 text-[#009999] border border-teal-200">
+                              Đã công chứng
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 border-b">{getLoaiBanNopLabel(item.loaiBanNop)}</td>
                         <td className="px-3 py-2 border-b">{item.trangThai}</td>
                         <td className="px-3 py-2 border-b">
                           {item.linkTaiLieu ? (
@@ -749,7 +832,7 @@ function ApplicationDetail_KH() {
                     ))
                   ) : (
                     <tr>
-                      <td colSpan="3" className="text-center text-gray-500 italic py-4">
+                      <td colSpan="4" className="text-center text-gray-500 italic py-4">
                         Không có tài liệu
                       </td>
                     </tr>
@@ -840,14 +923,14 @@ function ApplicationDetail_KH() {
               trangThaiDon,
               ngayNopDon: formatDateVN(ngayNopDon),
               ngayKQThamDinhND: formatDateVN(ngayKQThamDinhND),
-              ngayTraLoiKQThamDinhND_DuKien: formatDateVN(ngayTraLoiKQThamDinhND_DuKien),
+              ngayTraLoiKQThamDinhND_DuKien: "",
               maNhanHieu,
               ngayHoanThanhHSTL_DuKien,
               ngayHoanThanhHSTL,
-              ngayKQThamDinhHinhThuc_DuKien,
-              ngayKQThamDinhHinhThuc,
+              ngayKQThamDinhHinhThuc_DuKien: "",
+              ngayKQThamDinhHinhThuc: "",
               diaChi,
-              ngayCongBo_DuKien,
+              ngayCongBo_DuKien: "",
               ngayCongBo,
               giayUyQuyenGoc: maUyQuyen,
               image: linkAnh,
@@ -855,6 +938,17 @@ function ApplicationDetail_KH() {
               ngayHienTai: formatVietnameseDate(),
             }}
             fileName={`ThongDonDangKy_${maDonDangKy}`}
+          />
+          <ECertPreviewModal_KH
+            open={previewECertOpen}
+            onClose={() => setPreviewECertOpen(false)}
+            title={`Văn bằng điện tử — Đơn ${soDon || maDonDangKy}`}
+            fileSrc={resolveECertFileUrl(fileVanBangDienTu)}
+            rawFileName={fileVanBangDienTu}
+            fileName={fileVanBangDienTu}
+            laVanBangDienTu={laVanBangDienTu}
+            maXacThucDienTu={maXacThucDienTu}
+            thongTinChuKySo={thongTinChuKySo}
           />
         </div>
 
@@ -957,14 +1051,15 @@ function ApplicationDetail_KH() {
             size="small"
             scroll={{ x: 1200 }}
             columns={[
-              { title: "Lần thẩm định", dataIndex: "lanThamDinh", width: 100 },
+              { title: "Lần TĐ", dataIndex: "lanThamDinh", width: 80 },
+              { title: "Loại TB", dataIndex: "loaiThongBao", width: 150, render: (v) => v === "HINH_THUC_45_NGAY" ? "Sửa đổi HT (45d)" : "Từ chối ND (60d)" },
               { title: "Kết quả", dataIndex: "ketQuaThamDinh", width: 130 },
-              { title: "Ngày TB từ chối", dataIndex: "ngayNhanThongBaoTuChoiTD", width: 140 },
-              { title: "Hạn trả lời", dataIndex: "hanTraLoi", width: 140 },
-              { title: "Ngày trả lời", dataIndex: "ngayTraLoiThongBaoTuChoi", width: 140 },
-              { title: "Gia hạn", dataIndex: "giaHan", render: v => v ? "Có" : "Không", width: 100 },
-              { title: "Ngày gia hạn", dataIndex: "ngayGiaHan", width: 130 },
-              { title: "Hạn trả lời gia hạn", dataIndex: "hanTraLoiGiaHan", width: 150 },
+              { title: "Lý do từ chối", dataIndex: "lyDoTuChoi", width: 170 },
+              { title: "Ngày TB từ chối", dataIndex: "ngayNhanThongBaoTuChoiTD", width: 130 },
+              { title: "Hạn trả lời", dataIndex: "hanTraLoi", width: 130 },
+              { title: "Ngày trả lời", dataIndex: "ngayTraLoiThongBaoTuChoi", width: 130 },
+              { title: "Gia hạn (1 lần)", dataIndex: "giaHan", render: (v, r) => (v ? `Có (+${r.soNgayGiaHan || 60}d)` : "Không"), width: 120 },
+              { title: "Hạn trả lời gia hạn", dataIndex: "hanTraLoiGiaHan", width: 140 },
             ]}
           />
         </Modal>

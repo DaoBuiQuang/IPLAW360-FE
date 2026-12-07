@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import dayjs from 'dayjs';
 import { DatePicker } from 'antd';
 import 'dayjs/locale/vi';
+import { computeRefusalBuocXuLy } from '../../utils/applicationProcessHelper';
 const FormalDetermination = ({
     ngayKQThamDinhHinhThuc_DuKien,
     setNgayKQThamDinhHinhThuc_DuKien,
@@ -13,13 +14,13 @@ const FormalDetermination = ({
     setNgayKQThamDinhHinhThuc_DK_SauKN,
     buocXuLy,
     setBuocXuLy,
-    isViewOnly
+    isViewOnly,
+    manageBuocXuLyExternally = false
 }) => {
     const [daDat, setDaDat] = useState(false);
     const [daKNThanhCong, setDaKNThanhCong] = useState(false);
     const [showLichSu, setShowLichSu] = useState(true);
     useEffect(() => {
-
         lichSuThamDinhHT.forEach((item, index) => {
             if (item.hanKhieuNaiCSHTT && !item.showKhieuNaiCSHCTForm) {
                 updateRefusal(index, 'showKhieuNaiCSHCTForm', true);
@@ -30,22 +31,17 @@ const FormalDetermination = ({
             if (item.ketQuaKhieuNaiBKHCN === "ThanhCong" || item.ketQuaKhieuNaiCSHTT === "ThanhCong") {
                 handleKNThanhCong();
             }
-
-            if (item.ngayNhanThongBaoTuChoiTD && !item.ngayNhanQuyetDinhTuChoi && !item.trangThaiBiNhanQuyetDinhTuChoi && !item.ngayTraLoiThongBaoTuChoi) {
-                setBuocXuLy(`Chờ trả lời thông báo từ chối thẩm định hình thức lần: ${item.lanThamDinh}`);
-            }
-
-            if (item.ngayNhanThongBaoTuChoiTD && !item.trangThaiBiNhanQuyetDinhTuChoi && item.ngayTraLoiThongBaoTuChoi) {
-                setBuocXuLy(`Chờ cục phản hồi trả lời thông báo từ chối thẩm định hình thức lần: ${item.lanThamDinh}`);
-            }
-            if ((item.ketQuaKhieuNaiCSHTT === "ThatBai" || !item.ketQuaKhieuNaiCSHTT) && item.ngayKhieuNaiCSHTT) {
-                setBuocXuLy("Chờ kết quả khiếu nại cục sở hữu trí tuệ");
-            }
-            if ((item.ketQuaKhieuNaiBKHCN === "ThatBai" || !item.ketQuaKhieuNaiBKHCN) && item.ngayKhieuNaiBKHCN) {
-                setBuocXuLy("Chờ kết quả khiếu nại bộ khoa học và công nghệ");
-            }
         });
-    }, [lichSuThamDinhHT]);
+
+        if (!manageBuocXuLyExternally && typeof setBuocXuLy === "function") {
+            if (ngayKQThamDinhHinhThuc) {
+                setBuocXuLy("");
+            } else {
+                setBuocXuLy(computeRefusalBuocXuLy(lichSuThamDinhHT, "HinhThuc"));
+            }
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [lichSuThamDinhHT, ngayKQThamDinhHinhThuc, manageBuocXuLyExternally]);
 
     const handleThatBaiure = () => {
         const today = dayjs();
@@ -56,7 +52,7 @@ const FormalDetermination = ({
             {
                 loaiThamDinh: 'HinhThuc',
                 lanThamDinh: prev.length + 1,
-                ngayNhanThongBaoTuChoiTD: today,
+                ngayNhanThongBaoTuChoiTD: today.format('YYYY-MM-DD'),
                 hanTraLoi: hanTraLoi,
                 giaHan: false,
                 ghiChu: ""
@@ -67,6 +63,9 @@ const FormalDetermination = ({
         const today = dayjs().format('YYYY-MM-DD');
         setNgayKQThamDinhHinhThuc(today);
         setDaDat(true);
+        if (!manageBuocXuLyExternally && typeof setBuocXuLy === "function") {
+            setBuocXuLy("");
+        }
     };
     const handleKNThanhCong = () => {
         setDaKNThanhCong(true);
@@ -124,7 +123,9 @@ const FormalDetermination = ({
     };
 
     const deleteRefusal = (index) => {
-        const updated = lichSuThamDinhHT.filter((_, i) => i !== index);
+        const updated = lichSuThamDinhHT
+            .filter((_, i) => i !== index)
+            .map((item, idx) => ({ ...item, lanThamDinh: idx + 1 }));
         setLichSuThamDinhHT(updated);
     };
     const resetKhieuNaiBKHCN = (updateRefusal, index) => {

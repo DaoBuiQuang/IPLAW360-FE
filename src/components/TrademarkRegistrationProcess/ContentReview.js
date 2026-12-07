@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import dayjs from 'dayjs';
 import { DatePicker } from 'antd';
 import 'dayjs/locale/vi';
+import { computeRefusalBuocXuLy } from '../../utils/applicationProcessHelper';
 const ContentReview = ({
     ngayKQThamDinhND_DuKien,
     setNgayKQThamDinhND_DuKien,
@@ -15,6 +16,7 @@ const ContentReview = ({
     setBuocXuLy,
     isViewOnly,
     responseMonths,
+    manageBuocXuLyExternally = false,
 }) => {
     const [daDat, setDaDat] = useState(false);
     const [daKNThanhCong, setDaKNThanhCong] = useState(false);
@@ -31,20 +33,17 @@ const ContentReview = ({
             if (item.ketQuaKhieuNaiBKHCN === "ThanhCong" || item.ketQuaKhieuNaiCSHTT === "ThanhCong") {
                 handleKNThanhCong();
             }
-            if (item.ngayNhanThongBaoTuChoiTD && !item.ngayNhanQuyetDinhTuChoi && !item.trangThaiBiNhanQuyetDinhTuChoi && !item.ngayTraLoiThongBaoTuChoi) {
-                setBuocXuLy(`Chờ trả lời thông báo từ chối thẩm định nội dung lần: ${item.lanThamDinh}`);
-            }
-            if (item.ngayNhanThongBaoTuChoiTD && !item.trangThaiBiNhanQuyetDinhTuChoi && item.ngayTraLoiThongBaoTuChoi) {
-                setBuocXuLy(`Chờ cục phản hồi trả lời thông báo từ chối thẩm định nội dung lần: ${item.lanThamDinh}`);
-            }
-            if ((item.ketQuaKhieuNaiCSHTT === "ThatBai" || !item.ketQuaKhieuNaiCSHTT) && item.ngayKhieuNaiCSHTT) {
-                setBuocXuLy("Chờ kết quả khiếu nại cục sở hữu trí tuệ");
-            }
-            if ((item.ketQuaKhieuNaiBKHCN === "ThatBai" || !item.ketQuaKhieuNaiBKHCN) && item.ngayKhieuNaiBKHCN) {
-                setBuocXuLy("Chờ kết quả khiếu nại bộ khoa học và công nghệ");
-            }
         });
-    }, [lichSuThamDinhND]);
+
+        if (!manageBuocXuLyExternally && typeof setBuocXuLy === "function") {
+            if (ngayKQThamDinhND) {
+                setBuocXuLy("");
+            } else {
+                setBuocXuLy(computeRefusalBuocXuLy(lichSuThamDinhND, "NoiDung"));
+            }
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [lichSuThamDinhND, ngayKQThamDinhND, manageBuocXuLyExternally]);
     const previousResponseMonths = useRef(responseMonths);
     useEffect(() => {
         if (previousResponseMonths.current === responseMonths) return;
@@ -67,7 +66,7 @@ const ContentReview = ({
             {
                 loaiThamDinh: 'NoiDung',
                 lanThamDinh: prev.length + 1,
-                ngayNhanThongBaoTuChoiTD: today,
+                ngayNhanThongBaoTuChoiTD: today.format('YYYY-MM-DD'),
                 hanTraLoi: hanTraLoi,
                 giaHan: false,
                 ghiChu: ""
@@ -79,6 +78,9 @@ const ContentReview = ({
         const today = dayjs().format('YYYY-MM-DD');
         setNgayKQThamDinhND(today);
         setDaDat(true);
+        if (!manageBuocXuLyExternally && typeof setBuocXuLy === "function") {
+            setBuocXuLy("");
+        }
     };
     const handleKNThanhCong = () => {
         setDaKNThanhCong(true);
@@ -129,9 +131,10 @@ const ContentReview = ({
     };
 
     const deleteRefusal = (index) => {
-        const updated = lichSuThamDinhND.filter((_, i) => i !== index);
+        const updated = lichSuThamDinhND
+            .filter((_, i) => i !== index)
+            .map((item, idx) => ({ ...item, lanThamDinh: idx + 1 }));
         setLichSuThamDinhND(updated);
-        setDaDat(true);
     };
     const resetKhieuNaiBKHCN = (updateRefusal, index) => {
         updateRefusal(index, 'showKhieuNaiBKHCNForm', false);

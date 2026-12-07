@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useSelector } from "react-redux";
 import dayjs from 'dayjs';
 import callAPI from "../../utils/api";
 import DonProgress from "../../components/commom/DonProgess.js";
@@ -8,6 +9,7 @@ import 'dayjs/locale/vi';
 import { showSuccess, showError } from "../../components/commom/Notification";
 import { Spin } from "antd";
 function ApplicationDetail() {
+    const role = useSelector((state) => state.auth.role);
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
     const { maDonDangKy } = useParams();
@@ -317,6 +319,15 @@ function ApplicationDetail() {
 
                 <div className="flex justify-center gap-4 mt-4">
                     <button onClick={() => navigate(-1)} className="bg-gray-300 hover:bg-gray-400 px-4 py-2 rounded-lg">Quay lại</button>
+                    {(role === "admin" || role === "staff") && (
+                        <button
+                            type="button"
+                            onClick={() => navigate("/applicationadd", { state: { cloneFromMaDonDangKy: maDonDangKy } })}
+                            className="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg"
+                        >
+                            Sao chép đơn
+                        </button>
+                    )}
                 </div>
                 <div className="mt-4">
                     <ExportWordModal
