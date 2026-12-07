@@ -158,6 +158,7 @@ import GCN_NH_CAM_SDList from "../containers/GCN_NH_CAM_SD/GCN_NH_CAM_SDList.js"
 import Application_SD_GCN_NH_KHList from "../containers/GCN_NH_CAM_SD/Application_SD_GCN_NH_KHList.js";
 import Application_SD_GCN_NH_VNList from "../containers/GCN_NH_VN_SD/Application_SD_GCN_NH_VNList.js";
 import PowerOfAttorneyAdd from "../containers/PowerOfAttorney/PowerOfAttorneyAdd.js";
+import PowerOfAttorneyDetail from "../containers/PowerOfAttorney/PowerOfAttorneyDetail.js";
 import PowerOfAttorneyEdit from "../containers/PowerOfAttorney/PowerOfAttorneyEdit.js";
 import PowerOfAttorneyList from "../containers/PowerOfAttorney/PowerOfAttorneyList.js";
 import Application_VNListReport from "../containers/Report/Application_VNListReport.js";
@@ -482,6 +483,7 @@ const AppRoutes = ({ notification, setNotification }) => {
           <Route path="/power-of-attorneylist" element={<PowerOfAttorneyList></PowerOfAttorneyList>} />
           <Route path="/power-of-attorneyadd" element={<PowerOfAttorneyAdd></PowerOfAttorneyAdd>} />
           <Route path="/power-of-attorneyedit/:id" element={<PowerOfAttorneyEdit></PowerOfAttorneyEdit>} />
+          <Route path="/power-of-attorney/detail/:id" element={<PowerOfAttorneyDetail></PowerOfAttorneyDetail>} />
 
           <Route path="/applicationlist_vn_report" element={<Application_VNListReport></Application_VNListReport>} />
           <Route path="/applicationlist_kh_report" element={<Application_KHListReport></Application_KHListReport>} />

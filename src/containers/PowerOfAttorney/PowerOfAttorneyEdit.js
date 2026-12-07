@@ -130,14 +130,14 @@ function PowerOfAttorneyEdit() {
                     idDoiTac,
                     maQuocGia,
                     soDonGoc,
-                    ngayUyQuyen,
-                    ngayHetHan,
+                    ngayUyQuyen: ngayUyQuyen || null,
+                    ngayHetHan: ngayHetHan || null,
                     linkAnh, // filename
                     ghiChu,
-                    soGUQ,
+                    soGUQ: (soGUQ || "").trim(),
                     loaiGUQ,
-                    nguoiKy,
-                    chucDanh,
+                    nguoiKy: (nguoiKy || "").trim(),
+                    chucDanh: (chucDanh || "").trim(),
                 },
             });
 
@@ -273,7 +273,7 @@ function PowerOfAttorneyEdit() {
                         <DatePicker
                             value={ngayUyQuyen ? dayjs(ngayUyQuyen) : null}
                             onChange={(d) =>
-                                setNgayUyQuyen(d ? d.format("YYYY-MM-DD") : "")
+                                setNgayUyQuyen(d ? d.format("YYYY-MM-DD") : null)
                             }
                             format="DD/MM/YYYY"
                             className="w-full"
@@ -288,7 +288,7 @@ function PowerOfAttorneyEdit() {
                         <DatePicker
                             value={ngayHetHan ? dayjs(ngayHetHan) : null}
                             onChange={(d) =>
-                                setNgayHetHan(d ? d.format("YYYY-MM-DD") : "")
+                                setNgayHetHan(d ? d.format("YYYY-MM-DD") : null)
                             }
                             format="DD/MM/YYYY"
                             className="w-full"
@@ -396,16 +396,43 @@ function PowerOfAttorneyEdit() {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {applications.map((app) => (
-                                        <tr key={app.maDonDangKy}>
-                                            <td className="border px-2 py-1">
-                                                {app.maDonDangKy}
-                                            </td>
-                                            <td className="border px-2 py-1">
-                                                {app.soDon}
-                                            </td>
-                                        </tr>
-                                    ))}
+                                    {applications.map((app) => {
+                                        const appDetailPath = app?.maDonDangKy
+                                            ? String(app.quocGia || "").toUpperCase() === "KH"
+                                                ? `/applicationdetail_kh/${app.maDonDangKy}`
+                                                : `/applicationdetail/${app.maDonDangKy}`
+                                            : null;
+                                        return (
+                                            <tr key={`${app.quocGia || "VN"}-${app.maDonDangKy}`}>
+                                                <td className="border px-2 py-1">
+                                                    {appDetailPath ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => navigate(appDetailPath)}
+                                                            className="text-blue-600 hover:underline font-medium"
+                                                        >
+                                                            {app.maDonDangKy}
+                                                        </button>
+                                                    ) : (
+                                                        app.maDonDangKy
+                                                    )}
+                                                </td>
+                                                <td className="border px-2 py-1">
+                                                    {appDetailPath && app.soDon ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => navigate(appDetailPath)}
+                                                            className="text-blue-600 hover:underline"
+                                                        >
+                                                            {app.soDon}
+                                                        </button>
+                                                    ) : (
+                                                        app.soDon
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
                                 </tbody>
                             </table>
                         )}

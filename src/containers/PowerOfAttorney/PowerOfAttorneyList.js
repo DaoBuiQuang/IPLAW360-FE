@@ -70,6 +70,13 @@ function PowerOfAttorneyList() {
     const option = loaiGUQOptions.find((opt) => Number(opt.value) === Number(value));
     return option ? option.label : "";
   };
+
+  const getOriginAppPath = (info) => {
+    if (!info?.maDonDangKy) return null;
+    return String(info.quocGia || "").toUpperCase() === "KH"
+      ? `/applicationdetail_kh/${info.maDonDangKy}`
+      : `/applicationdetail/${info.maDonDangKy}`;
+  };
   /* ========================================================= */
 
   return (
@@ -165,10 +172,13 @@ function PowerOfAttorneyList() {
         </thead>
 
         <tbody>
-          {list.map((item, index) => (
+          {list.map((item, index) => {
+            const originPath = getOriginAppPath(item.donGocInfo);
+            return (
             <tr
-              className="group hover:bg-gray-100 text-center border-b relative"
+              className="group hover:bg-gray-100 text-center border-b relative cursor-pointer"
               key={item.id}
+              onClick={() => navigate(`/power-of-attorney/detail/${item.id}`)}
             >
               <td className="p-2 text-table">
                 {(pageIndex - 1) * pageSize + index + 1}
@@ -266,21 +276,39 @@ function PowerOfAttorneyList() {
                 )}
               </td>
 
-              <td
-                className="p-2 text-table text-blue-500 cursor-pointer hover:underline"
-                onClick={() => navigate(`/power-of-attorney/detail/${item.id}`)}
-              >
-                {item.soDonGoc || ""}
+              <td className="p-2 text-table">
+                {originPath && item.soDonGoc ? (
+                  <button
+                    type="button"
+                    title="Xem chi tiết đơn đăng ký gốc"
+                    className="text-blue-600 hover:underline font-medium"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      navigate(originPath);
+                    }}
+                  >
+                    {item.soDonGoc}
+                  </button>
+                ) : (
+                  <span>{item.soDonGoc || ""}</span>
+                )}
               </td>
 
               <td className="p-2 text-table">{item.ghiChu || ""}</td>
 
-              <td className="p-2 relative w-[70px]">
+              <td
+                className="p-2 relative w-[70px]"
+                onClick={(e) => e.stopPropagation()}
+              >
                 {(role === "admin" || role === "staff") && (
                   <div className="hidden group-hover:flex gap-2 absolute right-2 top-1/2 -translate-y-1/2 bg-white p-1 rounded shadow-md z-10">
                     <button
+                      type="button"
                       className="px-3 py-1 bg-gray-200 rounded-md hover:bg-gray-300"
-                      onClick={() => navigate(`/power-of-attorneyedit/${item.id}`)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/power-of-attorneyedit/${item.id}`);
+                      }}
                     >
                       📝
                     </button>
@@ -288,7 +316,8 @@ function PowerOfAttorneyList() {
                 )}
               </td>
             </tr>
-          ))}
+            );
+          })}
 
           {list.length === 0 && (
             <tr>

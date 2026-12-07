@@ -23,18 +23,22 @@ const ContentReview_KH = ({
   const [showLichSu, setShowLichSu] = useState(true);
 
   useEffect(() => {
-    (lichSuThamDinhND || []).forEach((item) => {
-      if (item.ngayNhanThongBaoTuChoiTD && !item.ngayTraLoiThongBaoTuChoi) {
-        setBuocXuLy?.(
-          `Chờ trả lời thông báo từ chối tạm thời lần ${item.lanThamDinh || 1}`
-        );
-      } else if (item.ngayNhanThongBaoTuChoiTD && item.ngayTraLoiThongBaoTuChoi) {
-        setBuocXuLy?.(
-          `Đã phản hồi từ chối lần ${item.lanThamDinh || 1} – Chờ kết quả thẩm định lại`
-        );
-      }
-    });
-  }, [lichSuThamDinhND, setBuocXuLy]);
+    if (ngayKQThamDinhND) return;
+    if (!Array.isArray(lichSuThamDinhND) || lichSuThamDinhND.length === 0) return;
+
+    const latest = lichSuThamDinhND[lichSuThamDinhND.length - 1];
+    if (!latest) return;
+
+    if (latest.ngayNhanThongBaoTuChoiTD && !latest.ngayTraLoiThongBaoTuChoi) {
+      setBuocXuLy?.(
+        `Chờ trả lời thông báo từ chối tạm thời lần ${latest.lanThamDinh || lichSuThamDinhND.length}`
+      );
+    } else if (latest.ngayNhanThongBaoTuChoiTD && latest.ngayTraLoiThongBaoTuChoi) {
+      setBuocXuLy?.(
+        `Đã phản hồi từ chối lần ${latest.lanThamDinh || lichSuThamDinhND.length} – Chờ kết quả thẩm định lại`
+      );
+    }
+  }, [lichSuThamDinhND, ngayKQThamDinhND, setBuocXuLy]);
 
   const handleFailure = () => {
     const today = dayjs().format("YYYY-MM-DD");

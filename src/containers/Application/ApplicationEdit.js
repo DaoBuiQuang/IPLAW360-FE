@@ -22,6 +22,11 @@ import FormHoSo from "../../components/commom/FormHoSo.js";
 import DSVuViec from "../../components/VuViecForm/DSVuViec.js";
 import useVietnamTrademarkDeadlines from "../../utils/useVietnamTrademarkDeadlines";
 import useVietnamTrademarkOutcomeDeadlines from "../../utils/useVietnamTrademarkOutcomeDeadlines";
+import {
+    computeVietnamApplicationProgress,
+    sanitizeExaminationHistory,
+    validateExaminationHistory,
+} from "../../utils/applicationProcessHelper";
 function ApplicationEdit() {
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
@@ -221,8 +226,9 @@ function ApplicationEdit() {
     };
 
     useEffect(() => {
+        if (!applicationLoaded) return;
+
         if (soBang) {
-            setTrangThaiDon("Đơn đăng ký hoàn tất");
             setDaChonNgayNopDon(true);
             setDaChonNgayHoanThanhHSTL(true);
             setDaChonNgayCongBoDon(true);
@@ -243,28 +249,14 @@ function ApplicationEdit() {
 
             setDaChonNgayNopDon(true);
             setDaChonNgayHoanThanhHSTL(true);
-            updateTrangThaiDon("Thẩm định hình thức");
         } else {
             setNgayHoanThanhHSTL_DuKien(null);
             setNgayKQThamDinhHinhThuc_DuKien(null);
             setNgayHetHanBang(null);
         }
 
-        // if (ngayHoanThanhHSTL) {
-        //     // if (!ngayKQThamDinhHinhThuc_DuKien) {
-        //     const duKien = dayjs(ngayHoanThanhHSTL).add(1, 'month').format('YYYY-MM-DD');
-        //     setNgayKQThamDinhHinhThuc_DuKien(duKien);
-        //     // }
-        //     setDaChonNgayHoanThanhHSTL(true);
-        //     updateTrangThaiDon("Thẩm định hình thức");
-        // }
-
-        if (ngayKQThamDinhHinhThuc) {
-            updateTrangThaiDon("Công bố đơn");
-        }
         if (ngayCongBo) {
             setDaChonNgayCongBoDon(true);
-            updateTrangThaiDon("Thẩm định nội dung");
         }
 
         if (ngayKQThamDinhND) {
@@ -276,19 +268,31 @@ function ApplicationEdit() {
             (trangThaiTraLoiKQThamDinhND === false && daChonNgayThamDinhNoiDung) || ngayThongBaoCapBang
         ) {
             setDaChonNgayTraLoiThamDinhNoiDung(true);
-            updateTrangThaiDon("Hoàn tất nhận bằng");
         }
 
         if (ngayNhanBang) {
             setDaChonHoanTatThuTucNhapBang(true);
-            updateTrangThaiDon("Gửi bằng cho khách hàng");
         }
 
-        if (ngayGuiBangChoKH) {
-            updateTrangThaiDon("Đơn đăng ký hoàn tất");
-        }
+        const { trangThaiDon: nextTrangThaiDon, buocXuLy: nextBuocXuLy } = computeVietnamApplicationProgress({
+            soBang,
+            ngayGuiBangChoKH,
+            ngayNhanBang,
+            ngayThongBaoCapBang,
+            ngayTraLoiKQThamDinhND,
+            trangThaiTraLoiKQThamDinhND,
+            ngayKQThamDinhND,
+            ngayCongBo,
+            ngayKQThamDinhHinhThuc,
+            ngayNopDon,
+            lichSuThamDinhHT,
+            lichSuThamDinhND,
+        });
+        updateTrangThaiDon(nextTrangThaiDon);
+        setBuocXuLy(nextBuocXuLy);
 
     }, [
+        applicationLoaded,
         soBang,
         ngayNopDon,
         ngayHoanThanhHSTL,
@@ -309,6 +313,8 @@ function ApplicationEdit() {
         hanNopPhiCapBang,
         daChonNgayThamDinhNoiDung,
         trangThaiCapBang,
+        lichSuThamDinhHT,
+        lichSuThamDinhND,
     ]);
 
     const formatOptions = (data, valueKey, labelKey) => {
@@ -347,6 +353,7 @@ function ApplicationEdit() {
                 setLinkAnh(response.nhanHieu.linkAnh);
 
                 setTrangThaiDon(response.trangThaiDon);
+                trangThaiDonRef.current = response.trangThaiDon;
                 setBuocXuLy(response.buocXuLy);
                 setMaSPDVList(response.maSPDVList);
                 setGhiChu(response.ghiChu);
@@ -355,7 +362,7 @@ function ApplicationEdit() {
                 setNgayHoanThanhHSTL(formatDate(response.ngayHoanThanhHoSoTaiLieu));
                 setTrangThaiHoanThanhHSTL(response.trangThaiHoanThienHoSoTaiLieu);
                 setNgayKQThamDinhHinhThuc_DuKien(formatDate(response.ngayKQThamDinhHinhThuc_DuKien));
-                setLichSuThamDinhHT(response.lichSuThamDinhHT)
+                setLichSuThamDinhHT(response.lichSuThamDinhHT || [])
                 setNgayKQThamDinhHinhThuc_DK_SauKN(response.ngayKQThamDinhHinhThuc_DK_SauKN)
 
                 setNgayKQThamDinhHinhThuc(formatDate(response.ngayKQThamDinhHinhThuc));
@@ -365,7 +372,7 @@ function ApplicationEdit() {
                 setNgayKQThamDinhND(formatDate(response.ngayKQThamDinhND));
                 setNgayTraLoiKQThamDinhND_DuKien(formatDate(response.ngayTraLoiKQThamDinhND_DuKien));
                 setNgayTraLoiKQThamDinhND(formatDate(response.ngayTraLoiKQThamDinhND));
-                setLichSuThamDinhND(response.lichSuThamDinhND)
+                setLichSuThamDinhND(response.lichSuThamDinhND || [])
                 setNgayKQThamDinhND_DK_SauKN(response.ngayKQThamDinhND_DK_SauKN);
                 setTrangThaiTraLoiKQThamDinhND(response.trangThaiTraLoiKQThamDinhND);
 
@@ -412,6 +419,17 @@ function ApplicationEdit() {
     };
 
     const handleApplication = async () => {
+        const htValidationErr = validateExaminationHistory(lichSuThamDinhHT, "từ chối thẩm định hình thức");
+        if (htValidationErr) {
+            showError("Thiếu thông tin!", htValidationErr);
+            return;
+        }
+        const ndValidationErr = validateExaminationHistory(lichSuThamDinhND, "từ chối thẩm định nội dung");
+        if (ndValidationErr) {
+            showError("Thiếu thông tin!", ndValidationErr);
+            return;
+        }
+
         try {
             await callAPI({
                 method: "put",
@@ -447,24 +465,24 @@ function ApplicationEdit() {
                     trangThaiHoanThienHoSoTaiLieu: trangThaiHoanThanhHSTL,
                     ngayKQThamDinhHinhThuc_DuKien: ngayKQThamDinhHinhThuc_DuKien || null,
                     ngayKQThamDinhHinhThuc: ngayKQThamDinhHinhThuc || null,
-                    lichSuThamDinhHT: lichSuThamDinhHT,
-                    ngayKQThamDinhHinhThuc_DK_SauKN: ngayKQThamDinhHinhThuc_DK_SauKN,
+                    lichSuThamDinhHT: sanitizeExaminationHistory(lichSuThamDinhHT, "HinhThuc"),
+                    ngayKQThamDinhHinhThuc_DK_SauKN: ngayKQThamDinhHinhThuc_DK_SauKN || null,
                     ngayCongBoDonDuKien: ngayCongBo_DuKien || null,
                     ngayCongBoDon: ngayCongBo || null,
                     ngayKQThamDinhND_DuKien: ngayKQThamDinhND_DuKien || null,
                     ngayKQThamDinhND: ngayKQThamDinhND || null,
-                    lichSuThamDinhND: lichSuThamDinhND,
-                    ngayKQThamDinhND_DK_SauKN: ngayKQThamDinhND_DK_SauKN,
+                    lichSuThamDinhND: sanitizeExaminationHistory(lichSuThamDinhND, "NoiDung"),
+                    ngayKQThamDinhND_DK_SauKN: ngayKQThamDinhND_DK_SauKN || null,
                     trangThaiTraLoiKQThamDinhND: trangThaiTraLoiKQThamDinhND,
                     ngayTraLoiKQThamDinhND_DuKien: ngayTraLoiKQThamDinhND_DuKien || null,
                     ngayTraLoiKQThamDinhND: ngayTraLoiKQThamDinhND || null,
                     ngayThongBaoCapBang: ngayThongBaoCapBang || null,
-                    trangThaiDYTBCapBang: trangThaiCapBang,
+                    trangThaiDYTBCapBang: trangThaiCapBang ?? null,
 
                     hanNopYKien: hanNopYKien || null,
                     ngayNopYKien: ngayNopYKien || null,
                     ngayNhanKQYKien: ngayNhanKQYKien || null,
-                    ketQuaYKien: ketQuaYKien || null,
+                    ketQuaYKien: ketQuaYKien ?? null,
                     hanNopPhiCapBang: hanNopPhiCapBang || null,
 
                     ngayNopPhiCapBang: ngayNopPhiCapBang || null,
@@ -710,6 +728,7 @@ function ApplicationEdit() {
                                     setNgayKQThamDinhHinhThuc_DK_SauKN={setNgayKQThamDinhHinhThuc_DK_SauKN}
                                     buocXuLy={buocXuLy}
                                     setBuocXuLy={setBuocXuLy}
+                                    manageBuocXuLyExternally={true}
                                 />
                             </div>
                         )}
@@ -737,6 +756,7 @@ function ApplicationEdit() {
                                     setNgayKQThamDinhND_DK_SauKN={setNgayKQThamDinhND_DK_SauKN}
                                     buocXuLy={buocXuLy}
                                     setBuocXuLy={setBuocXuLy}
+                                    manageBuocXuLyExternally={true}
                                 />
                             </div>
                         )}
