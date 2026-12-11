@@ -19,6 +19,10 @@ function CustomerDetail() {
     const [sdt, setSdt] = useState("");
     const [ghiChu, setGhiChu] = useState("");
     const [maQuocGia, setMaQuocGia] = useState("");
+    const [loaiKhachHang, setLoaiKhachHang] = useState("");
+    const [maSoThue, setMaSoThue] = useState("");
+    const [maQuocTich, setMaQuocTich] = useState("");
+    const [email, setEmail] = useState("");
     const [maNganhNghe, setMaNganhNghe] = useState("");
     const [trangThai, setTrangThai] = useState("Đang hoạt động");
     const [maKhachHangCu, setMaKhachHangCu] = useState("");
@@ -50,6 +54,10 @@ function CustomerDetail() {
                 setSdt(response.sdt || "");
                 setGhiChu(response.ghiChu || "");
                 setMaQuocGia(response.maQuocGia || "");
+                setLoaiKhachHang(response.loaiKhachHang || "");
+                setMaSoThue(response.maSoThue || "");
+                setMaQuocTich(response.maQuocTich || "");
+                setEmail(response.email || "");
                 setMaNganhNghe(response.maNganhNghe || "");
                 setTrangThai(response.trangThai || "Đang hoạt động");
                 setMaKhachHangCu(response.maKhachHangCu || "");
@@ -142,6 +150,10 @@ function CustomerDetail() {
                         <div><span className="font-medium">{t("nguoilienhe")}:</span> {nguoiLienHe}</div>
                         <div><span className="font-medium">{t("diaChi")}:</span> {diaChi}</div>
                         <div><span className="font-medium">{t("sdt")}:</span> {sdt}</div>
+                        {email && <div><span className="font-medium">Email:</span> {email}</div>}
+                        {loaiKhachHang && <div><span className="font-medium">Loại KH:</span> {loaiKhachHang === "CA_NHAN" ? "Cá nhân" : "Tổ chức"}</div>}
+                        {maSoThue && <div><span className="font-medium">Mã số thuế:</span> {maSoThue}</div>}
+                        {maQuocTich && <div><span className="font-medium">Quốc tịch:</span> {maQuocTich}</div>}
                         <div><span className="font-medium">{t("trangThai")}:</span> {trangThai}</div>
                         <div><span className="font-medium">{t("moTa")}:</span> {moTa}</div>
                         <div><span className="font-medium">{t("ghiChu")}:</span> {ghiChu}</div>

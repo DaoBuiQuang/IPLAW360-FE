@@ -8,6 +8,8 @@ const AnnouncementOfApplication = ({
     setNgayCongBo_DuKien,
     ngayCongBo,
     setNgayCongBo,
+    soCongBaoDon,
+    setSoCongBaoDon,
     isViewOnly,
 }) => {
     return (
@@ -48,6 +50,19 @@ const AnnouncementOfApplication = ({
                         disabled={isViewOnly}
                     />
                 </div>
+                {typeof setSoCongBaoDon === "function" && (
+                    <div>
+                        <label className="block text-gray-700 text-left">Số tập Công báo A</label>
+                        <input
+                            type="text"
+                            value={soCongBaoDon || ""}
+                            onChange={(e) => setSoCongBaoDon(e.target.value)}
+                            placeholder="VD: 465A"
+                            disabled={isViewOnly}
+                            className="w-full p-2 mt-1 border rounded-lg text-input h-9"
+                        />
+                    </div>
+                )}
             </div>
         </div>
     );

@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import React, { useState, useEffect } from "react";
 import callAPI from "../../utils/api";
+import { resolveFileUrl } from "../../utils/fileUrlHelper";
 import { useSelector } from 'react-redux';
 import { Modal, Pagination, Spin } from "antd";
 
@@ -134,7 +135,7 @@ function BrandList() {
                                     <td className="p-2 text-table">
                                         {brand.linkAnh ? (
                                             <img
-                                                src={brand.linkAnh}
+                                                src={resolveFileUrl(brand.linkAnh)}
                                                 alt="Brand"
                                                 loading="lazy"
                                                 className="w-16 h-16 object-contain mx-auto"

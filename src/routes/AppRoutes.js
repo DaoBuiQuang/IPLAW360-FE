@@ -42,6 +42,13 @@ import ApplicationList from "../containers/Application/ApplicationList";
 import ApplicationAdd from "../containers/Application/ApplicationAdd";
 import ApplicationEdit from "../containers/Application/ApplicationEdit";
 import ApplicationDetail from "../containers/Application/ApplicationDetail";
+import ImportOverviewPage from "../containers/AutoFillImport/pages/ImportOverviewPage";
+import ImportUploadPage from "../containers/AutoFillImport/pages/ImportUploadPage";
+import ImportBatchProcessPage from "../containers/AutoFillImport/pages/ImportBatchProcessPage";
+import ImportQueuePage from "../containers/AutoFillImport/pages/ImportQueuePage";
+import ImportHistoryPage from "../containers/AutoFillImport/pages/ImportHistoryPage";
+import ImportErrorReportPage from "../containers/AutoFillImport/pages/ImportErrorReportPage";
+import DaiDienSHTTList from "../containers/DaiDienSHTT/DaiDienSHTTList";
 import BrandList from "../containers/Brand/BrandList";
 import BrandAdd from "../containers/Brand/BrandAdd";
 import BrandEdit from "../containers/Brand/BrandEdit";
@@ -314,6 +321,15 @@ const AppRoutes = ({ notification, setNotification }) => {
           <Route path="/applicationtypeadd" element={<ApplicationTypeAdd></ApplicationTypeAdd>} />
           <Route path="/applicationtypeedit/:maLoaiDon" element={<ApplicationTypeEdit></ApplicationTypeEdit>} />
           <Route path="/applicationtypedetail/:maLoaiDon" element={<ApplicationTypeDetail></ApplicationTypeDetail>} />
+
+          <Route path="/autofill-import-vn" element={<Navigate to="/vn/import/overview" replace />} />
+          <Route path="/vn/import/overview" element={<ImportOverviewPage />} />
+          <Route path="/vn/import/upload/:typeCode" element={<ImportUploadPage />} />
+          <Route path="/vn/import/batch/:batchId/:stage" element={<ImportBatchProcessPage />} />
+          <Route path="/vn/import/queue/:tab" element={<ImportQueuePage />} />
+          <Route path="/vn/import/history" element={<ImportHistoryPage />} />
+          <Route path="/vn/import/errors" element={<ImportErrorReportPage />} />
+          <Route path="/dai-dien-shtt-list" element={<DaiDienSHTTList />} />
 
           <Route path="/applicationlist" element={<ApplicationList></ApplicationList>} />
           <Route path="/applicationadd/:maHoSoVuViec" element={<ApplicationAdd></ApplicationAdd>} />

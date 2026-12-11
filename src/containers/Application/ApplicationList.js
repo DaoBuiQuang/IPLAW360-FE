@@ -1,6 +1,7 @@
 import { useNavigate, useNavigationType, useLocation } from "react-router-dom";
 import React, { useState, useEffect } from "react";
 import callAPI from "../../utils/api";
+import { isDisplayableImage, resolveFileUrl } from "../../utils/fileUrlHelper";
 import Select from "react-select";
 import { exportToExcel } from "../../components/ExportFile/ExportExcel";
 import FieldSelector from "../../components/FieldSelector";
@@ -1465,10 +1466,9 @@ function ApplicationList() {
                       if (col.key === "linkAnh") {
                         return (
                           <td key={col.key} className={commonClass}>
-                            {typeof content === "string" &&
-                              content.startsWith("data:image/") ? (
+                            {isDisplayableImage(content) ? (
                               <img
-                                src={content}
+                                src={resolveFileUrl(content)}
                                 alt="Ảnh"
                                 className="mx-auto max-h-20 rounded shadow-sm object-contain"
                               />

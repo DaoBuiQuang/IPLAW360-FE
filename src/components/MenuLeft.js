@@ -4,7 +4,7 @@ import {
   PieChart, Users, Briefcase, Handshake, Globe, UserCheck,
   FileText, Settings, Tag, ShoppingCart, LayoutDashboard,
   Key, User, ChevronDown, ChevronUp, DollarSign, Search, FileSignature, BarChart3, Stamp, Timer, Calendar,
-  FolderKanban, Shield, ClipboardCheck
+  FolderKanban, Shield, ClipboardCheck, UploadCloud, Building2, Clock, XCircle, AlertCircle, BarChart3 as HistoryBarIcon
 } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
@@ -20,6 +20,7 @@ function MenuLeft() {
   const isTrainee = isTraineeRole(role);
   const isAdmin = isAdminRole(role);
   const [traineePendingCount, setTraineePendingCount] = useState(0);
+  const [daiDienIncompleteCount, setDaiDienIncompleteCount] = useState(0);
   const { t } = useTranslation();
 
   // ✅ Dùng Redux thay cho useState
@@ -30,12 +31,31 @@ function MenuLeft() {
   }, [dispatch, timesheetOnly]);
 
   useEffect(() => {
+    if (!timesheetOnly && location.pathname.startsWith("/vn/import")) {
+      dispatch(
+        openPath({
+          path: [
+            { parent: "root", key: "vietnam" },
+            { parent: "vietnam", key: "quanlynhaplieu_vn" },
+          ],
+        })
+      );
+    }
+  }, [dispatch, location.pathname, timesheetOnly]);
+
+  useEffect(() => {
     if (!isAdmin) return;
     let active = true;
     const fetchPending = async () => {
       try {
         const res = await callAPI({ method: "get", endpoint: "/trainee-requests/pending-count" });
         if (active) setTraineePendingCount(Number(res?.pendingCount || 0));
+      } catch {
+        // Im lặng nếu BE chưa sẵn sàng
+      }
+      try {
+        const ddRes = await callAPI({ method: "get", endpoint: "/dai-dien-shtt/incomplete-summary" });
+        if (active) setDaiDienIncompleteCount(Number(ddRes?.totalIncomplete || 0));
       } catch {
         // Im lặng nếu BE chưa sẵn sàng
       }
@@ -99,15 +119,19 @@ function MenuLeft() {
     location.pathname.startsWith("/affidavit");
 
   // ✅ Duy nhất 1 renderMenuGroup dùng Redux openMenu + setOpenAtLevel
-  const renderMenuGroup = (parentKey, key, title, iconRenderer, children) => {
+  const renderMenuGroup = (parentKey, key, title, iconRenderer, children, options = {}) => {
     if (timesheetOnly && parentKey === "root" && key !== "timesheet") return null;
     const isOpen = openMenu[parentKey] === key;
+    const defaultClosed = "hover:border hover:border-[#009999] hover:text-[#009999]";
+    const defaultOpen = "border border-[#009999] text-[#009999]";
+    const btnCls = isOpen
+      ? (options.openButtonClass || defaultOpen)
+      : (options.buttonClass || defaultClosed);
     return (
       <li>
         <button
           onClick={() => dispatch(setOpenAtLevel({ parent: parentKey, key }))}
-          className={`flex items-center justify-between p-2 rounded-lg w-full transition 
-            ${isOpen ? "border border-[#009999] text-[#009999]" : "hover:border hover:border-[#009999] hover:text-[#009999]"}`}
+          className={`flex items-center justify-between p-2 rounded-lg w-full transition ${btnCls}`}
         >
           <div className="flex items-center space-x-2">
             {iconRenderer?.(isOpen)}
@@ -239,6 +263,76 @@ function MenuLeft() {
               style={{ borderRadius: 2 }}
             />,
             <>
+              {!isTrainee &&
+                renderMenuGroup(
+                  "vietnam",
+                  "quanlynhaplieu_vn",
+                  "Quản lý nhập liệu",
+                  () => <UploadCloud size={16} color="#ea580c" />,
+                  <>
+                    <li>
+                      <NavLink to="/vn/import/overview" className={navLinkClass}>
+                        <LayoutDashboard size={14} />
+                        <span className="text-left w-full">Tổng quan</span>
+                      </NavLink>
+                    </li>
+                    <li>
+                      <NavLink to="/vn/import/upload/IMP-01" className={navLinkClass}>
+                        <FileText size={14} />
+                        <span className="text-left w-full">Import Công báo A</span>
+                      </NavLink>
+                    </li>
+                    <li>
+                      <NavLink to="/vn/import/upload/IMP-02" className={navLinkClass}>
+                        <FileText size={14} />
+                        <span className="text-left w-full">Import Công báo B</span>
+                      </NavLink>
+                    </li>
+                    <li>
+                      <NavLink to="/vn/import/upload/IMP-03" className={navLinkClass}>
+                        <FileSignature size={14} />
+                        <span className="text-left w-full">Import công văn / thông báo</span>
+                      </NavLink>
+                    </li>
+                    <li>
+                      <NavLink to="/vn/import/upload/IMP-04" className={navLinkClass}>
+                        <ClipboardCheck size={14} />
+                        <span className="text-left w-full">Import đơn nhãn hiệu cũ</span>
+                      </NavLink>
+                    </li>
+                    <li>
+                      <NavLink to="/vn/import/queue/pending" className={navLinkClass}>
+                        <Clock size={14} />
+                        <span className="text-left w-full">Chờ phê duyệt</span>
+                      </NavLink>
+                    </li>
+                    <li>
+                      <NavLink to="/vn/import/queue/rejected" className={navLinkClass}>
+                        <XCircle size={14} />
+                        <span className="text-left w-full">Bị từ chối</span>
+                      </NavLink>
+                    </li>
+                    <li>
+                      <NavLink to="/vn/import/history" className={navLinkClass}>
+                        <HistoryBarIcon size={14} />
+                        <span className="text-left w-full">Lịch sử Import</span>
+                      </NavLink>
+                    </li>
+                    <li>
+                      <NavLink to="/vn/import/errors" className={navLinkClass}>
+                        <AlertCircle size={14} />
+                        <span className="text-left w-full">Báo cáo lỗi</span>
+                      </NavLink>
+                    </li>
+                  </>,
+                  {
+                    buttonClass:
+                      "text-orange-600 bg-orange-50/70 border border-orange-200 hover:border-orange-500 hover:bg-orange-100/70 font-bold",
+                    openButtonClass:
+                      "border border-orange-500 bg-orange-50 text-orange-700 font-bold",
+                  }
+                )}
+
               {renderMenuGroup(
                 "vietnam",
                 "nhanhieu",
@@ -648,6 +742,17 @@ function MenuLeft() {
                 <NavLink to="/partnerlist" className={navLinkClass}>
                   <Handshake size={14} />
                   <span className="text-left w-full">{t("doiTac")}</span>
+                </NavLink>
+              </li>
+              <li>
+                <NavLink to="/dai-dien-shtt-list" className={navLinkClass}>
+                  <Building2 size={14} />
+                  <span className="text-left w-full">Đại diện SHCN</span>
+                  {isAdmin && daiDienIncompleteCount > 0 && (
+                    <span className="ml-auto px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500 text-white">
+                      {daiDienIncompleteCount}
+                    </span>
+                  )}
                 </NavLink>
               </li>
               <li>

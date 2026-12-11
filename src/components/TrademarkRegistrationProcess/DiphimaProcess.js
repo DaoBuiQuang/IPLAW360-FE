@@ -24,7 +24,9 @@ const DiphimaProcess = ({
     ketQuaYKien,
     setKetQuaYKien,
     hanNopPhiCapBang,
-    setHanNopPhiCapBang
+    setHanNopPhiCapBang,
+    soThongBaoCapBang,
+    setSoThongBaoCapBang,
 }) => {
     useEffect(() => {
         console.log("Trạng thái cấp bằng:", trangThaiCapBang)
@@ -60,6 +62,19 @@ const DiphimaProcess = ({
                         className="mt-1 w-full"
                     />
                 </div>
+                {typeof setSoThongBaoCapBang === "function" && (
+                    <div>
+                        <label className="block text-gray-700 text-left">Số thông báo dự định cấp bằng</label>
+                        <input
+                            type="text"
+                            value={soThongBaoCapBang || ""}
+                            onChange={(e) => setSoThongBaoCapBang(e.target.value)}
+                            placeholder="Nhập số thông báo dự định cấp bằng"
+                            disabled={isViewOnly}
+                            className="w-full p-2 mt-1 border rounded-lg text-input h-9"
+                        />
+                    </div>
+                )}
 
                 {/* Chọn trạng thái cấp bằng */}
                 {showOptions && (

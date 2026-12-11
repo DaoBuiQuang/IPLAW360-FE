@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import callAPI from "../../utils/api.js";
+import { resolveFileUrl } from "../../utils/fileUrlHelper";
 import DonProgress_KH from "../../components/commom/DonProgress_KH.js";
 import ECertPreviewModal_KH, { resolveECertFileUrl } from "../../components/commom/ECertPreviewModal_KH.js";
 import {
@@ -610,7 +611,7 @@ function ApplicationDetail_KH() {
                   <div className="flex justify-center items-center">
                     {linkAnh ? (
                       <img
-                        src={linkAnh}
+                        src={resolveFileUrl(linkAnh)}
                         alt="Ảnh nhãn hiệu"
                         className="h-40 border rounded-md shadow-sm"
                       />
