@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
 import callAPI from "../../utils/api.js";
+import { resolveFileUrl } from "../../utils/fileUrlHelper";
 import "dayjs/locale/vi";
 import { showSuccess, showError } from "../../components/commom/Notification.js";
 import { Spin } from "antd";
@@ -219,7 +220,7 @@ function Application_TD_NH_KHAdd() {
                                     <div className="flex justify-center items-center">
                                         {linkAnh ? (
                                             <img
-                                                src={linkAnh}
+                                                src={resolveFileUrl(linkAnh)}
                                                 alt="Ảnh nhãn hiệu"
                                                 className="h-36 border rounded-md shadow-sm object-contain"
                                             />

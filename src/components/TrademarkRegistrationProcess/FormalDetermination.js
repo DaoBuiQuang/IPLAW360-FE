@@ -3,6 +3,7 @@ import dayjs from 'dayjs';
 import { DatePicker } from 'antd';
 import 'dayjs/locale/vi';
 import { computeRefusalBuocXuLy } from '../../utils/applicationProcessHelper';
+import { uploadFileToCategory, downloadProtectedFile } from '../../utils/fileUrlHelper';
 const FormalDetermination = ({
     ngayKQThamDinhHinhThuc_DuKien,
     setNgayKQThamDinhHinhThuc_DuKien,
@@ -12,6 +13,8 @@ const FormalDetermination = ({
     setLichSuThamDinhHT,
     ngayKQThamDinhHinhThuc_DK_SauKN,
     setNgayKQThamDinhHinhThuc_DK_SauKN,
+    soQuyetDinhChapNhanHopLe,
+    setSoQuyetDinhChapNhanHopLe,
     buocXuLy,
     setBuocXuLy,
     isViewOnly,
@@ -205,6 +208,19 @@ const FormalDetermination = ({
                                 disabled={isViewOnly}
                             />
                         </div>
+                        {typeof setSoQuyetDinhChapNhanHopLe === "function" && (
+                            <div>
+                                <label className="block text-gray-700 text-left">Số QĐ chấp nhận hợp lệ</label>
+                                <input
+                                    type="text"
+                                    value={soQuyetDinhChapNhanHopLe || ""}
+                                    onChange={(e) => setSoQuyetDinhChapNhanHopLe(e.target.value)}
+                                    placeholder="VD: 12345/QĐ-SHTT"
+                                    className="w-full p-2 mt-1 border rounded-lg text-input h-9"
+                                    disabled={isViewOnly}
+                                />
+                            </div>
+                        )}
                     </>
                 )}
             </div>
@@ -303,6 +319,61 @@ const FormalDetermination = ({
                                             disabled={isViewOnly}
                                             className="w-full p-2 mt-1 border rounded-md text-input"
                                         />
+                                    </div>
+                                    <div className="md:col-span-3">
+                                        <label className="block text-gray-600 text-left">Số công văn</label>
+                                        <input
+                                            type="text"
+                                            placeholder="VD: 1234/SHTT-NH"
+                                            value={refusal.soCongVan || ''}
+                                            onChange={(e) => updateRefusal(index, 'soCongVan', e.target.value)}
+                                            disabled={isViewOnly}
+                                            className="w-full p-2 mt-1 border rounded-md text-input"
+                                        />
+                                    </div>
+                                    <div className="md:col-span-3">
+                                        <label className="block text-gray-600 text-left">Ngày công văn</label>
+                                        <DatePicker
+                                            value={refusal.ngayCongVan ? dayjs(refusal.ngayCongVan) : null}
+                                            onChange={(date) =>
+                                                updateRefusal(index, 'ngayCongVan', dayjs.isDayjs(date) && date.isValid() ? date.format("YYYY-MM-DD") : null)
+                                            }
+                                            format="DD/MM/YYYY"
+                                            placeholder="Ngày công văn"
+                                            disabled={isViewOnly}
+                                            className="mt-1 w-full"
+                                        />
+                                    </div>
+                                    <div className="md:col-span-4">
+                                        <label className="block text-gray-600 text-left">File công văn (PDF/Ảnh)</label>
+                                        <div className="flex items-center gap-2 mt-1">
+                                            {!isViewOnly && (
+                                                <input
+                                                    type="file"
+                                                    accept=".pdf,image/*,.doc,.docx"
+                                                    className="text-xs w-full"
+                                                    onChange={async (e) => {
+                                                        const f = e.target.files?.[0];
+                                                        if (!f) return;
+                                                        try {
+                                                            const up = await uploadFileToCategory(f, "congvan");
+                                                            if (up?.fileName) updateRefusal(index, 'duongDanFile', up.fileName);
+                                                        } catch {
+                                                            // Bỏ qua nếu upload thất bại
+                                                        }
+                                                    }}
+                                                />
+                                            )}
+                                            {refusal.duongDanFile && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => downloadProtectedFile(refusal.duongDanFile, `CongVan_HT_${index + 1}`)}
+                                                    className="px-2 py-1 text-xs rounded bg-teal-600 text-white whitespace-nowrap"
+                                                >
+                                                    Tải công văn
+                                                </button>
+                                            )}
+                                        </div>
                                     </div>
                                     {!isViewOnly && refusal.ngayNhanThongBaoTuChoiTD && (
                                         <>

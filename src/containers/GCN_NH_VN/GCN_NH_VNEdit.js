@@ -49,6 +49,19 @@ function GCN_NH_VNEdit() {
     const [tinhTrangPhapLy, setTinhTrangPhapLy] = useState("CON_HIEU_LUC");
     const [laBangChiDinhNghiepVu, setLaBangChiDinhNghiepVu] = useState(false);
     const [staffList, setStaffList] = useState([]);
+    const [daiDienList, setDaiDienList] = useState([]);
+    const [idDaiDienSHTT, setIdDaiDienSHTT] = useState(null);
+    const [daiDienSHTT, setDaiDienSHTT] = useState("");
+    const [soCongBao, setSoCongBao] = useState("");
+    const [ngayCongBo, setNgayCongBo] = useState(null);
+    const [ngayQuyetDinhCapBang, setNgayQuyetDinhCapBang] = useState(null);
+    const [kenhNopDon, setKenhNopDon] = useState("QUOC_GIA");
+    const [soDangKyQuocTe, setSoDangKyQuocTe] = useState("");
+    const [loaiNhanHieu, setLoaiNhanHieu] = useState("THONG_THUONG");
+    const [moTaNhanHieu, setMoTaNhanHieu] = useState("");
+    const [tuyenBoLoaiTruBaoHo, setTuyenBoLoaiTruBaoHo] = useState("");
+    const [maPhanLoaiVienna, setMaPhanLoaiVienna] = useState("");
+    const [thongTinQuyenUuTien, setThongTinQuyenUuTien] = useState("");
     const statusOptions = [
         { value: "1", label: "Chưa xử lý" },
         { value: "2", label: "Đang xử lý gia hạn" },
@@ -97,6 +110,18 @@ function GCN_NH_VNEdit() {
                 setMaNguoiTiepNhan(item.maNguoiTiepNhan || null);
                 setTinhTrangPhapLy(item.tinhTrangPhapLy || "CON_HIEU_LUC");
                 setLaBangChiDinhNghiepVu(Boolean(item.laBangChiDinhNghiepVu));
+                setIdDaiDienSHTT(item.idDaiDienSHTT || item.daiDienSHTTInfo?.id || null);
+                setDaiDienSHTT(item.daiDienSHTT || "");
+                setSoCongBao(item.soCongBao || "");
+                setNgayCongBo(item.ngayCongBo || null);
+                setNgayQuyetDinhCapBang(item.ngayQuyetDinhCapBang || null);
+                setKenhNopDon(item.kenhNopDon || "QUOC_GIA");
+                setSoDangKyQuocTe(item.soDangKyQuocTe || "");
+                setLoaiNhanHieu(item.loaiNhanHieu || "THONG_THUONG");
+                setMoTaNhanHieu(item.moTaNhanHieu || "");
+                setTuyenBoLoaiTruBaoHo(item.tuyenBoLoaiTruBaoHo || "");
+                setMaPhanLoaiVienna(item.maPhanLoaiVienna || "");
+                setThongTinQuyenUuTien(item.thongTinQuyenUuTien || "");
             }
         } catch (error) {
             console.error("❌ Lỗi khi lấy chi tiết GCN_NH:", error);
@@ -174,6 +199,18 @@ function GCN_NH_VNEdit() {
                 maNguoiTiepNhan: maNguoiTiepNhan || null,
                 tinhTrangPhapLy: tinhTrangPhapLy || "CON_HIEU_LUC",
                 laBangChiDinhNghiepVu: Boolean(laBangChiDinhNghiepVu),
+                idDaiDienSHTT: idDaiDienSHTT || null,
+                daiDienSHTT: daiDienSHTT || null,
+                soCongBao: soCongBao || null,
+                ngayCongBo: ngayCongBo || null,
+                ngayQuyetDinhCapBang: ngayQuyetDinhCapBang || null,
+                kenhNopDon: kenhNopDon || "QUOC_GIA",
+                soDangKyQuocTe: soDangKyQuocTe || null,
+                loaiNhanHieu: loaiNhanHieu || null,
+                moTaNhanHieu: moTaNhanHieu || null,
+                tuyenBoLoaiTruBaoHo: tuyenBoLoaiTruBaoHo || null,
+                maPhanLoaiVienna: maPhanLoaiVienna || null,
+                thongTinQuyenUuTien: thongTinQuyenUuTien || null,
             };
 
             await callAPI({
@@ -248,12 +285,22 @@ function GCN_NH_VNEdit() {
         }
     };
 
+    const fetchDaiDien = async () => {
+        try {
+            const res = await callAPI({ method: "post", endpoint: "/dai-dien-shtt/shortlist", data: { maQuocGia: "VN" } });
+            setDaiDienList(Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : []);
+        } catch {
+            setDaiDienList([]);
+        }
+    };
+
     useEffect(() => {
         fetchPartners();
         fetchCustomers();
         fetchItems();
         fetchBrands();
         fetchStaff();
+        fetchDaiDien();
     }, []);
 
     const handleMaKhachHangChange = (selectedOption) => {
@@ -478,6 +525,122 @@ function GCN_NH_VNEdit() {
                             onChange={(e) => setMauSac(e.target.value)}
                             placeholder="Nhập màu sắc nhãn hiệu"
                             className="w-full p-2 mt-1 border rounded-lg text-input h-10"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Đại diện SHCN</label>
+                        <Select
+                            options={daiDienList.map((d) => ({ value: d.id, label: d.tenDaiDien }))}
+                            value={daiDienList.map((d) => ({ value: d.id, label: d.tenDaiDien })).find((o) => o.value === idDaiDienSHTT) || null}
+                            onChange={(opt) => {
+                                setIdDaiDienSHTT(opt?.value || null);
+                                setDaiDienSHTT(opt?.label || "");
+                            }}
+                            placeholder="Chọn đại diện SHCN"
+                            className="w-full mt-1 rounded-lg text-left"
+                            isClearable
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Số tập Công báo B</label>
+                        <input
+                            type="text"
+                            value={soCongBao}
+                            onChange={(e) => setSoCongBao(e.target.value)}
+                            placeholder="VD: 465B"
+                            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Ngày công bố văn bằng</label>
+                        <DatePicker
+                            value={ngayCongBo ? dayjs(ngayCongBo) : null}
+                            onChange={(date) => setNgayCongBo(date && date.isValid() ? date.format("YYYY-MM-DD") : null)}
+                            format="DD/MM/YYYY"
+                            placeholder="Chọn ngày công bố"
+                            className="mt-1 w-full"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Ngày QĐ cấp bằng</label>
+                        <DatePicker
+                            value={ngayQuyetDinhCapBang ? dayjs(ngayQuyetDinhCapBang) : null}
+                            onChange={(date) => setNgayQuyetDinhCapBang(date && date.isValid() ? date.format("YYYY-MM-DD") : null)}
+                            format="DD/MM/YYYY"
+                            placeholder="Chọn ngày QĐ cấp bằng"
+                            className="mt-1 w-full"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Kênh nộp đơn</label>
+                        <select
+                            value={kenhNopDon}
+                            onChange={(e) => setKenhNopDon(e.target.value)}
+                            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
+                        >
+                            <option value="QUOC_GIA">Quốc gia (VN)</option>
+                            <option value="MADRID">Quốc tế (Madrid)</option>
+                        </select>
+                    </div>
+                    {kenhNopDon === "MADRID" && (
+                        <div>
+                            <label className="block text-gray-700 text-left">Số ĐKQT Madrid</label>
+                            <input
+                                type="text"
+                                value={soDangKyQuocTe}
+                                onChange={(e) => setSoDangKyQuocTe(e.target.value)}
+                                className="w-full p-2 mt-1 border rounded-lg text-input h-10"
+                            />
+                        </div>
+                    )}
+                    <div>
+                        <label className="block text-gray-700 text-left">Loại nhãn hiệu</label>
+                        <input
+                            type="text"
+                            value={loaiNhanHieu}
+                            onChange={(e) => setLoaiNhanHieu(e.target.value)}
+                            placeholder="THONG_THUONG / TAP_THE..."
+                            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Phân loại hình Vienna (531)</label>
+                        <input
+                            type="text"
+                            value={maPhanLoaiVienna}
+                            onChange={(e) => setMaPhanLoaiVienna(e.target.value)}
+                            placeholder="VD: 26.01.01"
+                            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Yếu tố loại trừ bảo hộ</label>
+                        <input
+                            type="text"
+                            value={tuyenBoLoaiTruBaoHo}
+                            onChange={(e) => setTuyenBoLoaiTruBaoHo(e.target.value)}
+                            placeholder="Disclaimer (nếu có)"
+                            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Thông tin quyền ưu tiên</label>
+                        <input
+                            type="text"
+                            value={thongTinQuyenUuTien}
+                            onChange={(e) => setThongTinQuyenUuTien(e.target.value)}
+                            placeholder="Số đơn / ngày / nước ưu tiên"
+                            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
+                        />
+                    </div>
+                    <div className="col-span-2">
+                        <label className="block text-gray-700 text-left">Mô tả nhãn hiệu</label>
+                        <textarea
+                            rows={2}
+                            value={moTaNhanHieu}
+                            onChange={(e) => setMoTaNhanHieu(e.target.value)}
+                            placeholder="Mô tả đặc điểm nhãn hiệu trên văn bằng"
+                            className="w-full p-2 mt-1 border rounded-lg text-input"
                         />
                     </div>
                     <div>

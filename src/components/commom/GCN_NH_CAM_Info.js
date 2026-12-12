@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { resolveFileUrl } from "../../utils/fileUrlHelper";
 import dayjs from "dayjs";
 import {
   getGcnCamStatusLabel,
@@ -84,7 +85,7 @@ function GCN_NH_CAM_Info({ data }) {
           <div className="text-center">
             <p className="font-semibold text-gray-700 mb-2">Mẫu nhãn hiệu</p>
             <img
-              src={data.linkAnh}
+              src={resolveFileUrl(data.linkAnh)}
               alt="Logo nhãn hiệu"
               className="max-h-56 rounded-lg border shadow-md"
             />
@@ -100,7 +101,7 @@ function GCN_NH_CAM_Info({ data }) {
             </p>
             {(data.anhBang || data.linkScan) && (
               <img
-                src={data.anhBang || data.linkScan}
+                src={resolveFileUrl(data.anhBang || data.linkScan)}
                 alt="Ảnh bằng GCN"
                 onClick={() => setECertOpen(true)}
                 className="max-h-48 rounded-lg border shadow-md cursor-pointer hover:opacity-90 transition mb-2"

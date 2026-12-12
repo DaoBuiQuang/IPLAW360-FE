@@ -20,6 +20,33 @@ const templates = [
   { label: "[Eng} Form dịch VBBH", value: "/template/[Eng} Form dịch VBBH.docx" },
 ];
 
+const BASE64_IMAGE_REGEX = /^data:image\/(png|jpe?g|gif|webp|bmp);base64,([A-Za-z0-9+/=\s]+)$/i;
+
+/**
+ * Xác thực chuỗi ảnh base64 và chuyển đổi sang Uint8Array an toàn.
+ */
+function parseValidBase64Image(rawValue) {
+  const invalid = { isValid: false, dataUrl: "", byteArray: null };
+  if (typeof rawValue !== "string") return invalid;
+
+  const trimmed = rawValue.trim();
+  const match = BASE64_IMAGE_REGEX.exec(trimmed);
+  if (!match) return invalid;
+
+  try {
+    const cleanedBase64 = match[2].replace(/\s+/g, "");
+    const byteCharacters = atob(cleanedBase64);
+    const byteArray = new Uint8Array(byteCharacters.length);
+    for (let i = 0; i < byteCharacters.length; i++) {
+      byteArray[i] = byteCharacters.charCodeAt(i);
+    }
+    if (byteArray.length === 0) return invalid;
+    return { isValid: true, dataUrl: trimmed, byteArray };
+  } catch {
+    return invalid;
+  }
+}
+
 function ExportWordModal({ data, fileName = "export", open, onClose }) {
   const [selectedTemplate, setSelectedTemplate] = useState(templates[0].value);
   const [customFile, setCustomFile] = useState(null);
@@ -67,41 +94,95 @@ function ExportWordModal({ data, fileName = "export", open, onClose }) {
       }
 
       const zip = new PizZip(arrayBuffer);
+      const parsedImage = parseValidBase64Image(data?.image);
+      const renderData = {
+        ...(data || {}),
+        image: parsedImage.isValid ? parsedImage.dataUrl : "",
+        tenNhanHieuFallback: parsedImage.isValid ? "" : (data?.tenNhanHieu || ""),
+      };
 
       const imageModule = new ImageModule({
+        centered: false,
         getImage(tagValue) {
-          const base64Data = tagValue.split(',')[1];
-          const byteCharacters = atob(base64Data);
-          const byteNumbers = Array.from(byteCharacters, c => c.charCodeAt(0));
-          const byteArray = new Uint8Array(byteNumbers);
-          return Promise.resolve(byteArray);
+          if (tagValue === parsedImage.dataUrl && parsedImage.byteArray) {
+            return Promise.resolve(parsedImage.byteArray);
+          }
+          const fallbackParsed = parseValidBase64Image(tagValue);
+          if (!fallbackParsed.isValid) {
+            return Promise.reject(new Error("Dữ liệu ảnh nhãn hiệu không hợp lệ."));
+          }
+          return Promise.resolve(fallbackParsed.byteArray);
         },
 
         getSize(imgData, tagValue) {
           return new Promise((resolve) => {
             const img = new Image();
+            const cleanup = () => {
+              img.onload = null;
+              img.onerror = null;
+            };
             img.onload = () => {
-              const fixedWidth = 150; // chiều ngang cố định
-              const ratio = img.height / img.width;
-              const fixedHeight = fixedWidth * ratio; // giữ đúng tỷ lệ
-              resolve([fixedWidth, fixedHeight]);
+              const naturalWidth = img.width;
+              const naturalHeight = img.height;
+              cleanup();
+              if (!naturalWidth || !naturalHeight) {
+                resolve([150, 60]);
+                return;
+              }
+              const maxWidth = 150;
+              const maxHeight = 150;
+              let width = maxWidth;
+              let height = (maxWidth * naturalHeight) / naturalWidth;
+              if (height > maxHeight) {
+                height = maxHeight;
+                width = (maxHeight * naturalWidth) / naturalHeight;
+              }
+              resolve([Math.round(width), Math.round(height)]);
+            };
+            img.onerror = () => {
+              cleanup();
+              resolve([150, 60]);
             };
             img.src = tagValue;
           });
         },
-         align: 'left', // một số bản ImageModule hỗ trợ align
-        usePlaceholderAlign: false
       });
+
+      const IMAGE_MODULE_NAME = "open-xml-templating/docxtemplater-image-module";
+      const originalResolve = imageModule.resolve.bind(imageModule);
+      imageModule.resolve = (part, options) => {
+        if (part.type !== "placeholder" || part.module !== IMAGE_MODULE_NAME) {
+          return null;
+        }
+        const value = options.scopeManager.getValue(part.value, { part });
+        if (!value) {
+          return Promise.resolve(null);
+        }
+        return originalResolve(part, options);
+      };
+
+      const originalRender = imageModule.render.bind(imageModule);
+      imageModule.render = (part, options) => {
+        if (part.type !== "placeholder" || part.module !== IMAGE_MODULE_NAME) {
+          return null;
+        }
+        const tagValue = options.scopeManager.getValue(part.value, { part });
+        if (!tagValue) {
+          return { value: "" };
+        }
+        return originalRender(part, options);
+      };
 
 
 
       const doc = new Docxtemplater(zip, {
         paragraphLoop: true,
         linebreaks: true,
+        nullGetter: () => "",
         modules: [imageModule],
       });
 
-      await doc.renderAsync(data); // dùng async vì getImage là Promise
+      await doc.renderAsync(renderData); // dùng async vì getImage là Promise
 
       const out = doc.getZip().generate({
         type: "blob",
@@ -203,11 +284,9 @@ function ExportWordModal({ data, fileName = "export", open, onClose }) {
             <li>✔️ <code>{'{tenKhachHang}'}</code> – Tên khách hàng</li>
             <li>✔️ <code>{'{tenDaiDien}'}</code> – Tên đại diện</li>
             <li>✔️ <code>{'{tenNhanHieu}'}</code> – Tên nhãn hiệu</li>
-            <li>✔️ <code>{'{%%image}'}</code> – Ảnh nhãn hiệu</li>
+            <li>✔️ <code>{'{%image}'}</code> – Ảnh nhãn hiệu (căn trái theo đoạn văn; dùng <code>{'{%%image}'}</code> nếu muốn căn giữa)</li>
             <li>✔️ <code>{'{diaChi}'}</code> – Địa chỉ</li>
             <li>✔️ <code>{'{ngayNopDon}'}</code> – Ngày nộp đơn</li>
-            <li>✔️ <code>{'{soDon}'}</code> – Số đơn</li>
-            <li>✔️ <code>{'{diaChi}'}</code> – Địa chỉ</li>
             <li>✔️ <code>{'{ngayCongBo}'}</code> – Ngày công bố đơn</li>
             <li>✔️ <code>{'{ngayNhanThongBaoTuChoiHT}'}</code> – Ngày thông báo từ chối thẩm định hình thức</li>
             <li>✔️ <code>{'{hanTraLoiHT}'}</code> – Hạn trả lời HT</li>

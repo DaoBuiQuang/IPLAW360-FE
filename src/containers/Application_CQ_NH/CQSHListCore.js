@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import React, { useState, useEffect } from "react";
 import callAPI from "../../utils/api";
+import { isDisplayableImage, resolveFileUrl } from "../../utils/fileUrlHelper";
 import Select from "react-select";
 import dayjs from "dayjs";
 import { useSelector } from "react-redux";
@@ -578,10 +579,9 @@ function CQSHListCore({ country = "VN" }) {
                                             <td className="p-2 text-table font-medium text-teal-700">{tenKhMoi}</td>
                                             <td className="p-2 text-table">{item.tenNhanHieu || "—"}</td>
                                             <td className="p-2 text-table">
-                                                {typeof item.linkAnh === "string" &&
-                                                item.linkAnh.startsWith("data:image/") ? (
+                                                {isDisplayableImage(item.linkAnh) ? (
                                                     <img
-                                                        src={item.linkAnh}
+                                                        src={resolveFileUrl(item.linkAnh)}
                                                         alt="Ảnh"
                                                         className="mx-auto max-h-16 rounded shadow-sm object-contain"
                                                     />

@@ -1,6 +1,7 @@
 import React from "react";
 import { Modal, Spin } from "antd";
 import callAPI from "../../utils/api";
+import { resolveFileUrl, downloadProtectedFile } from "../../utils/fileUrlHelper";
 
 /**
  * Tải ảnh scan văn bằng từ endpoint nhẹ của BE, fallback về endpoint detail nếu BE chưa cập nhật route riêng.
@@ -34,18 +35,19 @@ export async function fetchGcnScanImage({ id, isCam = false }) {
  * Mở ảnh (kể cả Data URI base64) trong tab mới thông qua Blob URL để tránh bị trình duyệt chặn điều hướng data:.
  */
 export async function openImageInNewTab(src) {
-  if (!src) return;
-  if (!src.startsWith("data:")) {
-    window.open(src, "_blank", "noopener,noreferrer");
+  const resolved = resolveFileUrl(src);
+  if (!resolved) return;
+  if (!resolved.startsWith("data:")) {
+    window.open(resolved, "_blank", "noopener,noreferrer");
     return;
   }
   try {
-    const blob = await fetch(src).then((r) => r.blob());
+    const blob = await fetch(resolved).then((r) => r.blob());
     const blobUrl = URL.createObjectURL(blob);
     window.open(blobUrl, "_blank", "noopener,noreferrer");
     setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
   } catch {
-    window.open(src, "_blank", "noopener,noreferrer");
+    window.open(resolved, "_blank", "noopener,noreferrer");
   }
 }
 
@@ -57,6 +59,7 @@ function GcnScanPreviewModal({
   loading = false,
   fileName = "anh_scan_gcn.png",
 }) {
+  const resolvedImageSrc = resolveFileUrl(imageSrc);
   return (
     <Modal
       open={open}
@@ -66,22 +69,22 @@ function GcnScanPreviewModal({
       centered
       footer={
         <div className="flex flex-wrap justify-end gap-2">
-          {imageSrc && (
+          {resolvedImageSrc && (
             <>
               <button
                 type="button"
-                onClick={() => openImageInNewTab(imageSrc)}
+                onClick={() => openImageInNewTab(resolvedImageSrc)}
                 className="px-4 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"
               >
                 🔗 Mở tab mới
               </button>
-              <a
-                href={imageSrc}
-                download={fileName}
+              <button
+                type="button"
+                onClick={() => downloadProtectedFile(imageSrc, fileName)}
                 className="px-4 py-1.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium inline-block"
               >
                 ⬇️ Tải xuống
-              </a>
+              </button>
             </>
           )}
           <button
@@ -96,9 +99,9 @@ function GcnScanPreviewModal({
     >
       <Spin spinning={loading} tip="Đang tải ảnh scan...">
         <div className="min-h-[260px] flex items-center justify-center bg-gray-50 rounded border p-3">
-          {imageSrc ? (
+          {resolvedImageSrc ? (
             <img
-              src={imageSrc}
+              src={resolvedImageSrc}
               alt={title}
               className="max-h-[70vh] max-w-full rounded shadow object-contain"
             />

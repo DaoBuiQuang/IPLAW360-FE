@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
 import { Spin, Modal, Radio, DatePicker, Input, Switch } from "antd";
 import callAPI from "../../utils/api";
+import { resolveFileUrl } from "../../utils/fileUrlHelper";
 import { showSuccess, showError, showWarning } from "../../components/commom/Notification";
 import {
   isTraineeRestrictedHere,
@@ -191,7 +192,7 @@ function Application_SD_NH_VNDetail() {
       <div className="flex items-center gap-3">
         {don.nhanHieu.linkAnh ? (
           <img
-            src={don.nhanHieu.linkAnh}
+            src={resolveFileUrl(don.nhanHieu.linkAnh)}
             alt="Ảnh nhãn hiệu"
             className="h-16 max-w-[120px] object-contain border rounded bg-white p-0.5 shadow-sm"
           />
