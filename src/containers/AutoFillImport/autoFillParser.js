@@ -58,11 +58,22 @@ export const FIELD_LABELS_VI = {
   maHoSoVuViec: "Mã hồ sơ (Matter No)",
   maHoSoTTHC: "Mã hồ sơ TTHC",
   maThamChieuToKhai: "Mã tham chiếu tờ khai",
+  clientsRef: "Mã tham chiếu khách hàng",
+  loaiDoiTuongNguon: "Loại đối tượng",
+  loaiHoSoNguon: "Loại hồ sơ",
+  kenhNopDon: "Kênh nộp đơn",
+  soDangKyQuocTe: "Số ĐKQT (Madrid)",
   tenNhanHieu: "Tên nhãn hiệu",
   phanChuNhanHieu: "Phần chữ nhãn hiệu",
+  loaiNhanHieu: "Loại nhãn hiệu",
+  loaiDauHieu: "Loại dấu hiệu",
   mauSacYeuCauBaoHo: "Màu sắc",
   moTaNhanHieu: "Mô tả nhãn hiệu",
   tuyenBoLoaiTruBaoHo: "Yếu tố loại trừ",
+  phienAm: "Phiên âm",
+  dichNghia: "Dịch nghĩa",
+  maPhanLoaiVienna: "Mã phân loại hình (Vienna)",
+  mauNhanHieuNote: "Mẫu nhãn hiệu",
   tenChuDonTrenDon: "Người nộp đơn / Chủ đơn",
   diaChiTrenDon: "Địa chỉ chủ đơn",
   maQuocGia: "Mã quốc gia",
@@ -73,26 +84,45 @@ export const FIELD_LABELS_VI = {
   email: "Email",
   daiDienSHTT: "Tổ chức đại diện SHCN",
   maSoDaiDien: "Mã số đại diện",
+  diaChiDaiDien: "Địa chỉ đại diện SHCN",
+  sdtDaiDien: "Điện thoại đại diện SHCN",
+  emailDaiDien: "Email đại diện SHCN",
+  idDaiDienSHTT: "Mã hệ thống đại diện SHCN",
   dsNhomSPDV: "Nhóm hàng hóa / dịch vụ",
   chiTietNhomSPDV: "Danh mục hàng hóa / dịch vụ",
   soLuongSPDV: "Số hàng hóa / dịch vụ",
   tongLePhiToKhai: "Tổng phí / lệ phí (VND)",
   trangThaiBanGocGUQ: "Trạng thái giấy ủy quyền",
+  hanNopBanGocGUQ: "Hạn nộp bản gốc GUQ",
+  ngayNopBanGocGUQ: "Ngày nộp bản gốc GUQ",
+  taiLieuDuocDanhDau: "Tài liệu đính kèm",
+  yeuCauUuTienNote: "Yêu cầu quyền ưu tiên",
+  coQuyenUuTien: "Có quyền ưu tiên",
+  soDonUuTien: "Số đơn ưu tiên",
+  ngayUuTien: "Ngày nộp đơn ưu tiên",
+  maQuocGiaUuTien: "Nước nộp đơn ưu tiên",
   ngayNopDon: "Ngày nộp đơn",
   ngayKyToKhai: "Ngày ký tờ khai",
   ngayCongBoDon: "Ngày công bố đơn",
   soCongBaoDon: "Số tập Công báo A",
+  ngayKQThamDinhHinhThuc: "Ngày QĐ chấp nhận hợp lệ",
+  soQuyetDinhChapNhanHopLe: "Số QĐ chấp nhận hợp lệ",
   ngayCapBang: "Ngày cấp bằng",
   ngayCongBo: "Ngày công bố văn bằng",
   soCongBao: "Số tập Công báo B",
   quyetDinhSo: "Số QĐ cấp bằng",
+  ngayHetHanBang: "Ngày hết hạn văn bằng",
   ngayNhanThongBaoTuChoiTD: "Ngày nhận thông báo",
   ngayCongVan: "Ngày công văn",
   soCongVan: "Số công văn",
   loaiThongBao: "Loại công văn",
   hanTraLoi: "Hạn trả lời",
   noiDungTomTat: "Nội dung thông báo",
+  luuYDeadline: "Lưu ý hạn trả lời",
+  ghiChuThem: "Ghi chú thêm (Số / Ngày CV)",
+  tepPdfNguon: "Tệp PDF nguồn",
   luuYTraSoat: "Lưu ý / Ghi chú rà soát",
+  ghiChu: "Ghi chú",
 };
 
 const stripVietnamese = (str) =>
@@ -578,39 +608,212 @@ const parseFeeRowsSheet = (workbook) => {
   return bySoDon;
 };
 
-const detectSuggestedImportType = (presentCanonicalSet, sheetName) => {
-  const sNorm = stripVietnamese(sheetName);
-  if (sNorm.includes("cv_ipvn") || presentCanonicalSet.has("ghiChuThem") || presentCanonicalSet.has("loaiThongBao")) {
-    return "IMP-03";
+export const detectImportTypeScored = ({
+  presentCanonicalSet,
+  sheetNames = [],
+  mainSheetName = "",
+  fileName = "",
+}) => {
+  const scores = { "IMP-01": 0, "IMP-02": 0, "IMP-03": 0, "IMP-04": 0 };
+  const sNorm = stripVietnamese(mainSheetName);
+  const fNorm = stripVietnamese(fileName);
+  const allSheetsNorm = (sheetNames || []).map((n) => stripVietnamese(n));
+
+  // Tín hiệu từ tên sheet & tên tệp
+  if (
+    sNorm.includes("cv_ipvn") ||
+    sNorm.includes("cong_van") ||
+    sNorm.includes("thong_bao") ||
+    /(^|_)cv(_|$)/.test(sNorm) ||
+    fNorm.includes("cv_ipvn") ||
+    fNorm.includes("cong_van") ||
+    fNorm.includes("thong_bao") ||
+    /(^|_)cv(_|$)/.test(fNorm)
+  ) {
+    scores["IMP-03"] += 6;
   }
-  if (sNorm.includes("don_mau") || presentCanonicalSet.has("phanChuNhanHieu") || presentCanonicalSet.has("tongLePhiToKhai")) {
-    return "IMP-04";
+  if (
+    sNorm.includes("don_mau") ||
+    fNorm.includes("don_mau") ||
+    fNorm.includes("efiling") ||
+    fNorm.includes("docket") ||
+    fNorm.includes("to_khai")
+  ) {
+    scores["IMP-04"] += 6;
   }
-  if (presentCanonicalSet.has("ngayCapBang") || presentCanonicalSet.has("soBang")) {
-    return "IMP-02";
+  if (allSheetsNorm.some((n) => n.includes("chi_tiet_phi"))) {
+    scores["IMP-04"] += 5;
   }
-  if (presentCanonicalSet.has("ngayCongBoDon") || presentCanonicalSet.has("soCongBaoDon")) {
-    return "IMP-01";
+  if (
+    sNorm.includes("cong_bao_b") ||
+    fNorm.includes("cong_bao_b") ||
+    fNorm.includes("van_bang") ||
+    fNorm.includes("cap_bang") ||
+    /(^|_)(cbb|gcn)(_|$)/.test(fNorm)
+  ) {
+    scores["IMP-02"] += 5;
   }
-  return null;
+  if (
+    sNorm.includes("cong_bao_a") ||
+    fNorm.includes("cong_bao_a") ||
+    fNorm.includes("cong_bo_don") ||
+    /(^|_)cba(_|$)/.test(fNorm)
+  ) {
+    scores["IMP-01"] += 5;
+  }
+
+  // Tín hiệu từ tập cột nhận diện được (chấm điểm có trọng số)
+  const addWeight = (code, keys, weight) => {
+    keys.forEach((k) => {
+      if (presentCanonicalSet.has(k)) scores[code] += weight;
+    });
+  };
+
+  addWeight(
+    "IMP-03",
+    [
+      "soCongVan",
+      "loaiThongBao",
+      "ghiChuThem",
+      "luuYDeadline",
+      "hanTraLoi",
+      "ngayCongVan",
+      "ngayNhanThongBaoTuChoiTD",
+    ],
+    5
+  );
+  addWeight(
+    "IMP-04",
+    [
+      "phanChuNhanHieu",
+      "maHoSoTTHC",
+      "maThamChieuToKhai",
+      "tongLePhiToKhai",
+      "trangThaiBanGocGUQ",
+    ],
+    5
+  );
+  addWeight(
+    "IMP-04",
+    [
+      "dsNhomSPDV",
+      "chiTietNhomSPDV",
+      "tenChuDonTrenDon",
+      "diaChiTrenDon",
+      "maSoThue",
+      "daiDienSHTT",
+      "moTaNhanHieu",
+      "mauSacYeuCauBaoHo",
+      "ngayNopDon",
+    ],
+    3
+  );
+  addWeight(
+    "IMP-02",
+    [
+      "soBang",
+      "ngayCapBang",
+      "ngayCongBo",
+      "soCongBao",
+      "quyetDinhSo",
+      "ngayHetHanBang",
+    ],
+    5
+  );
+  addWeight(
+    "IMP-01",
+    [
+      "ngayCongBoDon",
+      "soCongBaoDon",
+      "soQuyetDinhChapNhanHopLe",
+      "ngayKQThamDinhHinhThuc",
+    ],
+    5
+  );
+
+  const ranked = Object.entries(scores)
+    .map(([code, score]) => ({ code, score }))
+    .sort((a, b) => b.score - a.score);
+  const top = ranked[0];
+  const second = ranked[1];
+
+  if (!top || top.score <= 0) {
+    const hasCoreAppColumn =
+      presentCanonicalSet.has("soDon") ||
+      presentCanonicalSet.has("maHoSoTTHC") ||
+      presentCanonicalSet.has("maHoSoVuViec");
+    if (hasCoreAppColumn) {
+      return { detectedType: null, confidence: "AMBIGUOUS", scores };
+    }
+    return { detectedType: null, confidence: "UNRECOGNIZED", scores };
+  }
+  if (
+    top.score < 5 ||
+    top.score === second.score ||
+    (top.score - second.score < 2 && top.score < 8)
+  ) {
+    return { detectedType: top.code, confidence: "AMBIGUOUS", scores };
+  }
+  if (top.score >= 8 && top.score - second.score >= 4) {
+    return { detectedType: top.code, confidence: "HIGH", scores };
+  }
+  return { detectedType: top.code, confidence: "MEDIUM", scores };
+};
+
+const pickBestMainSheet = (workbook) => {
+  const named = workbook.SheetNames.find((n) => {
+    const s = stripVietnamese(n);
+    return (
+      s.includes("don_mau") ||
+      s.includes("cv_ipvn") ||
+      s.includes("cong_bao") ||
+      s.includes("cong_van")
+    );
+  });
+  if (named) return named;
+
+  const candidates = workbook.SheetNames.filter(
+    (n) => !stripVietnamese(n).includes("chi_tiet_phi")
+  );
+  let bestSheet = candidates[0] || workbook.SheetNames[0];
+  let bestMatchedCount = -1;
+
+  candidates.forEach((sheetName) => {
+    const matrix = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {
+      header: 1,
+      defval: "",
+      raw: true,
+    });
+    const nonEmpty = matrix.filter(
+      (r) => Array.isArray(r) && r.some((c) => String(c ?? "").trim() !== "")
+    );
+    if (nonEmpty.length === 0) return;
+    const hIdx = detectHeaderRowIndex(nonEmpty, HEADER_ALIASES);
+    const headers = (nonEmpty[hIdx] || []).map((h) => String(h || "").trim());
+    const matchedCount = headers.reduce((cnt, h) => {
+      const norm = stripVietnamese(h);
+      return HEADER_ALIASES[norm] || HEADER_ALIASES[norm.replace(/_/g, "")] ? cnt + 1 : cnt;
+    }, 0);
+    if (matchedCount > bestMatchedCount) {
+      bestMatchedCount = matchedCount;
+      bestSheet = sheetName;
+    }
+  });
+
+  return bestSheet;
 };
 
 /**
- * Đọc file .xlsx / .xls / .csv (hỗ trợ tiêu đề nằm từ dòng 1..15) thành dữ liệu đối soát.
+ * Đọc file .xlsx / .xls / .csv (hỗ trợ tiêu đề nằm từ dòng 1..15) và tự nhận diện loại tệp.
  */
-export const parseSpreadsheetForAutoFill = async (file, importTypeCode = "IMP-01") => {
-  const typeMeta = IMPORT_TYPES[importTypeCode] || IMPORT_TYPES["IMP-01"];
+export const parseSpreadsheetForAutoFill = async (file, explicitTypeCode = null) => {
   const buffer = await file.arrayBuffer();
   const workbook = XLSX.read(buffer, { type: "array" });
   if (!workbook.SheetNames?.length) {
     throw new Error("Tệp không có sheet dữ liệu nào");
   }
 
-  const mainSheetName =
-    workbook.SheetNames.find((n) => {
-      const s = stripVietnamese(n);
-      return s.includes("don_mau") || s.includes("cv_ipvn") || s.includes("cong_bao") || s.includes("cong_van");
-    }) || workbook.SheetNames[0];
+  const mainSheetName = pickBestMainSheet(workbook);
 
   const worksheet = workbook.Sheets[mainSheetName];
   const matrix = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "", raw: true });
@@ -643,15 +846,40 @@ export const parseSpreadsheetForAutoFill = async (file, importTypeCode = "IMP-01
     }
   });
 
-  // Kiểm tra cột bắt buộc theo từng loại (khớp với BE Phase 1C)
+  const detection = detectImportTypeScored({
+    presentCanonicalSet,
+    sheetNames: workbook.SheetNames,
+    mainSheetName,
+    fileName: file?.name || "",
+  });
+
+  const effectiveTypeCode =
+    explicitTypeCode && IMPORT_TYPES[explicitTypeCode]
+      ? explicitTypeCode
+      : detection.detectedType && (detection.confidence === "HIGH" || detection.confidence === "MEDIUM")
+        ? detection.detectedType
+        : null;
+
+  const typeMeta = effectiveTypeCode
+    ? IMPORT_TYPES[effectiveTypeCode]
+    : { primaryDateKey: "ngayNopDon" };
+
+  // Kiểm tra cấu trúc cột theo loại đã xác định
   const missingCols = [];
-  if (importTypeCode === "IMP-01" || importTypeCode === "IMP-03") {
+  let unrecognizedFile = false;
+  let needsTypeSelection = false;
+
+  if (presentCanonicalSet.size === 0 || (!effectiveTypeCode && detection.confidence === "UNRECOGNIZED")) {
+    unrecognizedFile = true;
+  } else if (!effectiveTypeCode && detection.confidence === "AMBIGUOUS") {
+    needsTypeSelection = true;
+  } else if (effectiveTypeCode === "IMP-01" || effectiveTypeCode === "IMP-03") {
     if (!presentCanonicalSet.has("soDon")) missingCols.push("Số đơn");
-  } else if (importTypeCode === "IMP-02") {
+  } else if (effectiveTypeCode === "IMP-02") {
     if (!presentCanonicalSet.has("soBang") && !presentCanonicalSet.has("soDon")) {
       missingCols.push("Số bằng hoặc Số đơn");
     }
-  } else {
+  } else if (effectiveTypeCode === "IMP-04") {
     if (
       !presentCanonicalSet.has("soDon") &&
       !presentCanonicalSet.has("maHoSoTTHC") &&
@@ -661,7 +889,6 @@ export const parseSpreadsheetForAutoFill = async (file, importTypeCode = "IMP-01
     }
   }
 
-  const suggestedImportType = detectSuggestedImportType(presentCanonicalSet, mainSheetName);
   const feesBySoDon = parseFeeRowsSheet(workbook);
   const seenKeys = new Set();
 
@@ -775,26 +1002,26 @@ export const parseSpreadsheetForAutoFill = async (file, importTypeCode = "IMP-01
     }
 
     const soDon = payload.soDon || "";
-    if (importTypeCode === "IMP-01" && !soDon) rowErrors.push("Thiếu số đơn");
-    if (importTypeCode === "IMP-02" && !payload.soBang && !soDon) rowErrors.push("Thiếu số bằng/số đơn");
-    if (importTypeCode === "IMP-03" && (!soDon || !payload.soCongVan)) {
+    if (effectiveTypeCode === "IMP-01" && !soDon) rowErrors.push("Thiếu số đơn");
+    if (effectiveTypeCode === "IMP-02" && !payload.soBang && !soDon) rowErrors.push("Thiếu số bằng/số đơn");
+    if (effectiveTypeCode === "IMP-03" && (!soDon || !payload.soCongVan)) {
       rowErrors.push("Thiếu số đơn hoặc số công văn");
     }
-    if (importTypeCode === "IMP-04" && !soDon && !payload.maHoSoTTHC && !payload.maHoSoVuViec) {
+    if (effectiveTypeCode === "IMP-04" && !soDon && !payload.maHoSoTTHC && !payload.maHoSoVuViec) {
       rowErrors.push("Thiếu số đơn / mã TTHC / Matter No");
     }
 
     const primaryDate = payload[typeMeta.primaryDateKey] || "";
     const dedupKey = soDon ? `${soDon}|${payload.soCongVan || ""}|${primaryDate}` : "";
     let isDuplicateInFile = false;
-    if (dedupKey && !["IMP-03"].includes(importTypeCode)) {
+    if (dedupKey && !["IMP-03"].includes(effectiveTypeCode)) {
       if (seenKeys.has(dedupKey)) {
         isDuplicateInFile = true;
         rowErrors.push("Trùng dòng trong cùng tệp");
       } else {
         seenKeys.add(dedupKey);
       }
-    } else if (importTypeCode === "IMP-03" && soDon && payload.soCongVan) {
+    } else if (effectiveTypeCode === "IMP-03" && soDon && payload.soCongVan) {
       const cvKey = `${soDon}|${payload.soCongVan}`;
       if (seenKeys.has(cvKey)) {
         isDuplicateInFile = true;
@@ -821,17 +1048,23 @@ export const parseSpreadsheetForAutoFill = async (file, importTypeCode = "IMP-01
       hanhDongDuKien:
         rowErrors.length > 0
           ? "BO_QUA"
-          : importTypeCode === "IMP-04"
-            ? "TAO_MOI"
-            : "CAP_NHAT_BO_SUNG",
+          : !effectiveTypeCode
+            ? "CHUA_XAC_DINH"
+            : effectiveTypeCode === "IMP-04"
+              ? "TAO_MOI"
+              : "CAP_NHAT_BO_SUNG",
       normalizedPayloadJson: payload,
       rawExtractedJson: rawObj,
     };
   });
 
   return {
+    resolvedTypeCode: effectiveTypeCode,
+    detection,
     headerValidation: {
-      valid: missingCols.length === 0,
+      valid: !unrecognizedFile && !needsTypeSelection && missingCols.length === 0 && Boolean(effectiveTypeCode),
+      unrecognizedFile,
+      needsTypeSelection,
       headerRowNumber: headerRowIdx + 1,
       sheetNames: workbook.SheetNames,
       activeSheet: mainSheetName,
@@ -839,7 +1072,7 @@ export const parseSpreadsheetForAutoFill = async (file, importTypeCode = "IMP-01
       mappedHeaders,
       missingCols,
       unknownHeaders,
-      suggestedImportType,
+      suggestedImportType: detection.detectedType,
     },
     items,
   };

@@ -8,7 +8,11 @@ import { showError } from "../../../components/commom/Notification";
 import { downloadCsvFile } from "../autoFillParser";
 import {
   BATCH_STATUS_META,
+  formatAuditActionLabel,
+  formatAuditDetailVi,
+  formatBatchStatusLabel,
   formatFriendlyImportError,
+  formatSourceLabel,
   renderStatusTag,
   resolveBatchNextRoute,
 } from "../autoFillConstants";
@@ -116,11 +120,11 @@ function ImportHistoryPage() {
                     ["Mã lô", "Nguồn", "Tệp", "Tổng dòng", "Đã ghi", "Trạng thái", "Ngày tạo"],
                     filteredBatches.map((b) => [
                       b.maBatch,
-                      b.nguonDuLieu,
+                      formatSourceLabel(b.nguonDuLieu),
                       b.tenFileNguon || "",
                       b.tongSoBanGhi ?? 0,
                       b.soBanGhiDaApDung ?? 0,
-                      b.trangThaiBatch,
+                      formatBatchStatusLabel(b.trangThaiBatch),
                       b.createdAt ? dayjs(b.createdAt).format("DD/MM/YYYY HH:mm") : "",
                     ])
                   )
@@ -155,7 +159,7 @@ function ImportHistoryPage() {
                     filteredBatches.map((b) => (
                       <tr key={b.id} className="border-b hover:bg-slate-50">
                         <td className="p-2.5 font-mono font-semibold text-[#009999]">{b.maBatch}</td>
-                        <td className="p-2.5">{b.nguonDuLieu}</td>
+                        <td className="p-2.5">{formatSourceLabel(b.nguonDuLieu)}</td>
                         <td className="p-2.5 max-w-[220px] truncate">{b.tenFileNguon || "—"}</td>
                         <td className="p-2.5 text-center">
                           {b.tongSoBanGhi ?? 0} / <b className="text-emerald-600">{b.soBanGhiDaApDung ?? 0}</b>
@@ -206,9 +210,9 @@ function ImportHistoryPage() {
                   ["Thời gian", "Nhân sự", "Hành động", "Chi tiết"],
                   auditLogs.map((l) => [
                     l.createdAt ? dayjs(l.createdAt).format("DD/MM/YYYY HH:mm:ss") : "",
-                    l.actorMaNhanSu || "",
-                    l.action || "",
-                    typeof l.detailJson === "object" ? JSON.stringify(l.detailJson) : "",
+                    l.actorMaNhanSu || "Hệ thống",
+                    formatAuditActionLabel(l.action),
+                    formatAuditDetailVi(l.detailJson),
                   ])
                 )
               }
@@ -245,13 +249,9 @@ function ImportHistoryPage() {
                     <td className="p-2 text-slate-500">
                       {l.createdAt ? dayjs(l.createdAt).format("DD/MM/YYYY HH:mm:ss") : "—"}
                     </td>
-                    <td className="p-2 font-medium">{l.actorMaNhanSu || "SYSTEM"}</td>
-                    <td className="p-2 font-mono text-[#009999]">{l.action}</td>
-                    <td className="p-2">
-                      {typeof l.detailJson === "object" && l.detailJson !== null
-                        ? JSON.stringify(l.detailJson)
-                        : "—"}
-                    </td>
+                    <td className="p-2 font-medium">{l.actorMaNhanSu || "Hệ thống"}</td>
+                    <td className="p-2 text-[#009999] font-medium">{formatAuditActionLabel(l.action)}</td>
+                    <td className="p-2 text-slate-600">{formatAuditDetailVi(l.detailJson)}</td>
                   </tr>
                 ))}
               </tbody>

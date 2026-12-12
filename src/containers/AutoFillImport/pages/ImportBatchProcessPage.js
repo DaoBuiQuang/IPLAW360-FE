@@ -19,7 +19,9 @@ import {
   CUSTOMER_RESOLUTION_META,
   GUQ_RESOLUTION_META,
   REVIEW_STATUS_META,
+  formatActionLabel,
   formatFriendlyImportError,
+  formatReviewStatusLabel,
   isBatchLockedStatus,
   renderStatusTag,
 } from "../autoFillConstants";
@@ -39,8 +41,8 @@ function ImportBatchProcessPage() {
   const stageMeta = STAGE_META[activeStage];
 
   const auth = useSelector((state) => state.auth || {});
-  const isApprover = isAdminRole(auth.role) || auth.role === "manager";
-  const currentMaNhanSu = auth.maNhanSu || "";
+  const isApprover =
+    isAdminRole(auth.role) || String(auth.role || "").trim().toLowerCase() === "manager";
 
   const [loading, setLoading] = useState(false);
   const [batch, setBatch] = useState(null);
@@ -225,7 +227,11 @@ function ImportBatchProcessPage() {
       await persistDirtyItems();
       try {
         await callAPI({ method: "post", endpoint: `/autofill/batches/${batch.id}/submit`, data: {} });
-        showSuccess("Đã gửi phê duyệt", `Lô ${batch.maBatch} đã chuyển Quản lý duyệt.`);
+        if (isApprover) {
+          showSuccess("Đã khóa dữ liệu, sẵn sàng phê duyệt");
+        } else {
+          showSuccess("Đã gửi phê duyệt", `Lô ${batch.maBatch} đã chuyển Quản lý duyệt.`);
+        }
       } catch (subErr) {
         if (subErr?.response?.status === 404) {
           for (const it of items) {
@@ -243,7 +249,7 @@ function ImportBatchProcessPage() {
           throw subErr;
         }
       }
-      navigate("/vn/import/queue/pending");
+      navigate(isApprover ? `/vn/import/batch/${batch.id}/approve` : "/vn/import/queue/pending");
     } catch (err) {
       showError("Không gửi duyệt được", formatFriendlyImportError(err));
     } finally {
@@ -467,7 +473,7 @@ function ImportBatchProcessPage() {
                               )}
                             </td>
                             {isImp04 && <td className="p-2 min-w-[210px]">{renderResolutionSummary(it)}</td>}
-                            <td className="p-2">{it.hanhDongDuKien}</td>
+                            <td className="p-2">{formatActionLabel(it.hanhDongDuKien)}</td>
                             <td className="p-2 text-center">
                               {renderStatusTag(it.trangThaiDoiSoat, REVIEW_STATUS_META)}
                             </td>
@@ -533,7 +539,7 @@ function ImportBatchProcessPage() {
                               <td className="p-2">
                                 <div className="font-mono font-semibold">{it.soDon || "—"}</div>
                                 <div className="text-[11px] text-slate-500">
-                                  {it.maDonDangKyMatched || "Tạo mới"}
+                                  {it.maDonDangKyMatched || (isImp04 ? "Tạo mới" : "Chưa khớp hồ sơ")}
                                 </div>
                               </td>
                               <td className="p-2 text-slate-500">
@@ -563,7 +569,7 @@ function ImportBatchProcessPage() {
                                     loading={customerSearchLoading}
                                     disabled={rowLocked}
                                     value={ed.idKhachHang || undefined}
-                                    placeholder="Chọn khách hàng CRM (trống = tự xử lý)"
+                                    placeholder="Chọn khách hàng sẵn có (để trống = tự xử lý)"
                                     options={getRowCustomerOptions(
                                       snapshot.resolutionPreview,
                                       snapshot,
@@ -636,16 +642,20 @@ function ImportBatchProcessPage() {
                                   }
                                 />
                               </td>
-                              <td className="p-2 min-w-[180px]">
+                              <td className="p-2 min-w-[210px]">
+                                {it.luuYTraSoat && (
+                                  <div className="text-[11px] text-amber-700 leading-snug mb-1">
+                                    {it.luuYTraSoat}
+                                  </div>
+                                )}
                                 <Input
                                   size="small"
                                   disabled={rowLocked}
                                   placeholder="Ghi lý do nếu sửa..."
-                                  value={ed.lyDoHieuChinh || ed.luuYTraSoat || ""}
+                                  value={ed.lyDoHieuChinh || ""}
                                   onChange={(e) =>
                                     updateEditedField(it.id, {
                                       lyDoHieuChinh: e.target.value,
-                                      luuYTraSoat: e.target.value,
                                     })
                                   }
                                 />
@@ -699,15 +709,13 @@ function ImportBatchProcessPage() {
                     </div>
                   </div>
 
-                  {batch.maNhanSuTrinh &&
-                    currentMaNhanSu &&
-                    batch.maNhanSuTrinh === currentMaNhanSu && (
-                      <Alert
-                        type="warning"
-                        showIcon
-                        message="Bạn là người trình lô này — cần một Quản lý khác phê duyệt."
-                      />
-                    )}
+                  {!isApprover && (
+                    <Alert
+                      type="info"
+                      showIcon
+                      message="Lô này cần Quản lý hoặc Ban giám đốc phê duyệt để cập nhật vào hệ thống."
+                    />
+                  )}
 
                   {batch.lyDoTuChoi && (
                     <Alert
@@ -735,9 +743,9 @@ function ImportBatchProcessPage() {
                           <tr key={it.id} className="border-b">
                             <td className="p-2 text-center">{it.dongSo}</td>
                             <td className="p-2 font-mono font-semibold">{it.soDon || "—"}</td>
-                            <td className="p-2">{it.maDonDangKyMatched || "Tạo mới"}</td>
+                            <td className="p-2">{it.maDonDangKyMatched || (isImp04 ? "Tạo mới" : "Chưa khớp hồ sơ")}</td>
                             {isImp04 && <td className="p-2 min-w-[210px]">{renderResolutionSummary(it)}</td>}
-                            <td className="p-2">{it.hanhDongDuKien}</td>
+                            <td className="p-2">{formatActionLabel(it.hanhDongDuKien)}</td>
                             <td className="p-2">
                               {it.normalizedPayloadJson?.[typeMeta.primaryDateKey] ||
                                 it.normalizedPayloadJson?.soBang ||
@@ -905,7 +913,7 @@ function ImportBatchProcessPage() {
                             it.dongSo,
                             it.soDon || "",
                             it.maDonDangKyMatched || "",
-                            it.trangThaiDoiSoat || "",
+                            formatReviewStatusLabel(it.trangThaiDoiSoat),
                             it.luuYTraSoat || "",
                           ])
                         )

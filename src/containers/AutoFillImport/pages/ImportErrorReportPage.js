@@ -5,7 +5,13 @@ import { FileDown } from "lucide-react";
 import callAPI from "../../../utils/api";
 import { showError } from "../../../components/commom/Notification";
 import { downloadCsvFile } from "../autoFillParser";
-import { REVIEW_STATUS_META, formatFriendlyImportError, renderStatusTag } from "../autoFillConstants";
+import {
+  REVIEW_STATUS_META,
+  formatFriendlyImportError,
+  formatReviewStatusLabel,
+  formatSourceLabel,
+  renderStatusTag,
+} from "../autoFillConstants";
 import { ImportPageHeader, TraineeImportGuard } from "../components/ImportBatchStepper";
 
 function ImportErrorReportPage() {
@@ -82,7 +88,7 @@ function ImportErrorReportPage() {
                   onChange={setSelectedBatchId}
                   options={batches.map((b) => ({
                     value: b.id,
-                    label: `${b.maBatch} (${b.nguonDuLieu} • Cần rà soát: ${b.soBanGhiCanTraSoat || 0})`,
+                    label: `${b.maBatch} (${formatSourceLabel(b.nguonDuLieu)} • Cần rà soát: ${b.soBanGhiCanTraSoat || 0})`,
                   }))}
                 />
               </div>
@@ -103,7 +109,7 @@ function ImportErrorReportPage() {
                       errorRows.map((it) => [
                         it.dongSo,
                         it.soDon || "",
-                        it.trangThaiDoiSoat || "",
+                        formatReviewStatusLabel(it.trangThaiDoiSoat),
                         it.luuYTraSoat || "Cần rà soát thủ công",
                       ])
                     )

@@ -11,6 +11,7 @@ import {
   Spin,
 } from "antd";
 import { Plus, Pencil, Trash2, Search, ShieldAlert } from "lucide-react";
+import Swal from "sweetalert2";
 import callAPI from "../../utils/api";
 import { isAdminRole, isTraineeRole } from "../../features/accountRoles";
 import { showSuccess, showError, showWarning } from "../../components/commom/Notification";
@@ -147,27 +148,28 @@ function DaiDienSHTTList() {
     }
   };
 
-  const handleDelete = (record) => {
-    Modal.confirm({
+  const handleDelete = async (record) => {
+    const confirmRes = await Swal.fire({
+      icon: "warning",
       title: "Xác nhận xóa tổ chức đại diện SHCN",
-      content: `Bạn có chắc muốn xóa "${record.tenDaiDien}"? Hệ thống không cho xóa nếu là đơn vị mặc định hoặc đang gắn vào đơn/văn bằng.`,
-      okText: "Xóa",
-      cancelText: "Hủy",
-      okButtonProps: { danger: true },
-      onOk: async () => {
-        try {
-          await callAPI({
-            method: "delete",
-            endpoint: `/dai-dien-shtt/delete/${record.id}`,
-          });
-          showSuccess("Đã xóa tổ chức đại diện SHCN");
-          await fetchList();
-          await fetchIncompleteSummary();
-        } catch (err) {
-          showError("Không thể xóa", err?.response?.data?.message || err.message);
-        }
-      },
+      text: `Bạn có chắc muốn xóa "${record.tenDaiDien}"? Hệ thống không cho xóa nếu là đơn vị mặc định hoặc đang gắn vào đơn/văn bằng.`,
+      showCancelButton: true,
+      confirmButtonText: "Xóa",
+      cancelButtonText: "Hủy",
+      confirmButtonColor: "#dc2626",
     });
+    if (!confirmRes.isConfirmed) return;
+    try {
+      await callAPI({
+        method: "delete",
+        endpoint: `/dai-dien-shtt/delete/${record.id}`,
+      });
+      showSuccess("Đã xóa tổ chức đại diện SHCN");
+      await fetchList();
+      await fetchIncompleteSummary();
+    } catch (err) {
+      showError("Không thể xóa", err?.response?.data?.message || err.message || err);
+    }
   };
 
   return (

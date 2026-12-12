@@ -10,6 +10,7 @@ import {
   PENDING_BATCH_STATUSES,
   REJECTED_BATCH_STATUSES,
   formatFriendlyImportError,
+  formatSourceLabel,
   renderStatusTag,
 } from "../autoFillConstants";
 import { ImportPageHeader, TraineeImportGuard } from "../components/ImportBatchStepper";
@@ -120,10 +121,10 @@ function ImportQueuePage() {
                     <tr key={b.id} className="border-b hover:bg-slate-50">
                       <td className="p-2.5 font-mono font-semibold text-[#009999]">{b.maBatch}</td>
                       <td className="p-2.5">
-                        <div>{b.nguonDuLieu}</div>
+                        <div>{formatSourceLabel(b.nguonDuLieu)}</div>
                         <div className="text-[11px] text-slate-500">{b.tenFileNguon || "—"}</div>
                       </td>
-                      <td className="p-2.5 text-center">v{b.revision || 1}</td>
+                      <td className="p-2.5 text-center">Lần {b.revision || 1}</td>
                       <td className="p-2.5">{b.maNhanSuTrinh || b.maNhanSuTao || "—"}</td>
                       <td className="p-2.5 text-center">{b.tongSoBanGhi ?? 0}</td>
                       <td className="p-2.5 text-center">

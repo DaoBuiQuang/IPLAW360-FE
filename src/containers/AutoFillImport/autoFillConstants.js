@@ -26,7 +26,7 @@ export const BATCH_STATUS_META = {
   CHO_PHE_DUYET: { label: "Chờ phê duyệt", color: "processing" },
   BI_TU_CHOI: { label: "Bị từ chối", color: "error" },
   DA_DUYET: { label: "Đã duyệt sẵn sàng", color: "cyan" },
-  DA_AP_DUNG: { label: "Đã cập nhật CSDL", color: "success" },
+  DA_AP_DUNG: { label: "Đã cập nhật hệ thống", color: "success" },
   HOAN_TAT: { label: "Hoàn tất áp dụng", color: "success" },
   MOT_PHAN: { label: "Áp dụng một phần", color: "orange" },
   DA_AP_DUNG_MOT_PHAN: { label: "Áp dụng một phần", color: "orange" },
@@ -38,7 +38,7 @@ export const REVIEW_STATUS_META = {
   CHO_DUYET: { label: "Chờ duyệt", color: "blue" },
   CAN_TRA_SOAT: { label: "Cần rà soát", color: "warning" },
   DA_DUYET: { label: "Hợp lệ / Đã duyệt", color: "cyan" },
-  DA_AP_DUNG: { label: "Đã ghi CSDL", color: "success" },
+  DA_AP_DUNG: { label: "Đã lưu hệ thống", color: "success" },
   TU_CHOI: { label: "Bỏ qua / Từ chối", color: "default" },
   LOI: { label: "Lỗi dữ liệu", color: "error" },
 };
@@ -48,6 +48,7 @@ export const ACTION_OPTIONS = [
   { value: "TAO_MOI", label: "Tạo đơn mới" },
   { value: "GHI_DE_CO_CHON_LOC", label: "Ghi đè có chọn lọc" },
   { value: "BO_QUA", label: "Bỏ qua" },
+  { value: "CHUA_XAC_DINH", label: "Chưa xác định", disabled: true },
 ];
 
 export const PENDING_BATCH_STATUSES = [
@@ -95,6 +96,115 @@ export const resolveBatchNextRoute = (batch) => {
 const RAW_SQL_ERROR_PATTERN =
   /cannot add or update|foreign key constraint|constraint\s+`|sequelize|references\s+`|er_no_referenced|er_dup_entry|qlcv_db|sqlsyntax|unknown column/i;
 
+export const SOURCE_LABELS_VI = {
+  CONG_BAO_A: "Công báo A",
+  CONG_BAO_B: "Công báo B",
+  CONG_VAN: "Công văn Cục SHTT",
+  EXCEL: "Đơn cũ / eFiling",
+  TO_KHAI_EFILING: "Đơn cũ / eFiling",
+  TO_KHAI_CU: "Đơn cũ / eFiling",
+};
+
+export const formatSourceLabel = (code) => {
+  if (!code) return "—";
+  const key = String(code).trim().toUpperCase();
+  return SOURCE_LABELS_VI[key] || code;
+};
+
+export const formatBatchStatusLabel = (status) => {
+  if (!status) return "—";
+  const key = String(status).trim().toUpperCase();
+  return BATCH_STATUS_META[key]?.label || status;
+};
+
+export const formatReviewStatusLabel = (status) => {
+  if (!status) return "—";
+  const key = String(status).trim().toUpperCase();
+  return REVIEW_STATUS_META[key]?.label || status;
+};
+
+export const ACTION_LABELS_VI = {
+  ...ACTION_OPTIONS.reduce((acc, item) => {
+    acc[item.value] = item.label;
+    return acc;
+  }, {}),
+  CHUA_XAC_DINH: "Chưa xác định",
+};
+
+export const formatActionLabel = (code) => {
+  if (!code) return "Chưa xác định";
+  const key = String(code).trim().toUpperCase();
+  return ACTION_LABELS_VI[key] || "Chưa xác định";
+};
+
+export const AUDIT_ACTION_LABELS_VI = {
+  UPLOAD_PARSED: "Tải tệp & kiểm tra cấu trúc",
+  ITEM_REVIEWED: "Hiệu chỉnh dòng dữ liệu",
+  SUBMITTED: "Trình phê duyệt",
+  REJECTED: "Từ chối trả về",
+  REVISED: "Mở lại hiệu chỉnh",
+  APPLIED: "Phê duyệt & cập nhật",
+  APPROVED_APPLIED: "Phê duyệt & cập nhật",
+  APPLY_CONFLICT: "Xung đột dữ liệu khi cập nhật",
+};
+
+export const formatAuditActionLabel = (code) => {
+  if (!code) return "—";
+  const key = String(code).trim().toUpperCase();
+  return AUDIT_ACTION_LABELS_VI[key] || code;
+};
+
+export const formatAuditDetailVi = (detailJson) => {
+  if (!detailJson || typeof detailJson !== "object") return "—";
+  const parts = [];
+  if (detailJson.tenFileNguon) parts.push(`Tệp: ${detailJson.tenFileNguon}`);
+  if (detailJson.tongSoBanGhi !== undefined) parts.push(`Tổng: ${detailJson.tongSoBanGhi} dòng`);
+  const appliedCount = detailJson.appliedCount ?? detailJson.soBanGhiDaApDung;
+  if (appliedCount !== undefined) parts.push(`Đã cập nhật: ${appliedCount} hồ sơ`);
+  if (detailJson.dongSo !== undefined) parts.push(`Dòng ${detailJson.dongSo}`);
+  if (detailJson.soDon) parts.push(`Số đơn: ${detailJson.soDon}`);
+  if (detailJson.lyDoTuChoi) parts.push(`Lý do: ${detailJson.lyDoTuChoi}`);
+  if (detailJson.previousStatus) {
+    parts.push(`Trạng thái cũ: ${formatBatchStatusLabel(detailJson.previousStatus)}`);
+  }
+  if (Array.isArray(detailJson.conflicts) && detailJson.conflicts.length > 0) {
+    parts.push(`Xung đột: ${detailJson.conflicts.length} hồ sơ`);
+  }
+  if (detailJson.ghiChu) parts.push(`Ghi chú: ${detailJson.ghiChu}`);
+  return parts.length > 0 ? parts.join(" • ") : "Đã ghi nhận thao tác";
+};
+
+const humanizeTechnicalText = (msg) => {
+  let out = String(msg || "");
+  out = out.replace(/\.?\s*Truyền\s+forceReimport\s*=\s*true[^.]*\.?/gi, ".");
+  const statusMap = {
+    ...Object.fromEntries(Object.entries(BATCH_STATUS_META).map(([k, v]) => [k, v.label])),
+    ...Object.fromEntries(Object.entries(REVIEW_STATUS_META).map(([k, v]) => [k, v.label])),
+    ROW_ERROR: "Lỗi dữ liệu",
+    MATCH_CONFLICT: "Cần rà soát",
+  };
+  Object.entries(statusMap).forEach(([code, label]) => {
+    out = out.replace(new RegExp(`\\b${code}\\b`, "g"), label);
+  });
+  out = out
+    .replace(/Nguyên tắc 4 mắt:\s*Người trình duyệt không được tự phê duyệt lô của chính mình/gi, "Tài khoản nhân viên chưa được tự phê duyệt lô do chính mình trình. Vui lòng chờ Quản lý hoặc Ban giám đốc phê duyệt.")
+    .replace(/Nguyên tắc 4 mắt:\s*/gi, "")
+    .replace(/File\/dữ liệu này đã được import ở batch/gi, "Tệp này đã từng được nhập ở lô")
+    .replace(/tạo batch mới/gi, "tạo lô mới")
+    .replace(/batch AutoFill/gi, "lô nhập liệu")
+    .replace(/item AutoFill/gi, "dòng dữ liệu")
+    .replace(/cần Revise và Submit lại trước khi Apply/gi, "vui lòng mở hiệu chỉnh và trình duyệt lại trước khi cập nhật")
+    .replace(/trước khi Revise/gi, "trước khi mở hiệu chỉnh lại")
+    .replace(/đơn đăng ký active/gi, "đơn đăng ký đang theo dõi")
+    .replace(/\bCSDL\b/g, "hệ thống")
+    .replace(/\bCRM\b/g, "danh mục khách hàng")
+    .replace(/\s*\(lyDoHieuChinh\)/gi, "")
+    .replace(/\s*\(lyDoTuChoi\)/gi, "")
+    .replace(/\.\s*\./g, ".")
+    .trim();
+  return out;
+};
+
 export const formatFriendlyImportError = (err, fallback = "Có lỗi xảy ra, vui lòng thử lại.") => {
   const rawMsg =
     typeof err === "string"
@@ -104,7 +214,7 @@ export const formatFriendlyImportError = (err, fallback = "Có lỗi xảy ra, v
   if (RAW_SQL_ERROR_PATTERN.test(rawMsg)) {
     return "Dữ liệu liên kết chưa hợp lệ (ví dụ: nhóm hàng hóa/dịch vụ hoặc danh mục tham chiếu chưa khớp). Vui lòng kiểm tra lại hoặc báo quản trị viên.";
   }
-  return rawMsg;
+  return humanizeTechnicalText(rawMsg);
 };
 
 export const GUQ_ORIGINAL_STATUS_LABELS = {
@@ -122,7 +232,7 @@ export const formatGuqOriginalStatus = (code) => {
 };
 
 export const CUSTOMER_RESOLUTION_META = {
-  MATCHED_EXISTING: { label: "Khớp CRM", color: "green" },
+  MATCHED_EXISTING: { label: "Khớp khách hàng", color: "green" },
   WILL_CREATE_NEW: { label: "Tạo KH mới", color: "gold" },
   CONFLICT_PREFIX_MISMATCH: { label: "Trùng mã KH khác", color: "red" },
   CONFLICT_MULTIPLE_NAME: { label: "Trùng nhiều KH", color: "orange" },

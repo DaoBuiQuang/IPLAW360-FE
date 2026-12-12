@@ -324,6 +324,7 @@ const AppRoutes = ({ notification, setNotification }) => {
 
           <Route path="/autofill-import-vn" element={<Navigate to="/vn/import/overview" replace />} />
           <Route path="/vn/import/overview" element={<ImportOverviewPage />} />
+          <Route path="/vn/import/upload" element={<ImportUploadPage />} />
           <Route path="/vn/import/upload/:typeCode" element={<ImportUploadPage />} />
           <Route path="/vn/import/batch/:batchId/:stage" element={<ImportBatchProcessPage />} />
           <Route path="/vn/import/queue/:tab" element={<ImportQueuePage />} />

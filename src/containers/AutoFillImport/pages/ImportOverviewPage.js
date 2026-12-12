@@ -2,16 +2,16 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import { Button, Spin } from "antd";
-import { ArrowRight, FileDown, RefreshCw } from "lucide-react";
+import { RefreshCw, UploadCloud } from "lucide-react";
 import callAPI from "../../../utils/api";
 import { showError } from "../../../components/commom/Notification";
-import { IMPORT_TYPES, downloadTemplateXlsx } from "../autoFillParser";
 import {
   APPLIED_BATCH_STATUSES,
   BATCH_STATUS_META,
   PENDING_BATCH_STATUSES,
   REJECTED_BATCH_STATUSES,
   formatFriendlyImportError,
+  formatSourceLabel,
   renderStatusTag,
   resolveBatchNextRoute,
 } from "../autoFillConstants";
@@ -60,9 +60,20 @@ function ImportOverviewPage() {
         <ImportPageHeader
           title="Tổng quan Quản lý nhập liệu"
           rightExtra={
-            <Button size="small" icon={<RefreshCw size={13} />} onClick={fetchBatches}>
-              Làm mới
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button size="small" icon={<RefreshCw size={13} />} onClick={fetchBatches}>
+                Làm mới
+              </Button>
+              <Button
+                size="small"
+                type="primary"
+                icon={<UploadCloud size={14} />}
+                style={{ backgroundColor: "#009999" }}
+                onClick={() => navigate("/vn/import/upload")}
+              >
+                Tải tệp nhập liệu
+              </Button>
+            </div>
           }
         />
 
@@ -86,39 +97,21 @@ function ImportOverviewPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
-            {Object.values(IMPORT_TYPES).map((t) => (
-              <div
-                key={t.code}
-                className="bg-white rounded-xl border border-slate-200 hover:border-[#009999] transition shadow-sm p-4 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-xs font-bold px-2 py-0.5 rounded bg-orange-50 text-orange-700 border border-orange-200">
-                      {t.shortTitle}
-                    </span>
-                    <span className="text-xs text-slate-400">{t.targetCode}</span>
-                  </div>
-                  <h2 className="text-sm font-bold text-slate-800 mb-3">{t.title}</h2>
-                </div>
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => downloadTemplateXlsx(t.code)}
-                    className="text-xs text-slate-600 hover:text-[#009999] flex items-center gap-1"
-                  >
-                    <FileDown size={14} /> Tải mẫu
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/vn/import/upload/${t.code}`)}
-                    className="px-3 py-1.5 rounded-lg bg-[#009999] hover:bg-[#007a7a] text-white text-xs font-semibold flex items-center gap-1"
-                  >
-                    Tạo lô <ArrowRight size={13} />
-                  </button>
-                </div>
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-sm font-bold text-slate-800">Nhập liệu một cửa tự động</div>
+              <div className="text-xs text-slate-500 mt-0.5">
+                Tải lên tệp Công báo A, Công báo B, Công văn Cục SHTT hoặc Đơn nhãn hiệu cũ — hệ thống tự nhận diện loại dữ liệu.
               </div>
-            ))}
+            </div>
+            <Button
+              type="primary"
+              icon={<UploadCloud size={15} />}
+              style={{ backgroundColor: "#009999" }}
+              onClick={() => navigate("/vn/import/upload")}
+            >
+              Tải tệp nhập liệu
+            </Button>
           </div>
 
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
@@ -163,7 +156,7 @@ function ImportOverviewPage() {
                     batches.slice(0, 15).map((b) => (
                       <tr key={b.id} className="border-b hover:bg-slate-50">
                         <td className="p-2.5 font-mono font-semibold text-[#009999]">{b.maBatch}</td>
-                        <td className="p-2.5">{b.nguonDuLieu}</td>
+                        <td className="p-2.5">{formatSourceLabel(b.nguonDuLieu)}</td>
                         <td className="p-2.5 max-w-[220px] truncate" title={b.tenFileNguon}>
                           {b.tenFileNguon || "—"}
                         </td>

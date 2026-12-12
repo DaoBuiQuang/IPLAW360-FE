@@ -277,27 +277,9 @@ function MenuLeft() {
                       </NavLink>
                     </li>
                     <li>
-                      <NavLink to="/vn/import/upload/IMP-01" className={navLinkClass}>
-                        <FileText size={14} />
-                        <span className="text-left w-full">Import Công báo A</span>
-                      </NavLink>
-                    </li>
-                    <li>
-                      <NavLink to="/vn/import/upload/IMP-02" className={navLinkClass}>
-                        <FileText size={14} />
-                        <span className="text-left w-full">Import Công báo B</span>
-                      </NavLink>
-                    </li>
-                    <li>
-                      <NavLink to="/vn/import/upload/IMP-03" className={navLinkClass}>
-                        <FileSignature size={14} />
-                        <span className="text-left w-full">Import công văn / thông báo</span>
-                      </NavLink>
-                    </li>
-                    <li>
-                      <NavLink to="/vn/import/upload/IMP-04" className={navLinkClass}>
-                        <ClipboardCheck size={14} />
-                        <span className="text-left w-full">Import đơn nhãn hiệu cũ</span>
+                      <NavLink to="/vn/import/upload" className={navLinkClass}>
+                        <UploadCloud size={14} />
+                        <span className="text-left w-full">Tải tệp nhập liệu</span>
                       </NavLink>
                     </li>
                     <li>

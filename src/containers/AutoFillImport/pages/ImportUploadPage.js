@@ -2,8 +2,9 @@ import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import dayjs from "dayjs";
-import { Alert, Button, Input, Modal, Select, Spin, Tag } from "antd";
-import { CheckCircle2, FileDown, UploadCloud, XCircle } from "lucide-react";
+import Swal from "sweetalert2";
+import { Alert, Button, Dropdown, Input, Select, Spin, Tag } from "antd";
+import { CheckCircle2, ChevronDown, ChevronUp, FileDown, UploadCloud, XCircle } from "lucide-react";
 import { getApiBaseUrl } from "../../../utils/fileUrlHelper";
 import { showError, showSuccess, showWarning } from "../../../components/commom/Notification";
 import {
@@ -14,14 +15,17 @@ import {
   downloadTemplateXlsx,
   parseSpreadsheetForAutoFill,
 } from "../autoFillParser";
-import { OBJECT_TYPES, formatFriendlyImportError } from "../autoFillConstants";
+import {
+  APPLIED_BATCH_STATUSES,
+  OBJECT_TYPES,
+  formatBatchStatusLabel,
+  formatFriendlyImportError,
+} from "../autoFillConstants";
 import { ImportPageHeader, TraineeImportGuard } from "../components/ImportBatchStepper";
 
 function ImportUploadPage() {
   const { typeCode } = useParams();
   const navigate = useNavigate();
-  const activeTypeCode = IMPORT_TYPES[typeCode] ? typeCode : "IMP-01";
-  const typeMeta = IMPORT_TYPES[activeTypeCode];
 
   const [subStep, setSubStep] = useState(1); // 1: Chọn & tải file, 2: Kiểm tra cấu trúc
   const [loading, setLoading] = useState(false);
@@ -31,45 +35,27 @@ function ImportUploadPage() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [fileSha256, setFileSha256] = useState("");
   const [parsedPreview, setParsedPreview] = useState(null);
+  const [resolvedTypeCode, setResolvedTypeCode] = useState(
+    IMPORT_TYPES[typeCode] ? typeCode : null
+  );
+  const [showColumnDetails, setShowColumnDetails] = useState(false);
 
-  const prevTypeRef = useRef(activeTypeCode);
-  const skipConfirmOnceRef = useRef(false);
+  const prevRouteTypeRef = useRef(typeCode);
 
-  // Tự động hỏi khi đang có file nháp mà người dùng bấm đổi sang menu Import khác
   useEffect(() => {
-    if (prevTypeRef.current === activeTypeCode) return;
-    const previousType = prevTypeRef.current;
-    prevTypeRef.current = activeTypeCode;
+    if (prevRouteTypeRef.current === typeCode) return;
+    prevRouteTypeRef.current = typeCode;
+    setSelectedFile(null);
+    setParsedPreview(null);
+    setFileSha256("");
+    setSoCongBaoInput("");
+    setGhiChuLo("");
+    setResolvedTypeCode(IMPORT_TYPES[typeCode] ? typeCode : null);
+    setShowColumnDetails(false);
+    setSubStep(1);
+  }, [typeCode]);
 
-    if (skipConfirmOnceRef.current) {
-      skipConfirmOnceRef.current = false;
-      return;
-    }
-
-    if (selectedFile) {
-      Modal.confirm({
-        title: "Đổi loại nhập liệu",
-        content: `Tệp "${selectedFile.name}" đang chọn thuộc mục khác. Xóa tệp tạm này để tải tệp mới?`,
-        okText: "Đồng ý",
-        cancelText: "Quay lại",
-        onOk: () => {
-          setSelectedFile(null);
-          setParsedPreview(null);
-          setFileSha256("");
-          setSubStep(1);
-        },
-        onCancel: () => {
-          skipConfirmOnceRef.current = true;
-          prevTypeRef.current = previousType;
-          navigate(`/vn/import/upload/${previousType}`, { replace: true });
-        },
-      });
-    } else {
-      setSubStep(1);
-    }
-  }, [activeTypeCode, navigate, selectedFile]);
-
-  const handleFileChosen = async (file, overrideType = activeTypeCode) => {
+  const handleFileChosen = async (file, explicitOverrideType = null) => {
     if (!file) return;
     const ext = file.name.split(".").pop()?.toLowerCase();
     if (!["xlsx", "xls", "csv"].includes(ext)) {
@@ -84,12 +70,14 @@ function ImportUploadPage() {
     setLoading(true);
     try {
       const [parsed, sha] = await Promise.all([
-        parseSpreadsheetForAutoFill(file, overrideType),
+        parseSpreadsheetForAutoFill(file, explicitOverrideType),
         computeFileSha256(file),
       ]);
       setSelectedFile(file);
       setFileSha256(sha);
       setParsedPreview(parsed);
+      setResolvedTypeCode(parsed.resolvedTypeCode || null);
+      setShowColumnDetails(false);
       setSubStep(2);
     } catch (err) {
       showError("Không đọc được nội dung tệp", err.message || "Vui lòng kiểm tra lại định dạng tệp.");
@@ -98,11 +86,9 @@ function ImportUploadPage() {
     }
   };
 
-  // Chuyển nhanh sang đúng loại file hệ thống gợi ý mà không phải chọn lại file
-  const handleSwitchToSuggestedType = async (targetCode) => {
+  // Cho phép người dùng đổi hoặc xác nhận loại tệp ngay tại Bước 2 mà không phải chọn lại file
+  const handleChangeDetectedType = async (targetCode) => {
     if (!selectedFile || !IMPORT_TYPES[targetCode]) return;
-    skipConfirmOnceRef.current = true;
-    navigate(`/vn/import/upload/${targetCode}`);
     await handleFileChosen(selectedFile, targetCode);
   };
 
@@ -111,16 +97,17 @@ function ImportUploadPage() {
       .filter((r) => r.rowErrors?.length > 0)
       .map((r) => [r.dongSo, r.soDon || "", "Lỗi dữ liệu", r.rowErrors.join(" | ")]);
     downloadCsvFile(
-      `LoiCauTruc_${activeTypeCode}_${dayjs().format("YYYYMMDD_HHmm")}.csv`,
+      `LoiCauTruc_${resolvedTypeCode || "IMPORT"}_${dayjs().format("YYYYMMDD_HHmm")}.csv`,
       ["Dòng", "Số đơn", "Loại", "Chi tiết"],
       errRows
     );
   };
 
   const handleCreateBatchAndMatch = async (forceReimport = false) => {
-    if (!selectedFile || !parsedPreview) return;
+    const activeMeta = resolvedTypeCode ? IMPORT_TYPES[resolvedTypeCode] : null;
+    if (!selectedFile || !parsedPreview || !activeMeta) return;
     if (!parsedPreview.headerValidation?.valid) {
-      showWarning("Thiếu cột bắt buộc", "Vui lòng kiểm tra lại tên cột trong tệp.");
+      showWarning("Cấu trúc tệp chưa đạt", "Vui lòng chọn đúng loại tệp hoặc kiểm tra lại cột dữ liệu.");
       return;
     }
     if (!parsedPreview.items?.length) {
@@ -133,8 +120,8 @@ function ImportUploadPage() {
       const token = localStorage.getItem("token");
       const formData = new FormData();
       formData.append("file", selectedFile);
-      formData.append("nguonDuLieu", typeMeta.nguonDuLieu);
-      formData.append("loaiImportCode", activeTypeCode);
+      formData.append("nguonDuLieu", activeMeta.nguonDuLieu);
+      formData.append("loaiImportCode", resolvedTypeCode);
       formData.append("loaiDoiTuong", loaiDoiTuong);
       formData.append("maQuocGia", "VN");
       if (forceReimport) formData.append("forceReimport", "true");
@@ -149,6 +136,7 @@ function ImportUploadPage() {
       formData.append("items", JSON.stringify(payloadItems));
 
       const response = await axios.post(`${getApiBaseUrl()}/autofill/batches`, formData, {
+        timeout: 60000,
         headers: {
           "Content-Type": "multipart/form-data",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -164,13 +152,32 @@ function ImportUploadPage() {
     } catch (err) {
       const msg = formatFriendlyImportError(err);
       if (err?.response?.status === 409 && !forceReimport) {
-        Modal.confirm({
+        const existingBatch = err?.response?.data?.existingBatch;
+        setLoading(false);
+        const duplicateText = existingBatch?.maBatch
+          ? `Tệp này đã từng được nhập ở lô "${existingBatch.maBatch}" (trạng thái: ${formatBatchStatusLabel(existingBatch.trangThaiBatch)}). Bạn muốn tạo thêm lô mới để đối chiếu lại không?`
+          : `${msg} Bạn muốn tạo một lô mới để đối chiếu lại không?`;
+        const result = await Swal.fire({
+          icon: "warning",
           title: "Tệp này đã từng được tải lên",
-          content: `${msg} Bạn vẫn muốn tạo một lô mới để đối chiếu lại?`,
-          okText: "Vẫn tạo lô mới",
-          cancelText: "Hủy",
-          onOk: () => handleCreateBatchAndMatch(true),
+          text: duplicateText,
+          showCancelButton: true,
+          showDenyButton: Boolean(existingBatch?.id),
+          confirmButtonText: "Vẫn tạo lô mới",
+          denyButtonText: "Mở lô đã nhập",
+          cancelButtonText: "Hủy",
+          confirmButtonColor: "#009999",
+          denyButtonColor: "#475569",
         });
+        if (result.isConfirmed) {
+          await handleCreateBatchAndMatch(true);
+        } else if (result.isDenied && existingBatch?.id) {
+          const targetStage = APPLIED_BATCH_STATUSES.includes(existingBatch.trangThaiBatch)
+            ? "result"
+            : "match";
+          navigate(`/vn/import/batch/${existingBatch.id}/${targetStage}`);
+        }
+        return;
       } else {
         showError("Không tạo được lô đối chiếu", msg);
       }
@@ -179,28 +186,36 @@ function ImportUploadPage() {
     }
   };
 
-  const suggestedCode = parsedPreview?.headerValidation?.suggestedImportType;
-  const showTypeSuggestion = suggestedCode && suggestedCode !== activeTypeCode;
+  const activeMeta = resolvedTypeCode ? IMPORT_TYPES[resolvedTypeCode] : null;
+  const pageTitle = subStep === 2 && activeMeta ? activeMeta.title : "Tải tệp nhập liệu";
+
+  /* Khối tải tệp mẫu tạm thời — dễ gỡ bỏ khi hệ thống đã vận hành ổn định */
+  const templateMenuItems = Object.values(IMPORT_TYPES).map((t) => ({
+    key: t.code,
+    label: t.title,
+    onClick: () => downloadTemplateXlsx(t.code),
+  }));
+
+  const typeSelectOptions = Object.values(IMPORT_TYPES).map((t) => ({
+    value: t.code,
+    label: t.title,
+  }));
 
   return (
     <TraineeImportGuard>
       <div className="p-4 md:p-6 bg-slate-50 min-h-screen text-slate-800 text-left">
-        <ImportPageHeader
-          title={typeMeta.title}
-          activeStep={subStep}
-        />
+        <ImportPageHeader title={pageTitle} activeStep={subStep} />
 
-        <Spin spinning={loading} tip="Đang đọc tệp dữ liệu...">
+        <Spin spinning={loading} tip="Đang đọc & nhận diện tệp dữ liệu...">
           {subStep === 1 && (
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <span className="text-sm font-bold text-slate-800">Thông tin lô &amp; Tải tệp</span>
-                <Button
-                  icon={<FileDown size={14} />}
-                  onClick={() => downloadTemplateXlsx(activeTypeCode)}
-                >
-                  Tải tệp mẫu
-                </Button>
+                <Dropdown menu={{ items: templateMenuItems }} trigger={["click"]}>
+                  <Button icon={<FileDown size={14} />}>
+                    Tải tệp mẫu <ChevronDown size={13} className="inline ml-1" />
+                  </Button>
+                </Dropdown>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
@@ -217,7 +232,7 @@ function ImportUploadPage() {
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1 text-left">
-                    Số Công báo / Ký hiệu đợt
+                    Số Công báo / Ký hiệu đợt (nếu có)
                   </label>
                   <Input
                     placeholder="VD: 465A"
@@ -242,16 +257,20 @@ function ImportUploadPage() {
                 <div className="text-sm font-semibold text-slate-700">
                   {selectedFile
                     ? `Đã chọn: ${selectedFile.name} (${(selectedFile.size / 1024).toFixed(1)} KB)`
-                    : "Chọn tệp Excel (.xlsx, .xls) hoặc CSV"}
+                    : "Chọn tệp Excel (.xlsx, .xls) hoặc CSV bất kỳ"}
                 </div>
                 <div className="text-xs text-slate-500 mt-1">
-                  Cột bắt buộc: {typeMeta.requiredColumns.map((c) => c.label).join(", ")}
+                  Hệ thống tự nhận diện Công báo A, Công báo B, Công văn Cục SHTT và Đơn nhãn hiệu cũ / eFiling
                 </div>
                 <input
                   type="file"
                   accept=".xlsx,.xls,.csv"
                   className="hidden"
-                  onChange={(e) => handleFileChosen(e.target.files?.[0])}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    handleFileChosen(file, null);
+                  }}
                 />
               </label>
 
@@ -272,43 +291,75 @@ function ImportUploadPage() {
 
           {subStep === 2 && parsedPreview && (
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="text-sm font-bold text-slate-800">
                   Tệp: <span className="text-[#009999]">{selectedFile?.name}</span>
                   <span className="font-normal text-xs text-slate-500 ml-2">
                     (Sheet: {parsedPreview.headerValidation.activeSheet} • Dòng tiêu đề: {parsedPreview.headerValidation.headerRowNumber})
                   </span>
                 </div>
-                {parsedPreview.headerValidation.valid ? (
-                  <Tag color="success" icon={<CheckCircle2 size={12} className="inline mr-1" />}>
-                    Cấu trúc đạt
-                  </Tag>
-                ) : (
-                  <Tag color="error" icon={<XCircle size={12} className="inline mr-1" />}>
-                    Thiếu cột bắt buộc
-                  </Tag>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeMeta && (
+                    <Tag color="cyan" className="m-0">
+                      Loại tệp: <b>{activeMeta.shortTitle}</b>
+                    </Tag>
+                  )}
+                  <Select
+                    size="small"
+                    style={{ width: 230 }}
+                    placeholder="Chọn loại dữ liệu..."
+                    value={resolvedTypeCode || undefined}
+                    options={typeSelectOptions}
+                    onChange={handleChangeDetectedType}
+                  />
+                  {parsedPreview.headerValidation.valid ? (
+                    <Tag color="success" icon={<CheckCircle2 size={12} className="inline mr-1" />}>
+                      Cấu trúc đạt
+                    </Tag>
+                  ) : (
+                    <Tag color="error" icon={<XCircle size={12} className="inline mr-1" />}>
+                      Cần kiểm tra
+                    </Tag>
+                  )}
+                </div>
               </div>
 
-              {showTypeSuggestion && (
+              {parsedPreview.headerValidation.unrecognizedFile && (
                 <Alert
-                  type="info"
+                  type="error"
                   showIcon
-                  message={`Tệp này phù hợp với mục "${IMPORT_TYPES[suggestedCode]?.title}"`}
-                  action={
-                    <Button
-                      size="small"
-                      type="primary"
-                      style={{ backgroundColor: "#009999" }}
-                      onClick={() => handleSwitchToSuggestedType(suggestedCode)}
-                    >
-                      Chuyển sang {IMPORT_TYPES[suggestedCode]?.shortTitle}
-                    </Button>
+                  message="Tệp này chưa khớp với cấu trúc dữ liệu hồ sơ nhãn hiệu. Vui lòng kiểm tra lại hoặc chọn tệp khác."
+                />
+              )}
+
+              {parsedPreview.headerValidation.needsTypeSelection && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  message="Tệp chỉ có cột cơ bản nên hệ thống chưa tự phân loại chắc chắn. Vui lòng chọn đúng loại dữ liệu:"
+                  description={
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {Object.values(IMPORT_TYPES).map((t) => (
+                        <Button
+                          key={t.code}
+                          size="small"
+                          type={parsedPreview.detection?.detectedType === t.code ? "primary" : "default"}
+                          style={
+                            parsedPreview.detection?.detectedType === t.code
+                              ? { backgroundColor: "#009999" }
+                              : undefined
+                          }
+                          onClick={() => handleChangeDetectedType(t.code)}
+                        >
+                          {t.shortTitle}
+                        </Button>
+                      ))}
+                    </div>
                   }
                 />
               )}
 
-              {!parsedPreview.headerValidation.valid && (
+              {parsedPreview.headerValidation.missingCols?.length > 0 && (
                 <Alert
                   type="error"
                   showIcon
@@ -341,38 +392,61 @@ function ImportUploadPage() {
                 </div>
               </div>
 
-              <div className="overflow-x-auto max-h-[360px]">
-                <table className="w-full text-xs border-collapse">
-                  <thead className="sticky top-0 bg-slate-100">
-                    <tr className="border-b text-slate-700">
-                      <th className="p-2 text-left">Cột trong tệp</th>
-                      <th className="p-2 text-left">Trường dữ liệu hệ thống</th>
-                      <th className="p-2 text-center">Kết quả</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {parsedPreview.headerValidation.mappedHeaders.map((m, idx) => (
-                      <tr key={idx} className="border-b">
-                        <td className="p-2 font-medium">{m.rawHeader}</td>
-                        <td className="p-2 text-[#009999]">
-                          {FIELD_LABELS_VI[m.canonicalKey] || m.canonicalKey}
-                        </td>
-                        <td className="p-2 text-center">
-                          <Tag color="success">Đạt</Tag>
-                        </td>
-                      </tr>
-                    ))}
-                    {parsedPreview.headerValidation.unknownHeaders.map((u, idx) => (
-                      <tr key={`u_${idx}`} className="border-b bg-slate-50/70">
-                        <td className="p-2 text-slate-600">{u}</td>
-                        <td className="p-2 text-slate-400 italic">Lưu tham khảo</td>
-                        <td className="p-2 text-center">
-                          <Tag>Bỏ qua</Tag>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="pt-1">
+                <Button
+                  size="small"
+                  type="link"
+                  className="px-0 text-[#009999]"
+                  onClick={() => setShowColumnDetails((v) => !v)}
+                >
+                  {showColumnDetails ? (
+                    <>
+                      <ChevronUp size={14} className="inline mr-1" />
+                      Ẩn chi tiết cột nhận diện ({parsedPreview.headerValidation.mappedHeaders.length})
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown size={14} className="inline mr-1" />
+                      Xem chi tiết cột nhận diện ({parsedPreview.headerValidation.mappedHeaders.length})
+                    </>
+                  )}
+                </Button>
+
+                {showColumnDetails && (
+                  <div className="overflow-x-auto max-h-[340px] mt-2 border rounded-lg">
+                    <table className="w-full text-xs border-collapse">
+                      <thead className="sticky top-0 bg-slate-100">
+                        <tr className="border-b text-slate-700">
+                          <th className="p-2 text-left">Cột trong tệp</th>
+                          <th className="p-2 text-left">Trường dữ liệu hệ thống</th>
+                          <th className="p-2 text-center">Kết quả</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {parsedPreview.headerValidation.mappedHeaders.map((m, idx) => (
+                          <tr key={idx} className="border-b">
+                            <td className="p-2 font-medium">{m.rawHeader}</td>
+                            <td className="p-2 text-[#009999]">
+                              {FIELD_LABELS_VI[m.canonicalKey] || m.canonicalKey}
+                            </td>
+                            <td className="p-2 text-center">
+                              <Tag color="success">Đạt</Tag>
+                            </td>
+                          </tr>
+                        ))}
+                        {parsedPreview.headerValidation.unknownHeaders.map((u, idx) => (
+                          <tr key={`u_${idx}`} className="border-b bg-slate-50/70">
+                            <td className="p-2 text-slate-600">{u}</td>
+                            <td className="p-2 text-slate-400 italic">Lưu tham khảo</td>
+                            <td className="p-2 text-center">
+                              <Tag>Bỏ qua</Tag>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap justify-between gap-2 pt-2">
@@ -387,7 +461,12 @@ function ImportUploadPage() {
                 <Button
                   type="primary"
                   style={{ backgroundColor: "#009999" }}
-                  disabled={!parsedPreview.headerValidation.valid || parsedPreview.items.length === 0}
+                  loading={loading}
+                  disabled={
+                    !resolvedTypeCode ||
+                    !parsedPreview.headerValidation.valid ||
+                    parsedPreview.items.length === 0
+                  }
                   onClick={() => handleCreateBatchAndMatch(false)}
                 >
                   Đối chiếu dữ liệu

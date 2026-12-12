@@ -30,7 +30,8 @@ export function ImportPageHeader({
 }) {
   const navigate = useNavigate();
   const auth = useSelector((state) => state.auth || {});
-  const isApprover = isAdminRole(auth.role) || auth.role === "manager";
+  const isApprover =
+    isAdminRole(auth.role) || String(auth.role || "").trim().toLowerCase() === "manager";
 
   const handleStepClick = (stepItem) => {
     if (!batch?.id) return;
@@ -87,7 +88,7 @@ export function ImportPageHeader({
                 Lô <b className="font-mono text-[#009999]">{batch.maBatch}</b>
               </span>
               <span>•</span>
-              <span>Revision v{batch.revision || 1}</span>
+              <span>Lần hiệu chỉnh {batch.revision || 1}</span>
               <span>•</span>
               {renderStatusTag(batch.trangThaiBatch, BATCH_STATUS_META)}
             </div>
