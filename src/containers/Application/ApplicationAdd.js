@@ -11,6 +11,7 @@ import DiphimaProcess from "../../components/TrademarkRegistrationProcess/Diphim
 import DegreeInformation from "../../components/TrademarkRegistrationProcess/DegreeInformation";
 import ContentReview from "../../components/TrademarkRegistrationProcess/ContentReview";
 import CompleteDocumentation from "../../components/TrademarkRegistrationProcess/CompleteDocumentation";
+import TrademarkExtendedFieldsSection from "../../components/TrademarkRegistrationProcess/TrademarkExtendedFieldsSection";
 import DonProgress from "../../components/commom/DonProgess.js";
 import { DatePicker, Radio, Spin } from 'antd';
 import 'dayjs/locale/vi';
@@ -135,6 +136,33 @@ function ApplicationAdd() {
     const [idSoBangOld, setIdSoBangOld] = useState(null);
     const [idGUQ, setIdGUQ] = useState(null);
     const [daiDienSHTT, setDaiDienSHTT] = useState("Công ty tư vấn SHTT IPAC");
+    const [idDaiDienSHTT, setIdDaiDienSHTT] = useState(null);
+    const [maHoSoTTHC, setMaHoSoTTHC] = useState("");
+    const [maThamChieuToKhai, setMaThamChieuToKhai] = useState("");
+    const [kenhNopDon, setKenhNopDon] = useState("QUOC_GIA");
+    const [soDangKyQuocTe, setSoDangKyQuocTe] = useState("");
+    const [loaiNhanHieu, setLoaiNhanHieu] = useState("THONG_THUONG");
+    const [loaiDauHieu, setLoaiDauHieu] = useState("");
+    const [mauSacYeuCauBaoHo, setMauSacYeuCauBaoHo] = useState("");
+    const [moTaNhanHieu, setMoTaNhanHieu] = useState("");
+    const [tuyenBoLoaiTruBaoHo, setTuyenBoLoaiTruBaoHo] = useState("");
+    const [phienAm, setPhienAm] = useState("");
+    const [dichNghia, setDichNghia] = useState("");
+    const [maPhanLoaiVienna, setMaPhanLoaiVienna] = useState("");
+    const [laNhanHinhThuanTuy, setLaNhanHinhThuanTuy] = useState(false);
+    const [phanChuNhanHieu, setPhanChuNhanHieu] = useState("");
+    const [tongLePhiToKhai, setTongLePhiToKhai] = useState("");
+    const [ngayKyToKhai, setNgayKyToKhai] = useState(null);
+    const [trangThaiBanGocGUQ, setTrangThaiBanGocGUQ] = useState("BAN_GOC_KEM_THEO");
+    const [hanNopBanGocGUQ, setHanNopBanGocGUQ] = useState(null);
+    const [ngayNopBanGocGUQ, setNgayNopBanGocGUQ] = useState(null);
+    const [soQuyetDinhChapNhanHopLe, setSoQuyetDinhChapNhanHopLe] = useState("");
+    const [soCongBaoDon, setSoCongBaoDon] = useState("");
+    const [soThongBaoCapBang, setSoThongBaoCapBang] = useState("");
+    const [spdvDetails, setSpdvDetails] = useState([]);
+    const [dongChuDon, setDongChuDon] = useState([]);
+    const [quyenUuTiens, setQuyenUuTiens] = useState([]);
+    const [chiTietPhis, setChiTietPhis] = useState([]);
     const [laDonTiepNhan, setLaDonTiepNhan] = useState(Boolean(navState.autoTiepNhan));
     const [loadingClone, setLoadingClone] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -144,7 +172,9 @@ function ApplicationAdd() {
     const prevIdKhachHangRef = useRef(null);
     const [errors, setErrors] = useState({});
     const hasTenNhanHieu =
-        (tenNhanHieu || "").trim() !== "" || String(maNhanHieuOld || "").trim() !== "";
+        (tenNhanHieu || "").trim() !== "" ||
+        String(maNhanHieuOld || "").trim() !== "" ||
+        (laNhanHinhThuanTuy && Boolean(linkAnh));
     const hasSPDV = Array.isArray(maSPDVList) && maSPDVList.length > 0;
     const hasSoDon = (soDon || "").trim() !== "";
 
@@ -449,7 +479,12 @@ function ApplicationAdd() {
     };
 
     const handleApplication = async (cloneAfterSave = false) => {
-        if (!laDonTiepNhan && giayUyQuyenGoc === false && !(maUyQuyen || "").trim()) {
+        if (
+            !laDonTiepNhan &&
+            giayUyQuyenGoc === false &&
+            trangThaiBanGocGUQ !== "BAN_SAO_NOP_GOC_SAU" &&
+            !(maUyQuyen || "").trim()
+        ) {
             showError(
                 "Thiếu thông tin!",
                 "Vui lòng nhập số đơn có giấy ủy quyền gốc khi sử dụng bản sao giấy ủy quyền."
@@ -527,11 +562,42 @@ function ApplicationAdd() {
                     taiLieus: taiLieuList,
                     giayUyQuyenGoc: giayUyQuyenGoc,
                     maUyQuyen: maUyQuyen || null,
-                    nhanHieu,
+                    trangThaiBanGocGUQ: trangThaiBanGocGUQ || null,
+                    hanNopBanGocGUQ: hanNopBanGocGUQ || null,
+                    ngayNopBanGocGUQ: ngayNopBanGocGUQ || null,
+                    nhanHieu: {
+                        ...nhanHieu,
+                        laNhanHinhThuanTuy,
+                        phanChuNhanHieu: phanChuNhanHieu || null,
+                        moTa: moTaNhanHieu || null,
+                    },
                     vuViecs: vuViecList,
                     idSoBangOld: idSoBangOld,
                     idGUQ: idGUQ,
+                    idDaiDienSHTT: idDaiDienSHTT || null,
                     daiDienSHTT: daiDienSHTT,
+                    maHoSoTTHC: maHoSoTTHC || null,
+                    maThamChieuToKhai: maThamChieuToKhai || null,
+                    kenhNopDon: kenhNopDon || "QUOC_GIA",
+                    soDangKyQuocTe: soDangKyQuocTe || null,
+                    loaiNhanHieu: loaiNhanHieu || "THONG_THUONG",
+                    loaiDauHieu: loaiDauHieu || null,
+                    mauSacYeuCauBaoHo: mauSacYeuCauBaoHo || null,
+                    moTaNhanHieu: moTaNhanHieu || null,
+                    tuyenBoLoaiTruBaoHo: tuyenBoLoaiTruBaoHo || null,
+                    phienAm: phienAm || null,
+                    dichNghia: dichNghia || null,
+                    maPhanLoaiVienna: maPhanLoaiVienna || null,
+                    coQuyenUuTien: quyenUuTiens.length > 0,
+                    tongLePhiToKhai: tongLePhiToKhai !== "" && tongLePhiToKhai !== null ? Number(tongLePhiToKhai) : null,
+                    ngayKyToKhai: ngayKyToKhai || null,
+                    soQuyetDinhChapNhanHopLe: soQuyetDinhChapNhanHopLe || null,
+                    soCongBaoDon: soCongBaoDon || null,
+                    soThongBaoCapBang: soThongBaoCapBang || null,
+                    spdvDetails,
+                    dongChuDon: dongChuDon.length > 0 ? dongChuDon : undefined,
+                    quyenUuTiens,
+                    chiTietPhis,
                     expense_notes: expenseNotes,
                     maNguoiXuLy1: nguoiXuLyChinh,
                     maNguoiXuLy2: nguoiXuLyPhu,
@@ -831,6 +897,53 @@ function ApplicationAdd() {
                                 laDonTiepNhan={laDonTiepNhan}
                             />
                         </div>
+                        <TrademarkExtendedFieldsSection
+                            maHoSoTTHC={maHoSoTTHC}
+                            setMaHoSoTTHC={setMaHoSoTTHC}
+                            maThamChieuToKhai={maThamChieuToKhai}
+                            setMaThamChieuToKhai={setMaThamChieuToKhai}
+                            kenhNopDon={kenhNopDon}
+                            setKenhNopDon={setKenhNopDon}
+                            soDangKyQuocTe={soDangKyQuocTe}
+                            setSoDangKyQuocTe={setSoDangKyQuocTe}
+                            loaiNhanHieu={loaiNhanHieu}
+                            setLoaiNhanHieu={setLoaiNhanHieu}
+                            loaiDauHieu={loaiDauHieu}
+                            setLoaiDauHieu={setLoaiDauHieu}
+                            mauSacYeuCauBaoHo={mauSacYeuCauBaoHo}
+                            setMauSacYeuCauBaoHo={setMauSacYeuCauBaoHo}
+                            moTaNhanHieu={moTaNhanHieu}
+                            setMoTaNhanHieu={setMoTaNhanHieu}
+                            tuyenBoLoaiTruBaoHo={tuyenBoLoaiTruBaoHo}
+                            setTuyenBoLoaiTruBaoHo={setTuyenBoLoaiTruBaoHo}
+                            phienAm={phienAm}
+                            setPhienAm={setPhienAm}
+                            dichNghia={dichNghia}
+                            setDichNghia={setDichNghia}
+                            maPhanLoaiVienna={maPhanLoaiVienna}
+                            setMaPhanLoaiVienna={setMaPhanLoaiVienna}
+                            laNhanHinhThuanTuy={laNhanHinhThuanTuy}
+                            setLaNhanHinhThuanTuy={setLaNhanHinhThuanTuy}
+                            phanChuNhanHieu={phanChuNhanHieu}
+                            setPhanChuNhanHieu={setPhanChuNhanHieu}
+                            tongLePhiToKhai={tongLePhiToKhai}
+                            setTongLePhiToKhai={setTongLePhiToKhai}
+                            ngayKyToKhai={ngayKyToKhai}
+                            setNgayKyToKhai={setNgayKyToKhai}
+                            idDaiDienSHTT={idDaiDienSHTT}
+                            setIdDaiDienSHTT={setIdDaiDienSHTT}
+                            daiDienSHTT={daiDienSHTT}
+                            setDaiDienSHTT={setDaiDienSHTT}
+                            dongChuDon={dongChuDon}
+                            setDongChuDon={setDongChuDon}
+                            maSPDVList={maSPDVList}
+                            spdvDetails={spdvDetails}
+                            setSpdvDetails={setSpdvDetails}
+                            quyenUuTiens={quyenUuTiens}
+                            setQuyenUuTiens={setQuyenUuTiens}
+                            chiTietPhis={chiTietPhis}
+                            setChiTietPhis={setChiTietPhis}
+                        />
                     </div>
 
                     {daChonNgayNopDon && (
@@ -860,6 +973,13 @@ function ApplicationAdd() {
                                 idGUQ={idGUQ}
                                 setIdGUQ={setIdGUQ}
                                 idKhachHang={idKhachHang}
+                                trangThaiBanGocGUQ={trangThaiBanGocGUQ}
+                                setTrangThaiBanGocGUQ={setTrangThaiBanGocGUQ}
+                                hanNopBanGocGUQ={hanNopBanGocGUQ}
+                                setHanNopBanGocGUQ={setHanNopBanGocGUQ}
+                                ngayNopBanGocGUQ={ngayNopBanGocGUQ}
+                                setNgayNopBanGocGUQ={setNgayNopBanGocGUQ}
+                                ngayNopDon={ngayNopDon}
                             />
                         </div>
                     )}
@@ -874,6 +994,8 @@ function ApplicationAdd() {
                                 setLichSuThamDinhHT={setLichSuThamDinhHT}
                                 ngayKQThamDinhHinhThuc_DK_SauKN={ngayKQThamDinhHinhThuc_DK_SauKN}
                                 setNgayKQThamDinhHinhThuc_DK_SauKN={setNgayKQThamDinhHinhThuc_DK_SauKN}
+                                soQuyetDinhChapNhanHopLe={soQuyetDinhChapNhanHopLe}
+                                setSoQuyetDinhChapNhanHopLe={setSoQuyetDinhChapNhanHopLe}
                                 buocXuLy={buocXuLy}
                                 setBuocXuLy={setBuocXuLy}
                                 manageBuocXuLyExternally={true}
@@ -887,6 +1009,8 @@ function ApplicationAdd() {
                                 setNgayCongBo_DuKien={setNgayCongBo_DuKien}
                                 ngayCongBo={ngayCongBo}
                                 setNgayCongBo={setNgayCongBo}
+                                soCongBaoDon={soCongBaoDon}
+                                setSoCongBaoDon={setSoCongBaoDon}
                             />
                         </div>
                     )}
@@ -935,6 +1059,8 @@ function ApplicationAdd() {
                             <DiphimaProcess
                                 ngayThongBaoCapBang={ngayThongBaoCapBang}
                                 setNgayThongBaoCapBang={setNgayThongBaoCapBang}
+                                soThongBaoCapBang={soThongBaoCapBang}
+                                setSoThongBaoCapBang={setSoThongBaoCapBang}
                                 ngayNopPhiCapBang={ngayNopPhiCapBang}
                                 setNgayNopPhiCapBang={setNgayNopPhiCapBang}
                                 ngayNhanBang={ngayNhanBang}

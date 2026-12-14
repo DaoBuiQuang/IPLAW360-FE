@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
 import { Spin, Modal, Radio, DatePicker, Input } from "antd";
 import callAPI from "../../utils/api";
+import { resolveFileUrl } from "../../utils/fileUrlHelper";
 import { showSuccess, showError } from "../../components/commom/Notification";
 import GcnFeedbackRoundsSection, {
   DeadlineBadge,
@@ -332,7 +333,7 @@ function Application_GH_NH_VNDetail() {
                 <div className="md:col-span-2 flex items-center gap-3 mt-1">
                   <span className="text-sm font-medium text-gray-600">Mẫu nhãn:</span>
                   <img
-                    src={gcn.linkAnh || nhanHieu.linkAnh}
+                    src={resolveFileUrl(gcn.linkAnh || nhanHieu.linkAnh)}
                     alt="Mẫu nhãn"
                     className="h-16 max-w-[120px] object-contain border rounded bg-white p-0.5"
                   />

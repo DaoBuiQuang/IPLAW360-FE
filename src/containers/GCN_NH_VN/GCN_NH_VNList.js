@@ -1,6 +1,7 @@
 import { useNavigate, useNavigationType } from "react-router-dom";
 import React, { useState, useEffect } from "react";
 import callAPI from "../../utils/api";
+import { isDisplayableImage, resolveFileUrl } from "../../utils/fileUrlHelper";
 import Select from "react-select";
 import { useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
@@ -800,10 +801,9 @@ function GCN_NH_VNList() {
                 <td className="p-2 text-table">{gcn_nh.tenDoiTac}</td>
                 <td className="p-2 text-table">{gcn_nh.tenNhanHieu}</td>
                 <td className="p-2 text-table">
-                  {typeof gcn_nh.linkAnh === "string" &&
-                  gcn_nh.linkAnh.startsWith("data:image/") ? (
+                  {isDisplayableImage(gcn_nh.linkAnh) ? (
                     <img
-                      src={gcn_nh.linkAnh}
+                      src={resolveFileUrl(gcn_nh.linkAnh)}
                       alt="Ảnh nhãn hiệu"
                       className="mx-auto max-h-20 rounded shadow-sm object-contain"
                     />

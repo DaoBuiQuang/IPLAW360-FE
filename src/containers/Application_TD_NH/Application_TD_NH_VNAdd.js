@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from 'dayjs';
 import callAPI from "../../utils/api.js";
+import { resolveFileUrl } from "../../utils/fileUrlHelper";
 import Select from "react-select";
 // import ExportWordButton from "../../components/ExportFile/ExportWordButton.js";
 import { DatePicker, Radio } from 'antd';
@@ -533,7 +534,7 @@ function Application_TD_NH_VNAdd() {
                                     <div className="flex justify-center items-center">
                                         {linkAnh ? (
                                             <img
-                                                src={linkAnh}
+                                                src={resolveFileUrl(linkAnh)}
                                                 alt="Ảnh nhãn hiệu"
                                                 className="h-40 border rounded-md shadow-sm"
                                             />

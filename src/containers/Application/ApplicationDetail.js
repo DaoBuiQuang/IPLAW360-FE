@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { resolveFileUrl } from "../../utils/fileUrlHelper";
 import { useNavigate, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import dayjs from 'dayjs';
@@ -189,7 +190,7 @@ function ApplicationDetail() {
                             <div className="col-span-1 md:col-span-2 text-center my-4">
                                 {linkAnh ? (
                                     <img
-                                        src={linkAnh}
+                                        src={resolveFileUrl(linkAnh)}
                                         alt="Ảnh nhãn hiệu"
                                         className="h-32 mx-auto border rounded-md shadow-sm"
                                     />

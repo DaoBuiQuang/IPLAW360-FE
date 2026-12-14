@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from 'dayjs';
 import callAPI from "../../utils/api.js";
+import { resolveFileUrl } from "../../utils/fileUrlHelper";
 import DonProgress_KH from "../../components/commom/DonProgress_KH.js";
 // import ExportWordButton from "../../components/ExportFile/ExportWordModal.js";
 import 'dayjs/locale/vi';
@@ -248,7 +249,7 @@ function Application_GH_NH_KHDetail() {
                             <div className="col-span-1 md:col-span-2 text-center my-4">
                                 {linkAnh ? (
                                     <img
-                                        src={linkAnh}
+                                        src={resolveFileUrl(linkAnh)}
                                         alt="Ảnh nhãn hiệu"
                                         className="h-32 mx-auto border rounded-md shadow-sm"
                                     />

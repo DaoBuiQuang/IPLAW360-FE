@@ -5,6 +5,7 @@ import { Spin, message, Select, Radio, DatePicker, Input, Checkbox, Upload, Butt
 import { UploadOutlined } from "@ant-design/icons";
 import "dayjs/locale/vi";
 import callAPI from "../../utils/api.js";
+import { resolveFileUrl } from "../../utils/fileUrlHelper";
 import { showSuccess, showError } from "../../components/commom/Notification.js";
 import DocumentSection from "../../components/UpdateDocument/DocumentSection.js";
 import { compressImageFileToDataUrl } from "../../utils/imageCompressHelper.js";
@@ -494,7 +495,7 @@ function GCN_CL_NH_VNFormCore({ mode = "add" }) {
                   )}
                   {anhBangCapLai && (
                     <img
-                      src={anhBangCapLai}
+                      src={resolveFileUrl(anhBangCapLai)}
                       alt="Ảnh scan cấp lại"
                       className="rounded-lg border max-w-xs h-auto"
                     />

@@ -1,7 +1,25 @@
 import React, { useState, useEffect } from "react";
+import dayjs from "dayjs";
+import { DatePicker } from "antd";
 import AddDocumentModal from "../UpdateDocument/AddDocumentModal";
 import callAPI from "../../utils/api";
 import Select from "react-select";
+import { downloadProtectedFile, uploadFileToCategory } from "../../utils/fileUrlHelper";
+
+const TRANG_THAI_GUQ_OPTIONS = [
+    { value: "BAN_GOC_KEM_THEO", label: "Bản gốc kèm theo đơn" },
+    { value: "BAN_SAO_NOP_GOC_SAU", label: "Bản sao (nộp bản gốc sau trong 1 tháng)" },
+    { value: "BAN_GOC_THEO_DON_KHAC", label: "Bản gốc đã nộp theo đơn khác" },
+    { value: "DA_NOP_BO_SUNG_GOC", label: "Đã nộp bổ sung bản gốc" },
+    { value: "KHONG_CO", label: "Chưa có / Không nộp" },
+];
+
+const LOAI_BAN_NOP_OPTIONS = [
+    { value: "BAN_GOC", label: "Bản gốc" },
+    { value: "BAN_SAO", label: "Bản sao" },
+    { value: "NOP_SAU", label: "Nộp sau" },
+    { value: "CHUA_NOP", label: "Chưa nộp" },
+];
 
 const DocumentSection = ({
     initialTaiLieus,
@@ -16,6 +34,13 @@ const DocumentSection = ({
     idGUQ,
     setIdGUQ,
     idKhachHang,
+    trangThaiBanGocGUQ,
+    setTrangThaiBanGocGUQ,
+    hanNopBanGocGUQ,
+    setHanNopBanGocGUQ,
+    ngayNopBanGocGUQ,
+    setNgayNopBanGocGUQ,
+    ngayNopDon,
 }) => {
     const [dsTaiLieu, setDsTaiLieu] = useState([]);
     const [dsGiayUyQuyen, setDsGiayUyQuyen] = useState([]); // danh sách GUQ
@@ -109,11 +134,20 @@ const DocumentSection = ({
         });
     };
 
-    const handleAddTaiLieu = () => {
+    const handleAddTaiLieu = async () => {
         const { file, fileName, editingIndex } = modalState;
         if (!fileName) return;
 
         if (file) {
+            try {
+                const uploaded = await uploadFileToCategory(file, "tailieu");
+                if (uploaded?.fileName) {
+                    handleAfterUpdate(uploaded.fileName);
+                    return;
+                }
+            } catch {
+                // Fallback sang Base64 nếu upload tạm lỗi
+            }
             const reader = new FileReader();
             reader.onloadend = () => handleAfterUpdate(reader.result);
             reader.readAsDataURL(file);
@@ -214,6 +248,55 @@ const DocumentSection = ({
                 </div>
             </div>
 
+            {typeof setTrangThaiBanGocGUQ === "function" && (
+                <div className="mb-4 p-3 rounded-lg border border-slate-200 bg-slate-50 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    <div>
+                        <label className="block text-gray-700 font-medium mb-1">Tình trạng bản gốc Giấy ủy quyền</label>
+                        <Select
+                            options={TRANG_THAI_GUQ_OPTIONS}
+                            value={TRANG_THAI_GUQ_OPTIONS.find((o) => o.value === trangThaiBanGocGUQ) || null}
+                            onChange={(opt) => {
+                                const val = opt?.value || null;
+                                setTrangThaiBanGocGUQ(val);
+                                if (typeof setGiayUyQuyenGoc === "function") {
+                                    setGiayUyQuyenGoc(val === "BAN_GOC_KEM_THEO" || val === "DA_NOP_BO_SUNG_GOC");
+                                }
+                                if (val === "BAN_SAO_NOP_GOC_SAU" && ngayNopDon && typeof setHanNopBanGocGUQ === "function" && !hanNopBanGocGUQ) {
+                                    setHanNopBanGocGUQ(dayjs(ngayNopDon).add(1, "month").format("YYYY-MM-DD"));
+                                }
+                            }}
+                            placeholder="Chọn trạng thái bản gốc GUQ..."
+                            isClearable
+                            isDisabled={isViewOnly}
+                        />
+                    </div>
+                    {typeof setHanNopBanGocGUQ === "function" && (
+                        <div>
+                            <label className="block text-gray-700 font-medium mb-1">Hạn nộp bản gốc GUQ</label>
+                            <DatePicker
+                                className="w-full"
+                                format="DD/MM/YYYY"
+                                value={hanNopBanGocGUQ ? dayjs(hanNopBanGocGUQ) : null}
+                                onChange={(d) => setHanNopBanGocGUQ(d ? d.format("YYYY-MM-DD") : null)}
+                                disabled={isViewOnly}
+                            />
+                        </div>
+                    )}
+                    {typeof setNgayNopBanGocGUQ === "function" && (
+                        <div>
+                            <label className="block text-gray-700 font-medium mb-1">Ngày nộp bổ sung bản gốc GUQ</label>
+                            <DatePicker
+                                className="w-full"
+                                format="DD/MM/YYYY"
+                                value={ngayNopBanGocGUQ ? dayjs(ngayNopBanGocGUQ) : null}
+                                onChange={(d) => setNgayNopBanGocGUQ(d ? d.format("YYYY-MM-DD") : null)}
+                                disabled={isViewOnly}
+                            />
+                        </div>
+                    )}
+                </div>
+            )}
+
             {/* Bảng tài liệu */}
             {dsTaiLieu.length === 0 ? (
                 <p className="text-sm text-gray-500">Chưa có tài liệu nào.</p>
@@ -224,6 +307,7 @@ const DocumentSection = ({
                             <tr>
                                 <th className="px-4 py-1 border">Tên tài liệu</th>
                                 <th className="px-4 py-1 border">Link tài liệu</th>
+                                <th className="px-4 py-1 border">Loại bản / Trang</th>
                                 <th className="px-4 py-1 border">Trạng thái</th>
                                 <th className="px-4 py-1 border text-center">Thao tác</th>
                             </tr>
@@ -235,15 +319,13 @@ const DocumentSection = ({
                                     <td className="px-4 py-1 border">
                                         {tl.linkTaiLieu ? (
                                             <button
-                                                onClick={() => {
-                                                    const link = document.createElement("a");
-                                                    link.href = tl.linkTaiLieu; // chuỗi base64
-                                                    link.download =
-                                                        tl.tenTaiLieu || "tai_lieu.docx";
-                                                    document.body.appendChild(link);
-                                                    link.click();
-                                                    document.body.removeChild(link);
-                                                }}
+                                                type="button"
+                                                onClick={() =>
+                                                    downloadProtectedFile(
+                                                        tl.linkTaiLieu,
+                                                        tl.tenTaiLieu || "tai_lieu"
+                                                    )
+                                                }
                                                 className="text-blue-600 hover:underline"
                                             >
                                                 Tải tài liệu
@@ -253,6 +335,38 @@ const DocumentSection = ({
                                                 Không có
                                             </span>
                                         )}
+                                    </td>
+                                    <td className="px-2 py-1 border">
+                                        <div className="flex items-center gap-1">
+                                            <select
+                                                value={tl.loaiBanNop || ""}
+                                                onChange={(e) => {
+                                                    const updatedList = [...dsTaiLieu];
+                                                    updatedList[idx].loaiBanNop = e.target.value || null;
+                                                    updateTaiLieuList(updatedList);
+                                                }}
+                                                disabled={isViewOnly}
+                                                className="border rounded px-1 py-0.5 text-[11px]"
+                                            >
+                                                <option value="">-- Loại bản --</option>
+                                                {LOAI_BAN_NOP_OPTIONS.map((o) => (
+                                                    <option key={o.value} value={o.value}>{o.label}</option>
+                                                ))}
+                                            </select>
+                                            <input
+                                                type="number"
+                                                min={1}
+                                                placeholder="Trang"
+                                                value={tl.soTrang || ""}
+                                                onChange={(e) => {
+                                                    const updatedList = [...dsTaiLieu];
+                                                    updatedList[idx].soTrang = e.target.value ? Number(e.target.value) : null;
+                                                    updateTaiLieuList(updatedList);
+                                                }}
+                                                disabled={isViewOnly}
+                                                className="border rounded px-1 py-0.5 w-14 text-[11px]"
+                                            />
+                                        </div>
                                     </td>
                                     <td className="px-4 py-1 border text-center">
                                         <div className="flex justify-center gap-2">

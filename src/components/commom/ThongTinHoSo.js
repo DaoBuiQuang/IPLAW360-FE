@@ -1,6 +1,7 @@
 import React from "react";
 import { Spin } from "antd";
 import DSVuViec from "../VuViecForm/DSVuViec";
+import { resolveFileUrl } from "../../utils/fileUrlHelper";
 
 
 const ThongTinHoSo = ({
@@ -90,7 +91,7 @@ const ThongTinHoSo = ({
                             <div className="flex justify-center items-center">
                                 {linkAnh ? (
                                     <img
-                                        src={linkAnh}
+                                        src={resolveFileUrl(linkAnh)}
                                         alt="Ảnh nhãn hiệu"
                                         className="h-40 border rounded-md shadow-sm"
                                     />

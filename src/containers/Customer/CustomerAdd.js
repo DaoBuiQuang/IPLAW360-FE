@@ -17,6 +17,10 @@ function CustomerAdd() {
     const [sdt, setSdt] = useState("");
     const [ghiChu, setGhiChu] = useState("");
     const [maQuocGia, setMaQuocGia] = useState("VN");
+    const [loaiKhachHang, setLoaiKhachHang] = useState("TO_CHUC");
+    const [maSoThue, setMaSoThue] = useState("");
+    const [maQuocTich, setMaQuocTich] = useState("VN");
+    const [email, setEmail] = useState("");
     const [maNganhNghe, setMaNganhNghe] = useState("");
     const [trangThai, setTrangThai] = useState("Đang hoạt động");
     const [maKhachHangCu, setMaKhachHangCu] = useState("");
@@ -113,6 +117,10 @@ function CustomerAdd() {
                     sdt,
                     ghiChu,
                     maQuocGia: maQuocGia === "" ? null : maQuocGia,
+                    loaiKhachHang: loaiKhachHang || "TO_CHUC",
+                    maSoThue: maSoThue.trim() || null,
+                    maQuocTich: maQuocTich.trim() || null,
+                    email: email.trim() || null,
                     trangThai,
                     maNganhNghe: maNganhNghe === "" ? null : maNganhNghe,
                     maKhachHangCu,
@@ -249,6 +257,25 @@ function CustomerAdd() {
                     <div>
                         <label className="block text-gray-700 text-left">{t("sdt")}</label>
                         <input type="text" value={sdt} onChange={(e) => setSdt(e.target.value)} className="w-full p-2 mt-1 border rounded-lg text-input" placeholder="Nhập số điện thoại" />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Email</label>
+                        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full p-2 mt-1 border rounded-lg text-input" placeholder="Nhập email" />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Loại chủ đơn / khách hàng</label>
+                        <select value={loaiKhachHang} onChange={(e) => setLoaiKhachHang(e.target.value)} className="w-full p-2 mt-1 border rounded-lg text-input">
+                            <option value="TO_CHUC">Tổ chức / Doanh nghiệp</option>
+                            <option value="CA_NHAN">Cá nhân</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Mã số thuế / Số ĐKKD</label>
+                        <input type="text" value={maSoThue} onChange={(e) => setMaSoThue(e.target.value)} className="w-full p-2 mt-1 border rounded-lg text-input" placeholder="Nhập MST / ĐKKD" />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Mã quốc tịch</label>
+                        <input type="text" value={maQuocTich} onChange={(e) => setMaQuocTich(e.target.value.toUpperCase())} className="w-full p-2 mt-1 border rounded-lg text-input" placeholder="VD: VN" />
                     </div>
 
                     <div>

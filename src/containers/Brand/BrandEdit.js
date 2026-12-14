@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import callAPI from "../../utils/api";
+import { resolveFileUrl } from "../../utils/fileUrlHelper";
 import { showSuccess, showError } from "../../components/commom/Notification";
 function BrandEdit() {
     const navigate = useNavigate();
@@ -127,7 +128,7 @@ function BrandEdit() {
                         />
                         {preview && (
                             <div className="mt-2">
-                                <img src={preview} alt="Ảnh xem trước" className="h-32 object-contain rounded-lg border" />
+                                <img src={resolveFileUrl(preview)} alt="Ảnh xem trước" className="h-32 object-contain rounded-lg border" />
                             </div>
                         )}
                     </div>

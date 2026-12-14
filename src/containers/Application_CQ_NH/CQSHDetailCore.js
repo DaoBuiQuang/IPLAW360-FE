@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
 import { Spin, Modal, Radio, DatePicker, Input } from "antd";
 import callAPI from "../../utils/api";
+import { resolveFileUrl } from "../../utils/fileUrlHelper";
 import { showSuccess, showError, showWarning } from "../../components/commom/Notification";
 import {
     isTraineeRestrictedHere,
@@ -493,7 +494,7 @@ function CQSHDetailCore({ country = "VN" }) {
                                 <div className="inline-flex items-center gap-2 align-middle">
                                     {donGoc.nhanHieu?.linkAnh ? (
                                         <img
-                                            src={donGoc.nhanHieu.linkAnh}
+                                            src={resolveFileUrl(donGoc.nhanHieu.linkAnh)}
                                             alt="Ảnh nhãn hiệu"
                                             className="h-10 rounded border object-contain bg-white"
                                         />

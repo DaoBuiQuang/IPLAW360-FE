@@ -4,6 +4,7 @@ import dayjs from "dayjs";
 import { getGcnCamStatusLabel, getAffidavitTypeLabel } from "../../constants/gcnCamConstants";
 import { getTinhTrangPhapLyLabel, getTinhTrangPhapLyBadgeClass } from "../../constants/gcnVnConstants";
 import GcnScanPreviewModal from "./GcnScanPreviewModal";
+import { resolveFileUrl } from "../../utils/fileUrlHelper";
 
 const VN_GCN_STATUS_LABELS = {
   "1": "Chưa xử lý",
@@ -58,7 +59,7 @@ function GCN_NH_Info({ data, country }) {
           <div className="text-center">
             <p className="font-semibold text-gray-700 mb-2">Mẫu nhãn</p>
             <img
-              src={data.linkAnh}
+              src={resolveFileUrl(data.linkAnh)}
               alt="Logo nhãn hiệu"
               className="max-h-64 rounded-lg border shadow-md"
             />
@@ -75,7 +76,7 @@ function GCN_NH_Info({ data, country }) {
               title="Click để phóng to / xem ảnh scan đầy đủ"
             >
               <img
-                src={data.anhBang || data.linkScan}
+                src={resolveFileUrl(data.anhBang || data.linkScan)}
                 alt="Ảnh bằng GCN"
                 className="max-h-64 rounded-lg border shadow-md group-hover:opacity-90 transition"
               />
@@ -146,6 +147,16 @@ function GCN_NH_Info({ data, country }) {
         {renderRow("Danh sách nhóm SPDV", data.dsNhomSPDV)}
         {renderRow("Chi tiết nhóm SPDV", data.chiTietNhomSPDV)}
         {renderRow("Màu sắc nhãn hiệu", data.mauSacNH)}
+        {renderRow("Đại diện SHCN", data.daiDienSHTT)}
+        {renderRow("Số tập Công báo B", data.soCongBao)}
+        {renderRow("Ngày công bố văn bằng", data.ngayCongBo)}
+        {renderRow("Ngày QĐ cấp bằng", data.ngayQuyetDinhCapBang)}
+        {renderRow("Kênh nộp đơn", data.kenhNopDon === "MADRID" ? `Madrid (${data.soDangKyQuocTe || "—"})` : data.kenhNopDon)}
+        {renderRow("Loại nhãn hiệu", data.loaiNhanHieu)}
+        {renderRow("Phân loại Vienna", data.maPhanLoaiVienna)}
+        {renderRow("Yếu tố loại trừ bảo hộ", data.tuyenBoLoaiTruBaoHo)}
+        {renderRow("Mô tả nhãn hiệu", data.moTaNhanHieu)}
+        {renderRow("Thông tin quyền ưu tiên", data.thongTinQuyenUuTien)}
         {renderRow("Ngày nộp đơn", data.ngayNopDon)}
         {renderRow("Ngày cấp bằng", data.ngayCapBang)}
         {renderRow("Ghi chú", data.ghiChu)}

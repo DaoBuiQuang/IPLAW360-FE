@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import dayjs from 'dayjs';
 import callAPI from "../../utils/api";
+import { resolveFileUrl, downloadProtectedFile } from "../../utils/fileUrlHelper";
 import DonProgress from "../../components/commom/DonProgess.js";
 // import ExportWordButton from "../../components/ExportFile/ExportWordModal.js";
 import 'dayjs/locale/vi';
@@ -10,12 +11,14 @@ import { showSuccess, showError } from "../../components/commom/Notification";
 import { Table, Modal, Button, Spin, DatePicker, Radio, Input } from "antd";
 import ExportWordModal from "../../components/ExportFile/ExportWordModal.js";
 import DSVuViec from "../../components/VuViecForm/DSVuViec.js";
+import { formatGuqOriginalStatus } from "../AutoFillImport/autoFillConstants";
 
 function ApplicationDetailTest() {
     const role = useSelector((state) => state.auth.role);
     const navigate = useNavigate();
     const [openModal, setOpenModal] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [fullDetail, setFullDetail] = useState(null);
     const [noiDungVuViec, setNoiDungVuViec] = useState("");
     const [clientsRef, setClientsRef] = useState("");
     const [maKhachHang, setMaKhachHang] = useState("");
@@ -164,6 +167,7 @@ function ApplicationDetailTest() {
             });
 
             if (response) {
+                setFullDetail(response);
                 setMaHoSoVuViec(response.maHoSoVuViec);
                 setLoaiDon(response.loaiDon);
                 setNoiDungVuViec(response.noiDung || response.clientsRef || response.clientRef || "");
@@ -173,9 +177,9 @@ function ApplicationDetailTest() {
                 setDiaChi(response.khachHang?.diaChi || "");
                 setSoDienThoai(response.khachHang?.sdt || "");
                 setSoDon(response.soDon)
-                setMaNhanHieu(response.nhanHieu.maNhanHieu);
-                setTenNhanHieu(response.nhanHieu.tenNhanHieu);
-                setLinkAnh(response.nhanHieu.linkAnh);
+                setMaNhanHieu(response.nhanHieu?.maNhanHieu ?? response.maNhanHieu ?? null);
+                setTenNhanHieu(response.nhanHieu?.tenNhanHieu || "");
+                setLinkAnh(response.nhanHieu?.linkAnh || "");
                 setTrangThaiDon(response.trangThaiDon);
                 setHanTraLoi(formatDate(response.hanTraLoi));
                 setHanXuLy(formatDate(response.hanXuLy));
@@ -479,17 +483,49 @@ function ApplicationDetailTest() {
                             )}
                             <div className="text-left"><span className="font-medium">Client ref's:</span> {clientsRef || noiDungVuViec}</div>
                             <div className="text-left"><span className="font-medium">Mã khách hàng:</span> {maKhachHang}</div>
-                            <div className="text-left"><span className="font-medium">Tên khách hàng:</span> {tenKhachHang}</div>
-                            <div className="text-left"><span className="font-medium">Địa chỉ:</span> {diaChi}</div>
+                            <div className="text-left">
+                                <span className="font-medium">Tên khách hàng:</span>{" "}
+                                {tenKhachHang || (
+                                    fullDetail?.dongChuDon?.[0]?.tenChuDonTrenDon ? (
+                                        <>
+                                            {fullDetail.dongChuDon[0].tenChuDonTrenDon}{" "}
+                                            <span className="text-xs text-gray-400 italic">(Từ tờ khai)</span>
+                                        </>
+                                    ) : null
+                                )}
+                            </div>
+                            <div className="text-left">
+                                <span className="font-medium">Địa chỉ:</span>{" "}
+                                {diaChi || fullDetail?.dongChuDon?.[0]?.diaChiTrenDon || ""}
+                            </div>
                             <div className="text-left"><span className="font-medium">Số điện thoại:</span> {soDienThoai}</div>
                             <div className="text-left"><span className="font-medium">Số đơn:</span> {soDon}</div>
                             <div className="text-left"><span className="font-medium">Số bằng:</span> {soBang}</div>
                             <div className="text-left"><span className="font-medium">Ngày nộp đơn: </span>{formatDateVN(ngayNopDon)}</div>
-                            <div className="text-left"><span className="font-medium">Số giấy ủy quyền: </span>{formatDateVN(ngayNopDon)}</div>
-                            {/* <div className="text-left"><span className="font-medium">Mã nhãn hiệu:</span> {maNhanHieu}</div> */}
-                            <div className="text-left"><span className="font-medium">Tên nhãn hiệu:</span> {tenNhanHieu}</div>
-                            <div className="text-left"><span className="font-medium">Số giấy ủy quyền:</span> {soGUQ}</div>
-                            <div className="text-left"><span className="font-medium">Số đơn gốc giấy ủy quyền:</span> {soDonUQGoc}</div>
+                            <div className="text-left"><span className="font-medium">Tên nhãn hiệu:</span> {tenNhanHieu || "—"}</div>
+                            <div className="text-left"><span className="font-medium">Số giấy ủy quyền:</span> {soGUQ || "—"}</div>
+                            <div className="text-left"><span className="font-medium">Số đơn gốc giấy ủy quyền:</span> {soDonUQGoc || "—"}</div>
+                            {fullDetail?.daiDienSHTT && (
+                                <div className="text-left"><span className="font-medium">Đại diện SHCN:</span> {fullDetail.daiDienSHTT}</div>
+                            )}
+                            {fullDetail?.maHoSoTTHC && (
+                                <div className="text-left"><span className="font-medium">Mã TTHC (eFiling):</span> {fullDetail.maHoSoTTHC}</div>
+                            )}
+                            {fullDetail?.kenhNopDon === "MADRID" && (
+                                <div className="text-left"><span className="font-medium">Đơn Madrid / Số ĐKQT:</span> {fullDetail.soDangKyQuocTe || "Madrid"}</div>
+                            )}
+                            {fullDetail?.soCongBaoDon && (
+                                <div className="text-left"><span className="font-medium">Số tập Công báo A:</span> {fullDetail.soCongBaoDon}</div>
+                            )}
+                            {fullDetail?.soQuyetDinhChapNhanHopLe && (
+                                <div className="text-left"><span className="font-medium">Số QĐ chấp nhận hợp lệ:</span> {fullDetail.soQuyetDinhChapNhanHopLe}</div>
+                            )}
+                            {fullDetail?.soThongBaoCapBang && (
+                                <div className="text-left"><span className="font-medium">Số TB dự định cấp bằng:</span> {fullDetail.soThongBaoCapBang}</div>
+                            )}
+                            {fullDetail?.trangThaiBanGocGUQ && (
+                                <div className="text-left"><span className="font-medium">Tình trạng bản gốc GUQ:</span> {formatGuqOriginalStatus(fullDetail.trangThaiBanGocGUQ)}{fullDetail.hanNopBanGocGUQ ? ` (Hạn: ${formatDateVN(fullDetail.hanNopBanGocGUQ)})` : ""}</div>
+                            )}
                             <div className="md:col-span-2 text-left">
                                 <span className="font-medium">Danh sách nhóm Sản phẩm dịch vụ:</span>{" "}
                                 <span className="text-gray-700">
@@ -505,7 +541,7 @@ function ApplicationDetailTest() {
                                     <div className="flex justify-center items-center">
                                         {linkAnh ? (
                                             <img
-                                                src={linkAnh}
+                                                src={resolveFileUrl(linkAnh)}
                                                 alt="Ảnh nhãn hiệu"
                                                 className="h-40 border rounded-md shadow-sm"
                                             />
@@ -761,22 +797,12 @@ function ApplicationDetailTest() {
                                                 {item.linkTaiLieu ? (
                                                     <button
                                                         className="text-blue-600 underline"
-                                                        onClick={() => {
-                                                            const fileName = item.tenTaiLieu || "tai_lieu.docx";
-
-                                                            // Nếu là PDF thì mở tab mới
-                                                            // if (item.linkTaiLieu.startsWith("data:application/pdf")) {
-                                                            //     window.open(item.linkTaiLieu, "_blank");
-                                                            // } else {
-                                                            // Còn lại thì tự động tải về
-                                                            const link = document.createElement("a");
-                                                            link.href = item.linkTaiLieu;
-                                                            link.download = fileName;
-                                                            document.body.appendChild(link);
-                                                            link.click();
-                                                            document.body.removeChild(link);
-
-                                                        }}
+                                                        onClick={() =>
+                                                            downloadProtectedFile(
+                                                                item.linkTaiLieu,
+                                                                item.tenTaiLieu || "tai_lieu"
+                                                            )
+                                                        }
                                                     >
                                                         Xem tài liệu
                                                     </button>
@@ -800,6 +826,82 @@ function ApplicationDetailTest() {
                             </div>
 
                         </div>
+
+                        {/* Thông tin mở rộng Phase 1 (chỉ hiển thị khi có dữ liệu) */}
+                        {(fullDetail?.loaiDauHieu ||
+                            fullDetail?.mauSacYeuCauBaoHo ||
+                            fullDetail?.moTaNhanHieu ||
+                            fullDetail?.tuyenBoLoaiTruBaoHo ||
+                            fullDetail?.maPhanLoaiVienna ||
+                            fullDetail?.dongChuDon?.length > 1 ||
+                            fullDetail?.quyenUuTiens?.length > 0 ||
+                            fullDetail?.chiTietPhis?.length > 0 ||
+                            fullDetail?.spdvDetails?.some((s) => s.danhMucChiTietSPDV)) && (
+                            <div className="mt-6 pt-4 border-t border-gray-200 text-left text-xs space-y-3">
+                                <div className="text-sm font-semibold text-[#009999]">
+                                    Thông tin chi tiết Tờ khai &amp; Nhãn hiệu mở rộng
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                    {fullDetail?.loaiNhanHieu && (
+                                        <div><span className="font-medium">Loại nhãn hiệu:</span> {fullDetail.loaiNhanHieu}</div>
+                                    )}
+                                    {fullDetail?.loaiDauHieu && (
+                                        <div><span className="font-medium">Loại dấu hiệu:</span> {fullDetail.loaiDauHieu}</div>
+                                    )}
+                                    {fullDetail?.mauSacYeuCauBaoHo && (
+                                        <div><span className="font-medium">Màu sắc bảo hộ:</span> {fullDetail.mauSacYeuCauBaoHo}</div>
+                                    )}
+                                    {fullDetail?.maPhanLoaiVienna && (
+                                        <div><span className="font-medium">Phân loại Vienna:</span> {fullDetail.maPhanLoaiVienna}</div>
+                                    )}
+                                    {fullDetail?.tuyenBoLoaiTruBaoHo && (
+                                        <div className="md:col-span-2"><span className="font-medium">Yếu tố loại trừ:</span> {fullDetail.tuyenBoLoaiTruBaoHo}</div>
+                                    )}
+                                    {fullDetail?.moTaNhanHieu && (
+                                        <div className="md:col-span-2"><span className="font-medium">Mô tả nhãn hiệu:</span> {fullDetail.moTaNhanHieu}</div>
+                                    )}
+                                </div>
+                                {fullDetail?.spdvDetails?.some((s) => s.danhMucChiTietSPDV) && (
+                                    <div>
+                                        <div className="font-medium mb-1">Chi tiết nhóm Hàng hóa / Dịch vụ:</div>
+                                        <ul className="list-disc list-inside space-y-1 text-gray-700">
+                                            {fullDetail.spdvDetails.map((sp, i) => (
+                                                <li key={i}>
+                                                    <b>Nhóm {sp.maSPDV}:</b> {sp.danhMucChiTietSPDV || "—"}
+                                                    {sp.soLuongSPDV ? ` (${sp.soLuongSPDV} SP/DV)` : ""}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+                                {fullDetail?.quyenUuTiens?.length > 0 && (
+                                    <div>
+                                        <div className="font-medium mb-1">Quyền ưu tiên:</div>
+                                        <ul className="list-disc list-inside space-y-0.5 text-gray-700">
+                                            {fullDetail.quyenUuTiens.map((qt, i) => (
+                                                <li key={i}>
+                                                    Số đơn: <b>{qt.soDonUuTien}</b> • QG: {qt.maQuocGiaUuTien || "—"} • Ngày: {qt.ngayUuTien ? formatDateVN(qt.ngayUuTien) : "—"}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+                                {fullDetail?.chiTietPhis?.length > 0 && (
+                                    <div>
+                                        <div className="font-medium mb-1">
+                                            Chi tiết phí tờ khai {fullDetail.tongLePhiToKhai ? `(Tổng: ${Number(fullDetail.tongLePhiToKhai).toLocaleString("vi-VN")} đ)` : ""}:
+                                        </div>
+                                        <ul className="list-disc list-inside space-y-0.5 text-gray-700">
+                                            {fullDetail.chiTietPhis.map((p, i) => (
+                                                <li key={i}>
+                                                    {p.tenKhoanPhi}: {Number(p.soTien || 0).toLocaleString("vi-VN")} {p.loaiTienTe || "VND"}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
                 </Spin>
 

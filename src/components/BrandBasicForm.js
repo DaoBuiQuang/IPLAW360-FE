@@ -1,5 +1,6 @@
 import React from "react";
 import Select from "react-select";
+import { resolveFileUrl, uploadFileToCategory } from "../utils/fileUrlHelper";
 
 function BrandBasicForm({
   maNhanHieuOld,
@@ -23,7 +24,7 @@ function BrandBasicForm({
   const [tenNhanHieuOld, setTenNhanHieuOld] = React.useState("");
   const [linkAnhOld, setLinkAnhOld] = React.useState("");
 
-  const handleImageChange = (e) => {
+  const handleImageChange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
 
@@ -35,11 +36,21 @@ function BrandBasicForm({
     }
 
     setImageError("");
+    if (maNhanHieuOld && typeof setMaNhanHieuOld === "function") {
+      setMaNhanHieuOld("");
+    }
+    try {
+      const uploaded = await uploadFileToCategory(file, "brands");
+      if (uploaded?.fileName) {
+        setLinkAnh(uploaded.fileName);
+        return;
+      }
+    } catch {
+      // Fallback sang Base64 nếu upload file tạm gặp lỗi
+    }
+
     const reader = new FileReader();
     reader.onloadend = () => {
-      if (maNhanHieuOld && typeof setMaNhanHieuOld === "function") {
-        setMaNhanHieuOld("");
-      }
       setLinkAnh(reader.result);
     };
     reader.readAsDataURL(file);
@@ -127,7 +138,7 @@ function BrandBasicForm({
           {linkAnhOld && (
             <div className="mt-2">
               <img
-                src={linkAnhOld}
+                src={resolveFileUrl(linkAnhOld)}
                 alt="Ảnh nhãn hiệu"
                 className="h-32 object-contain rounded-lg border"
               />
@@ -180,7 +191,7 @@ function BrandBasicForm({
               {linkAnh && (
                 <div className="mt-2">
                   <img
-                    src={linkAnh}
+                    src={resolveFileUrl(linkAnh)}
                     alt="Ảnh xem trước"
                     className="h-32 object-contain rounded-lg border"
                   />
