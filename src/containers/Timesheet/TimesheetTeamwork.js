@@ -18,8 +18,9 @@ import {
   Eye,
 } from "lucide-react";
 import CaseCodeSelect from "./CaseCodeSelect";
-import ActivitySelect from "./ActivitySelect";
 import SearchCreatableSelect from "../../components/commom/SearchCreatableSelect";
+import TimesheetReportToolbar, { getDefaultReportParams } from "./TimesheetReportToolbar";
+import { downloadTimesheetExcel } from "../../utils/timesheetExportHelper";
 import callAPI from "../../utils/api";
 import { getStaffIdentifier, formatStaffSelectLabel } from "../../utils/staffDisplay";
 
@@ -162,6 +163,10 @@ export default function TimesheetTeamwork() {
   const [customerOptions, setCustomerOptions] = useState([]);
   const [partnerOptions, setPartnerOptions] = useState([]);
   const [caseOptions, setCaseOptions] = useState([]);
+  const [activityOptions, setActivityOptions] = useState([]);
+  const [reportPeriod, setReportPeriod] = useState("all");
+  const [reportParams, setReportParams] = useState(getDefaultReportParams);
+  const [exportingExcel, setExportingExcel] = useState(false);
 
   useEffect(() => {
     callAPI({ method: "post", endpoint: "/customers/by-name", data: {} })
@@ -192,30 +197,53 @@ export default function TimesheetTeamwork() {
       }).catch(() => {});
   }, []);
 
+  useEffect(() => {
+    const reqData = { limit: 200 };
+    if (isAdmin && activeManagerCode) {
+      reqData.teamManagerCode = activeManagerCode;
+    }
+    callAPI({ method: "post", endpoint: "/timesheet/activity-options", data: reqData })
+      .then((res) => {
+        const raw = res?.data || [];
+        setActivityOptions(raw.map((item) => ({
+          value: item.activity,
+          label: item.activity,
+        })));
+      })
+      .catch(() => setActivityOptions([]));
+  }, [isAdmin, activeManagerCode]);
+
+  const buildTeamPayload = useCallback(
+    (activeF) => {
+      const payload = {
+        status: "APPROVED",
+        caseCode: activeF.caseCode || undefined,
+        customerCode: activeF.customerCode || undefined,
+        customerName: activeF.customerCode || undefined,
+        partnerCode: activeF.partnerCode || undefined,
+        partnerName: activeF.partnerCode || undefined,
+        activity: activeF.activity || undefined,
+        searchText: activeF.searchText || undefined,
+        fromDate: activeF.fromDate || undefined,
+        toDate: activeF.toDate || undefined,
+      };
+      if (activeF.employeeCode) {
+        payload.employeeCode = activeF.employeeCode;
+      } else if (isAdmin && activeManagerCode) {
+        payload.teamManagerCode = activeManagerCode;
+      }
+      return payload;
+    },
+    [isAdmin, activeManagerCode]
+  );
+
   // ── Fetch danh sách time records của team ──
   const fetchRows = useCallback(
     async (pageIndex = pagination.pageIndex, pageSize = pagination.pageSize, overrideFilters = null) => {
       setLoading(true);
       try {
         const activeF = overrideFilters || filters;
-        const payload = {
-          status: "APPROVED",
-          caseCode: activeF.caseCode || undefined,
-          customerCode: activeF.customerCode || undefined,
-          customerName: activeF.customerCode || undefined,
-          partnerCode: activeF.partnerCode || undefined,
-          partnerName: activeF.partnerCode || undefined,
-          activity: activeF.activity || undefined,
-          searchText: activeF.searchText || undefined,
-          fromDate: activeF.fromDate || undefined,
-          toDate: activeF.toDate || undefined,
-        };
-
-        if (activeF.employeeCode) {
-          payload.employeeCode = activeF.employeeCode;
-        } else if (isAdmin && activeManagerCode) {
-          payload.teamManagerCode = activeManagerCode;
-        }
+        const payload = buildTeamPayload(activeF);
 
         const [response, summaryResponse] = await Promise.all([
           callAPI({
@@ -250,13 +278,49 @@ export default function TimesheetTeamwork() {
         setLoading(false);
       }
     },
-    [filters, isAdmin, activeManagerCode, pagination.pageIndex, pagination.pageSize]
+    [filters, buildTeamPayload, pagination.pageIndex, pagination.pageSize]
   );
 
   const handleFieldSearch = (fieldKey, value) => {
     const nextFilters = { ...filters, [fieldKey]: value };
     setFilters(nextFilters);
+    if (fieldKey === "fromDate" || fieldKey === "toDate") {
+      setReportPeriod("custom");
+    }
     fetchRows(1, pagination.pageSize, nextFilters);
+  };
+
+  const handleReportPeriodChange = (nextPeriod, nextParams, range) => {
+    setReportPeriod(nextPeriod);
+    setReportParams(nextParams);
+    const nextFilters = {
+      ...filters,
+      fromDate: range?.fromDate || "",
+      toDate: range?.toDate || "",
+    };
+    setFilters(nextFilters);
+    fetchRows(1, pagination.pageSize, nextFilters);
+  };
+
+  const handleExportExcel = async () => {
+    setExportingExcel(true);
+    try {
+      const payload = buildTeamPayload(filters);
+      if (reportPeriod !== "all" && reportPeriod !== "custom") {
+        payload.period = reportPeriod;
+        payload.year = reportParams.year;
+        if (reportPeriod === "month" || reportPeriod === "week") payload.month = reportParams.month;
+        if (reportPeriod === "week") payload.week = reportParams.week;
+        if (reportPeriod === "quarter") payload.quarter = reportParams.quarter;
+      }
+      await downloadTimesheetExcel({
+        endpoint: "/timesheet/export-excel",
+        payload,
+        fallbackFileName: `Bao_cao_Team_${reportPeriod || "all"}.xlsx`,
+      });
+    } finally {
+      setExportingExcel(false);
+    }
   };
 
   useEffect(() => {
@@ -393,6 +457,14 @@ export default function TimesheetTeamwork() {
            BỘ LỌC TÌM KIẾM
           ══════════════════════════════════ */}
       <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 mb-4">
+        <TimesheetReportToolbar
+          period={reportPeriod}
+          params={reportParams}
+          onPeriodChange={handleReportPeriodChange}
+          onExport={handleExportExcel}
+          exporting={exportingExcel}
+          exportLabel="Xuất Excel"
+        />
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -457,11 +529,12 @@ export default function TimesheetTeamwork() {
 
           <div className="w-full sm:w-1/2 md:w-1/6">
             <label className="block text-xs font-medium text-gray-700 mb-1">Hoạt động</label>
-            <ActivitySelect
+            <SearchCreatableSelect
               value={filters.activity}
-              onChange={(v) => handleFieldSearch("activity", v || "")}
-              placeholder="Chọn hoạt động"
-              className="text-left"
+              onChange={(v) => setFilter("activity", v)}
+              onSearch={(v) => handleFieldSearch("activity", v)}
+              options={activityOptions}
+              placeholder="Chọn hoặc nhập loại việc..."
             />
           </div>
 
@@ -526,6 +599,7 @@ export default function TimesheetTeamwork() {
                   toDate: "",
                 };
                 setFilters(empty);
+                setReportPeriod("all");
                 try { localStorage.removeItem(TEAMWORK_FILTER_KEY); } catch {}
                 setLoading(true);
                 const payload = {
@@ -638,7 +712,14 @@ export default function TimesheetTeamwork() {
                         </p>
                       </div>
                     </td>
-                    <td className="p-3 text-left font-medium text-indigo-600">{row.activity}</td>
+                    <td className="p-3 text-left font-medium text-indigo-600">
+                      <div>{row.activity}</div>
+                      {row.isBillable === false && (
+                        <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 text-[10px] font-normal">
+                          Không tính phí
+                        </span>
+                      )}
+                    </td>
                     <td className="p-3 text-left text-gray-600 max-w-xs truncate" title={row.description}>
                       {row.description || "-"}
                     </td>

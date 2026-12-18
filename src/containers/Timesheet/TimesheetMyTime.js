@@ -4,12 +4,14 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Select, DatePicker, Modal, Pagination, Spin } from "antd";
 import { toast } from "react-toastify";
 import dayjs from "dayjs";
+import { FileSpreadsheet } from "lucide-react";
 import TimesheetCalendar from "./TimesheetCalendar";
 import TimesheetDayDrawer from "./TimesheetDayDrawer";
 import KpiSummaryBar from "./KpiSummaryBar";
-import CaseCodeSelect from "./CaseCodeSelect";
-import ActivitySelect from "./ActivitySelect";
 import SearchCreatableSelect from "../../components/commom/SearchCreatableSelect";
+import TimesheetReportToolbar, { getDefaultReportParams } from "./TimesheetReportToolbar";
+import TimesheetQuickExportModal from "./TimesheetQuickExportModal";
+import { downloadTimesheetExcel } from "../../utils/timesheetExportHelper";
 import callAPI from "../../utils/api";
 
 const money = (v) => Number(v || 0).toLocaleString("vi-VN");
@@ -145,6 +147,11 @@ export default function TimesheetMyTime({ viewMode = "self", targetEmployeeCode 
   const [customerOptions, setCustomerOptions] = useState([]);
   const [partnerOptions, setPartnerOptions] = useState([]);
   const [caseOptions, setCaseOptions] = useState([]);
+  const [activityOptions, setActivityOptions] = useState([]);
+  const [reportPeriod, setReportPeriod] = useState("all");
+  const [reportParams, setReportParams] = useState(getDefaultReportParams);
+  const [exportingExcel, setExportingExcel] = useState(false);
+  const [quickExportOpen, setQuickExportOpen] = useState(false);
 
   useEffect(() => {
     callAPI({ method: "post", endpoint: "/customers/by-name", data: {} })
@@ -175,19 +182,42 @@ export default function TimesheetMyTime({ viewMode = "self", targetEmployeeCode 
       }).catch(() => {});
   }, []);
 
+  useEffect(() => {
+    callAPI({
+      method: "post",
+      endpoint: "/timesheet/activity-options",
+      data: { employeeCode: employeeCode || undefined, limit: 200 },
+    })
+      .then((res) => {
+        const raw = res?.data || [];
+        setActivityOptions(raw.map((item) => ({
+          value: item.activity,
+          label: item.activity,
+        })));
+      })
+      .catch(() => setActivityOptions([]));
+  }, [employeeCode]);
+
+  const buildPayloadFromFilters = useCallback((f) => ({
+    employeeCode,
+    status: "APPROVED",
+    caseCode: f.caseCode || undefined,
+    activity: f.activity || undefined,
+    customerCode: f.customerCode || undefined,
+    customerName: f.customerCode || undefined,
+    partnerCode: f.partnerCode || undefined,
+    partnerName: f.partnerCode || undefined,
+    fromDate: f.fromDate || undefined,
+    toDate: f.toDate || undefined,
+  }), [employeeCode]);
+
   const handleFieldSearch = (fieldKey, value) => {
     const nextFilters = { ...filters, [fieldKey]: value };
     setFilters(nextFilters);
-    const payload = {
-      employeeCode,
-      status: "APPROVED",
-      caseCode: nextFilters.caseCode || undefined,
-      activity: nextFilters.activity || undefined,
-      customerCode: nextFilters.customerCode || undefined,
-      partnerCode: nextFilters.partnerCode || undefined,
-      fromDate: nextFilters.fromDate || undefined,
-      toDate: nextFilters.toDate || undefined,
-    };
+    if (fieldKey === "fromDate" || fieldKey === "toDate") {
+      setReportPeriod("custom");
+    }
+    const payload = buildPayloadFromFilters(nextFilters);
     setTaskLoading(true);
     Promise.all([
       callAPI({ method: "post", endpoint: "/timesheet/list", data: { ...payload, pageIndex: 1, pageSize: pagination.pageSize } }),
@@ -201,21 +231,12 @@ export default function TimesheetMyTime({ viewMode = "self", targetEmployeeCode 
 
   const setFilter = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
 
-  const getTaskPayload = useCallback(() => ({
-    employeeCode,
-    status: "APPROVED",
-    caseCode: filters.caseCode || undefined,
-    activity: filters.activity || undefined,
-    customerCode: filters.customerCode || undefined,
-    partnerCode: filters.partnerCode || undefined,
-    fromDate: filters.fromDate || undefined,
-    toDate: filters.toDate || undefined,
-  }), [employeeCode, filters]);
+  const getTaskPayload = useCallback(() => buildPayloadFromFilters(filters), [buildPayloadFromFilters, filters]);
 
-  const fetchTasks = useCallback(async (pi = pagination.pageIndex, ps = pagination.pageSize) => {
+  const fetchTasks = useCallback(async (pi = pagination.pageIndex, ps = pagination.pageSize, overrideFilters = null) => {
     setTaskLoading(true);
     try {
-      const payload = getTaskPayload();
+      const payload = overrideFilters ? buildPayloadFromFilters(overrideFilters) : getTaskPayload();
       const [res, sumRes] = await Promise.all([
         callAPI({ method: "post", endpoint: "/timesheet/list", data: { ...payload, pageIndex: pi, pageSize: ps } }),
         callAPI({ method: "post", endpoint: "/timesheet/summary", data: payload }),
@@ -226,7 +247,42 @@ export default function TimesheetMyTime({ viewMode = "self", targetEmployeeCode 
     } finally {
       setTaskLoading(false);
     }
-  }, [getTaskPayload]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [buildPayloadFromFilters, getTaskPayload]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleReportPeriodChange = (nextPeriod, nextParams, range) => {
+    setReportPeriod(nextPeriod);
+    setReportParams(nextParams);
+    const nextFilters = {
+      ...filters,
+      fromDate: range?.fromDate || "",
+      toDate: range?.toDate || "",
+    };
+    setFilters(nextFilters);
+    fetchTasks(1, pagination.pageSize, nextFilters);
+  };
+
+  const handleExportTaskExcel = async () => {
+    setExportingExcel(true);
+    try {
+      const payload = {
+        ...buildPayloadFromFilters(filters),
+      };
+      if (reportPeriod !== "all" && reportPeriod !== "custom") {
+        payload.period = reportPeriod;
+        payload.year = reportParams.year;
+        if (reportPeriod === "month" || reportPeriod === "week") payload.month = reportParams.month;
+        if (reportPeriod === "week") payload.week = reportParams.week;
+        if (reportPeriod === "quarter") payload.quarter = reportParams.quarter;
+      }
+      await downloadTimesheetExcel({
+        endpoint: "/timesheet/export-excel",
+        payload,
+        fallbackFileName: `Bao_cao_Timesheet_${reportPeriod || "all"}.xlsx`,
+      });
+    } finally {
+      setExportingExcel(false);
+    }
+  };
 
   // ════════════════════════════════════════
   //  KPI STATE
@@ -305,17 +361,37 @@ export default function TimesheetMyTime({ viewMode = "self", targetEmployeeCode 
     <div className="p-1 bg-gray-100 min-h-screen">
       {/* ── Page header ── */}
       <div className="bg-white p-4 rounded-lg shadow-md mb-4">
-        <div className="flex items-center gap-3">
-          <h2 className="text-2xl font-semibold text-gray-700">
-            {viewMode === "other"
-              ? `👤 MYTIME của ${targetName || targetEmployeeCode}`
-              : "📅 MYTIME — Thời gian của tôi"}
-          </h2>
-          {isReadOnly && (
-            <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 text-xs font-medium border border-gray-200">
-              Chỉ xem
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <h2 className="text-2xl font-semibold text-gray-700">
+              {viewMode === "other"
+                ? `👤 MYTIME của ${targetName || targetEmployeeCode}`
+                : "📅 MYTIME — Thời gian của tôi"}
+            </h2>
+            {isReadOnly && (
+              <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 text-xs font-medium border border-gray-200">
+                Chỉ xem
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (activeTab === "task") {
+                handleExportTaskExcel();
+              } else {
+                setQuickExportOpen(true);
+              }
+            }}
+            disabled={activeTab === "task" && exportingExcel}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition cursor-pointer disabled:opacity-60"
+          >
+            <FileSpreadsheet size={16} />
+            <span>
+              {activeTab === "task" && exportingExcel ? "Đang xuất..." : "Xuất Excel"}
             </span>
-          )}
+          </button>
         </div>
 
         {/* ── Tab buttons ── */}
@@ -394,19 +470,37 @@ export default function TimesheetMyTime({ viewMode = "self", targetEmployeeCode 
 
           {/* Bộ lọc */}
           <div className="bg-white p-4 rounded-lg shadow-md mb-4">
+            <TimesheetReportToolbar
+              period={reportPeriod}
+              params={reportParams}
+              onPeriodChange={handleReportPeriodChange}
+              onExport={handleExportTaskExcel}
+              exporting={exportingExcel}
+              exportLabel="Xuất Excel"
+            />
             <form
               onSubmit={(e) => { e.preventDefault(); fetchTasks(1, pagination.pageSize); }}
               className="flex flex-wrap items-end gap-3"
             >
               <div className="w-full md:w-1/6">
                 <label className="block text-sm font-medium text-gray-700 mb-1">Từ ngày</label>
-                <DatePicker className="w-full" placeholder="Từ ngày" format="DD/MM/YYYY"
-                  onChange={(d) => handleFieldSearch("fromDate", d?.format("YYYY-MM-DD") || "")} />
+                <DatePicker
+                  className="w-full"
+                  placeholder="Từ ngày"
+                  format="DD/MM/YYYY"
+                  value={filters.fromDate ? dayjs(filters.fromDate) : null}
+                  onChange={(d) => handleFieldSearch("fromDate", d?.format("YYYY-MM-DD") || "")}
+                />
               </div>
               <div className="w-full md:w-1/6">
                 <label className="block text-sm font-medium text-gray-700 mb-1">Đến ngày</label>
-                <DatePicker className="w-full" placeholder="Đến ngày" format="DD/MM/YYYY"
-                  onChange={(d) => handleFieldSearch("toDate", d?.format("YYYY-MM-DD") || "")} />
+                <DatePicker
+                  className="w-full"
+                  placeholder="Đến ngày"
+                  format="DD/MM/YYYY"
+                  value={filters.toDate ? dayjs(filters.toDate) : null}
+                  onChange={(d) => handleFieldSearch("toDate", d?.format("YYYY-MM-DD") || "")}
+                />
               </div>
               <div className="w-full md:w-1/6">
                 <label className="block text-sm font-medium text-gray-700 mb-1">Mã hồ sơ</label>
@@ -420,8 +514,13 @@ export default function TimesheetMyTime({ viewMode = "self", targetEmployeeCode 
               </div>
               <div className="w-full md:w-1/6">
                 <label className="block text-sm font-medium text-gray-700 mb-1">Hoạt động</label>
-                <ActivitySelect value={filters.activity} onChange={(v) => handleFieldSearch("activity", v || "")}
-                  placeholder="Chọn hoạt động" className="text-left" />
+                <SearchCreatableSelect
+                  value={filters.activity}
+                  onChange={(v) => setFilter("activity", v)}
+                  onSearch={(v) => handleFieldSearch("activity", v)}
+                  options={activityOptions}
+                  placeholder="Chọn hoặc nhập loại việc..."
+                />
               </div>
               <div className="w-full md:w-1/6">
                 <label className="block text-sm font-medium text-gray-700 mb-1">Khách hàng</label>
@@ -458,6 +557,7 @@ export default function TimesheetMyTime({ viewMode = "self", targetEmployeeCode 
                       fromDate: "", toDate: "",
                     };
                     setFilters(empty);
+                    setReportPeriod("all");
                     try { localStorage.removeItem(MYTIME_FILTER_KEY); } catch {}
                     setTaskLoading(true);
                     const payload = { employeeCode, status: "APPROVED" };
@@ -530,7 +630,14 @@ export default function TimesheetMyTime({ viewMode = "self", targetEmployeeCode 
                       </td>
                       <td className="p-3 text-xs text-gray-600">{row.customerCode || "-"}</td>
                       <td className="p-3 text-xs text-gray-600">{row.partnerCode || "-"}</td>
-                      <td className="p-3 text-xs text-left font-medium text-indigo-600">{row.activity}</td>
+                      <td className="p-3 text-xs text-left font-medium text-indigo-600">
+                        <div>{row.activity}</div>
+                        {row.isBillable === false && (
+                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 text-[10px] font-normal">
+                            Không tính phí
+                          </span>
+                        )}
+                      </td>
                       <td className="p-3 text-xs text-left text-gray-600 max-w-xs truncate" title={row.description}>
                         {row.description || "-"}
                       </td>
@@ -582,6 +689,17 @@ export default function TimesheetMyTime({ viewMode = "self", targetEmployeeCode 
         okText="Xóa" cancelText="Hủy" okButtonProps={{ className: "bg-red-500 hover:bg-red-600 text-white" }}>
         <p>Bạn có chắc muốn xóa Time Record ngày <strong>{deleting?.workDate}</strong> ({deleting?.activity}) không?</p>
       </Modal>
+
+      <TimesheetQuickExportModal
+        open={quickExportOpen}
+        onClose={() => setQuickExportOpen(false)}
+        employeeCode={employeeCode}
+        caseOptions={caseOptions}
+        activityOptions={activityOptions}
+        defaultPeriod={kpiPeriod || "month"}
+        defaultParams={kpiParams}
+        defaultFilters={filters}
+      />
     </div>
   );
 }
