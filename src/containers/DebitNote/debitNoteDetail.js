@@ -21,12 +21,16 @@ function DebitNoteDetail() {
   const [caseToDelete, setCaseToDelete] = useState(null);
   const contactInfo = partner || customer;
   const [deBitNoteNo, setDeBitNoteNo] = useState(""); // debit note number
+  const [maHoSoState, setMaHoSoState] = useState(maHoSo || "");
+  const [yourRef, setYourRef] = useState("");
   const [matterName, setMatterName] = useState(""); // matter name
   const [ngayGui, setNgayGui] = useState("");
   const [ngayThanhToan, setNgayThanhToan] = useState("");
   const [ngayGuiHoaDon, setNgayGuiHoaDon] = useState("");
   const [ngayXuat, setNgayXuat] = useState("");
   const [ghiChu, setGhiChu] = useState("");
+  const [loaiTienTe, setLoaiTienTe] = useState("VND");
+  const [vatRate, setVatRate] = useState(null);
   const [subtotal, setSubtotal] = useState(0);
   const [vat, setVat] = useState(0);
   const [total, setTotal] = useState(0);
@@ -45,12 +49,16 @@ function DebitNoteDetail() {
           const d = response.data;
 
           setDeBitNoteNo(d.deBitNoteNo || "");
+          setMaHoSoState(d.maHoSo || maHoSo || "");
+          setYourRef(d.yourRef || "");
           setMatterName(d.matterName || "");
           setNgayGui(d.ngayGui || "");
           setNgayThanhToan(d.ngayThanhToan || "");
           setNgayGuiHoaDon(d.ngayGuiHoaDon || "");
           setNgayXuat(d.ngayXuat || "");
           setGhiChu(d.ghiChu || "");
+          setLoaiTienTe(d.loaiTienTe || "VND");
+          setVatRate(d.vatRate ?? null);
 
           // ✅ mapping các field mới
           setSelectedCases([{ clientsRef: d.yourRef || "" }]);
@@ -76,6 +84,8 @@ function DebitNoteDetail() {
               moTa: item.VuViec?.moTa,
               tenVuViec: item.VuViec?.tenVuViec,
               soTien: item.VuViec?.soTien,
+              qty: item.soLuong || item.qty || 1,
+              clientsRef: item.clientsRef || item.VuViec?.clientsRef || d.yourRef || "",
             }))
           );
           setSubtotal(parseFloat(d.tongTien || 0));
@@ -152,9 +162,9 @@ function DebitNoteDetail() {
               <span className="font-semibold">Debit Note No:</span>
               <input
                 type="text"
-                className="border-b border-gray-400 focus:outline-none col-span-2"
+                className="border-b border-gray-400 focus:outline-none col-span-2 bg-transparent"
                 value={deBitNoteNo}
-                onChange={(e) => setDeBitNoteNo(e.target.value)}
+                readOnly
               />
             </div>
 
@@ -162,8 +172,9 @@ function DebitNoteDetail() {
               <span className="font-semibold">Our Ref:</span>
               <input
                 type="text"
-                className="border-b border-gray-400 focus:outline-none col-span-2"
-                value={maHoSo || ""}
+                className="border-b border-gray-400 focus:outline-none col-span-2 bg-transparent"
+                value={maHoSoState || ""}
+                readOnly
               />
             </div>
 
@@ -171,14 +182,9 @@ function DebitNoteDetail() {
               <span className="font-semibold">Your Ref:</span>
               <input
                 type="text"
-                className="border-b border-gray-400 focus:outline-none col-span-2"
-                value={selectedCases[0]?.clientsRef || ""}
-                onChange={(e) =>
-                  setSelectedCases((prev) => [
-                    { ...prev[0], clientsRef: e.target.value },
-                    ...prev.slice(1),
-                  ])
-                }
+                className="border-b border-gray-400 focus:outline-none col-span-2 bg-transparent"
+                value={yourRef || selectedCases[0]?.clientsRef || ""}
+                readOnly
               />
             </div>
 
@@ -192,9 +198,9 @@ function DebitNoteDetail() {
               <span className="font-semibold">Matter name:</span>
               <input
                 type="text"
-                className="border-b border-gray-400 focus:outline-none col-span-2"
+                className="border-b border-gray-400 focus:outline-none col-span-2 bg-transparent"
                 value={matterName}
-                onChange={(e) => setMatterName(e.target.value)}
+                readOnly
               />
             </div>
           </div>
@@ -246,13 +252,17 @@ function DebitNoteDetail() {
               <th className="border border-gray-400 p-2">ITEM</th>
               <th className="border border-gray-400 p-2">Your Ref</th>
               <th className="border border-gray-400 p-2">QTY</th>
-              <th className="border border-gray-400 p-2">SERVICE FEE (VND)</th>
-              <th className="border border-gray-400 p-2">TOTAL (VND)</th>
+              <th className="border border-gray-400 p-2">SERVICE FEE ({loaiTienTe})</th>
+              <th className="border border-gray-400 p-2">TOTAL ({loaiTienTe})</th>
               {/* <th className="border border-gray-400 p-2">ACTION</th> */}
             </tr>
           </thead>
           <tbody>
-            {availableCases.map((c, idx) => (
+            {availableCases.map((c, idx) => {
+              const qty = c.qty || 1;
+              const fee = parseFloat(c.soTien || 0);
+              const totalItem = fee * qty;
+              return (
               <tr
                 key={c.id}
                 ref={idx === availableCases.length - 1 ? tableRef : null}
@@ -260,13 +270,13 @@ function DebitNoteDetail() {
                 <td className="border border-gray-400 p-2">{idx + 1}</td>
 
                 <td className="border border-gray-400 p-2">{c.moTa}</td>
-                <td className="border border-gray-400 p-2">...</td>
-                <td className="border border-gray-400 p-2 text-center">1</td>
+                <td className="border border-gray-400 p-2">{c.clientsRef || yourRef || "..."}</td>
+                <td className="border border-gray-400 p-2 text-center">{qty}</td>
                 <td className="border border-gray-400 p-2 text-center">
-                  {parseFloat(c.soTien || 0).toLocaleString("vi-VN")}
+                  {fee.toLocaleString("vi-VN")}
                 </td>
                 <td className="border border-gray-400 p-2 text-center">
-                  {parseFloat(c.soTien || 0).toLocaleString("vi-VN")}
+                  {totalItem.toLocaleString("vi-VN")}
                 </td>
                 {/* <td className="border border-gray-400 p-2 text-center">
                   <div className="flex justify-center space-x-2">
@@ -295,22 +305,25 @@ function DebitNoteDetail() {
 
 
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
 
         {/* Subtotal, VAT, Total */}
         <div className="text-right space-y-1 mb-6">
           <p>
-            <span className="font-semibold">Subtotal amount (VND):</span>{" "}
+            <span className="font-semibold">Subtotal amount ({loaiTienTe}):</span>{" "}
             {subtotal.toLocaleString("vi-VN")}
           </p>
           <p>
-            <span className="font-semibold">VAT (5%):</span>{" "}
+            <span className="font-semibold">
+              VAT ({vatRate !== null ? vatRate : subtotal > 0 ? Math.round((vat / subtotal) * 100) : 5}%):
+            </span>{" "}
             {vat.toLocaleString("vi-VN")}
           </p>
           <p className="text-lg font-bold text-red-600">
-            TOTAL AMOUNT DUE (VND): {total.toLocaleString("vi-VN")}
+            TOTAL AMOUNT DUE ({loaiTienTe}): {total.toLocaleString("vi-VN")}
           </p>
         </div>
 

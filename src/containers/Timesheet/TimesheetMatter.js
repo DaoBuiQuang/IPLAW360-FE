@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate, useNavigationType } from "react-router-dom";
+import dayjs from "dayjs";
 import { DatePicker, Modal, Pagination, Spin, Tooltip, Tag } from "antd";
 import { toast } from "react-toastify";
 import {
@@ -13,8 +14,12 @@ import {
   ChevronDown,
   ChevronRight,
   FileText,
+  FileSpreadsheet,
 } from "lucide-react";
 import SearchCreatableSelect from "../../components/commom/SearchCreatableSelect";
+import TimesheetReportToolbar, { getDefaultReportParams } from "./TimesheetReportToolbar";
+import TimesheetQuickExportModal from "./TimesheetQuickExportModal";
+import { downloadTimesheetExcel } from "../../utils/timesheetExportHelper";
 import callAPI from "../../utils/api";
 import { getStaffIdentifier, formatStaffSelectLabel } from "../../utils/staffDisplay";
 
@@ -104,6 +109,13 @@ export default function TimesheetMatter() {
   // ── Modal Xóa Activity ──
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [deletingActivity, setDeletingActivity] = useState(false);
+
+  // ── Xuất Excel ──
+  const [reportPeriod, setReportPeriod] = useState("all");
+  const [reportParams, setReportParams] = useState(getDefaultReportParams);
+  const [quickExportOpen, setQuickExportOpen] = useState(false);
+  const [exportingFiltered, setExportingFiltered] = useState(false);
+  const [exportingCaseCode, setExportingCaseCode] = useState(null);
 
   // Dùng ref để tránh race condition khi gọi API từ debounce/onSearch
   const filtersRef = useRef(filters);
@@ -300,11 +312,94 @@ export default function TimesheetMatter() {
     };
     setFilters(emptyFilters);
     filtersRef.current = emptyFilters;
+    setReportPeriod("all");
+    setReportParams(getDefaultReportParams());
     localStorage.removeItem(FILTER_STORAGE_KEY);
     localStorage.removeItem(STATE_STORAGE_KEY);
     setExpandedRows({});
     setMatterActivities({});
     fetchMatters(emptyFilters, 1, pagination.pageSize);
+  };
+
+  const handleReportPeriodChange = (nextPeriod, nextParams, range) => {
+    setReportPeriod(nextPeriod);
+    setReportParams(nextParams);
+    const nextFilters = {
+      ...filtersRef.current,
+      fromDate: range.fromDate || "",
+      toDate: range.toDate || "",
+    };
+    setFilters(nextFilters);
+    filtersRef.current = nextFilters;
+    setMatterActivities({});
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+    }
+    fetchMatters(nextFilters, 1, pagination.pageSize);
+  };
+
+  const buildMatterExportPayload = (overrideCaseCode) => {
+    const f = filtersRef.current;
+    const payload = {
+      caseCode: overrideCaseCode || (f.caseCode ? f.caseCode.trim() : undefined),
+      fromDate: f.fromDate || undefined,
+      toDate: f.toDate || undefined,
+      employeeCode: isAdmin && f.employeeCode ? f.employeeCode : undefined,
+      teamManagerCode: isAdmin && f.teamManagerCode ? f.teamManagerCode : undefined,
+      onlyWithCaseCode: true,
+    };
+    if (!overrideCaseCode) {
+      if (f.customerCode && f.customerCode.trim()) {
+        payload.customerCode = f.customerCode.trim();
+        payload.customerName = f.customerCode.trim();
+      }
+      if (f.partnerCode && f.partnerCode.trim()) {
+        payload.partnerCode = f.partnerCode.trim();
+        payload.partnerName = f.partnerCode.trim();
+      }
+    }
+    if (reportPeriod !== "all" && reportPeriod !== "custom") {
+      payload.period = reportPeriod;
+      payload.year = reportParams.year;
+      if (reportPeriod === "month" || reportPeriod === "week") {
+        payload.month = reportParams.month;
+      }
+      if (reportPeriod === "week") {
+        payload.week = reportParams.week;
+      }
+      if (reportPeriod === "quarter") {
+        payload.quarter = reportParams.quarter;
+      }
+    }
+    return payload;
+  };
+
+  const handleQuickExportFiltered = async () => {
+    if (exportingFiltered) return;
+    setExportingFiltered(true);
+    try {
+      await downloadTimesheetExcel({
+        endpoint: "/timesheet/export-excel",
+        payload: buildMatterExportPayload(),
+        fallbackFileName: `Bao_cao_Matter_${reportPeriod || "all"}.xlsx`,
+      });
+    } finally {
+      setExportingFiltered(false);
+    }
+  };
+
+  const handleExportSingleMatter = async (caseCode) => {
+    if (!caseCode || exportingCaseCode) return;
+    setExportingCaseCode(caseCode);
+    try {
+      await downloadTimesheetExcel({
+        endpoint: "/timesheet/export-excel",
+        payload: buildMatterExportPayload(caseCode),
+        fallbackFileName: `Bao_cao_Matter_${caseCode}.xlsx`,
+      });
+    } finally {
+      setExportingCaseCode(null);
+    }
   };
 
   // ── Fetch Activities cho 1 Matter khi toggle (kèm client caching) ──
@@ -468,22 +563,40 @@ export default function TimesheetMatter() {
           </p>
         </div>
 
-        <button
-          onClick={() => {
-            if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
-            setMatterActivities({});
-            setExpandedRows({});
-            fetchMatters(filtersRef.current, 1, pagination.pageSize);
-          }}
-          className="flex items-center gap-1.5 px-3.5 py-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition font-medium self-start md:self-auto cursor-pointer"
-        >
-          <RefreshCw size={15} />
-          Làm mới
-        </button>
+        <div className="flex items-center gap-2 self-start md:self-auto">
+          <button
+            type="button"
+            onClick={() => setQuickExportOpen(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2 text-sm bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-xs transition font-semibold cursor-pointer"
+          >
+            <FileSpreadsheet size={15} />
+            Xuất Excel
+          </button>
+          <button
+            onClick={() => {
+              if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+              setMatterActivities({});
+              setExpandedRows({});
+              fetchMatters(filtersRef.current, 1, pagination.pageSize);
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition font-medium cursor-pointer"
+          >
+            <RefreshCw size={15} />
+            Làm mới
+          </button>
+        </div>
       </div>
 
       {/* ── Bộ lọc tìm kiếm theo cơ chế mới (tự động gợi ý, tìm theo mã/tên, Enter/Clear tự reload) ── */}
       <div className="bg-white p-4 rounded-lg shadow-md mb-4 border border-gray-100">
+        <TimesheetReportToolbar
+          period={reportPeriod}
+          params={reportParams}
+          onPeriodChange={handleReportPeriodChange}
+          onExport={handleQuickExportFiltered}
+          exporting={exportingFiltered}
+          exportLabel="Xuất nhanh theo lọc"
+        />
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -542,9 +655,10 @@ export default function TimesheetMatter() {
                   className="w-full"
                   placeholder="Từ ngày"
                   format="DD/MM/YYYY"
-                  value={filters.fromDate ? undefined : null}
+                  value={filters.fromDate ? dayjs(filters.fromDate) : null}
                   onChange={(d) => {
                     const str = d ? d.format("YYYY-MM-DD") : "";
+                    setReportPeriod(str || filtersRef.current.toDate ? "custom" : "all");
                     handleFieldSearch("fromDate", str);
                   }}
                 />
@@ -555,9 +669,10 @@ export default function TimesheetMatter() {
                   className="w-full"
                   placeholder="Đến ngày"
                   format="DD/MM/YYYY"
-                  value={filters.toDate ? undefined : null}
+                  value={filters.toDate ? dayjs(filters.toDate) : null}
                   onChange={(d) => {
                     const str = d ? d.format("YYYY-MM-DD") : "";
+                    setReportPeriod(filtersRef.current.fromDate || str ? "custom" : "all");
                     handleFieldSearch("toDate", str);
                   }}
                 />
@@ -726,13 +841,26 @@ export default function TimesheetMatter() {
                             {formatDate(m.earliestWorkDate)} — {formatDate(m.latestWorkDate)}
                           </td>
                           <td className="p-3 text-center" onClick={(e) => e.stopPropagation()}>
-                            <button
-                              onClick={() => toggleRow(m.caseCode)}
-                              className="px-2.5 py-1 text-xs rounded bg-teal-50 hover:bg-teal-100 text-[#009999] border border-[#009999]/30 font-medium transition flex items-center gap-1 mx-auto cursor-pointer"
-                            >
-                              <Eye size={13} />
-                              {isExpanded ? "Đóng" : "Xem việc"}
-                            </button>
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                onClick={() => toggleRow(m.caseCode)}
+                                className="px-2.5 py-1 text-xs rounded bg-teal-50 hover:bg-teal-100 text-[#009999] border border-[#009999]/30 font-medium transition flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                              >
+                                <Eye size={13} />
+                                {isExpanded ? "Đóng" : "Xem việc"}
+                              </button>
+                              <Tooltip title={`Xuất Excel hồ sơ ${m.caseCode}`}>
+                                <button
+                                  type="button"
+                                  disabled={exportingCaseCode === m.caseCode}
+                                  onClick={() => handleExportSingleMatter(m.caseCode)}
+                                  className="px-2.5 py-1 text-xs rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 font-medium transition flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-60"
+                                >
+                                  <FileSpreadsheet size={13} />
+                                  {exportingCaseCode === m.caseCode ? "..." : "Excel"}
+                                </button>
+                              </Tooltip>
+                            </div>
                           </td>
                         </tr>
 
@@ -1141,6 +1269,34 @@ export default function TimesheetMatter() {
           )}
         </div>
       </Modal>
+      <TimesheetQuickExportModal
+        open={quickExportOpen}
+        onClose={() => setQuickExportOpen(false)}
+        employeeCode={currentMaNhanSu}
+        defaultScope={
+          isAdmin
+            ? filters.employeeCode
+              ? "employee"
+              : filters.teamManagerCode
+              ? "team"
+              : "all"
+            : isManager
+            ? "team"
+            : "self"
+        }
+        defaultTeamManagerCode={filters.teamManagerCode}
+        defaultPeriod={reportPeriod}
+        defaultParams={reportParams}
+        defaultFilters={filters}
+        caseOptions={caseOptions}
+        customerOptions={customerOptions}
+        partnerOptions={partnerOptions}
+        managerOptions={managerOptions}
+        staffOptions={staffOptions}
+        onlyWithCaseCode={true}
+        showCustomerPartner={true}
+        title="Xuất báo cáo Excel theo Matter"
+      />
     </div>
   );
 }

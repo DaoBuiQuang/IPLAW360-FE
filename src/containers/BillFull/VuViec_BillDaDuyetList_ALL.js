@@ -425,8 +425,19 @@ function VuViec_BillDaDuyetList_ALL() {
                                                         Xem
                                                     </button>
                                                     <button
-                                                        className="px-10 py-1 bg-gray-200 rounded-md hover:bg-gray-300 whitespace-nowrap"
-                                                        onClick={() =>
+                                                        className={`px-10 py-1 rounded-md whitespace-nowrap ${
+                                                            caseItem.trangThaiDebitNote
+                                                                ? "bg-green-100 text-green-700 cursor-not-allowed"
+                                                                : "bg-gray-200 hover:bg-gray-300"
+                                                        }`}
+                                                        disabled={Boolean(caseItem.trangThaiDebitNote)}
+                                                        onClick={() => {
+                                                            if (caseItem.trangThaiDebitNote) return;
+                                                            const caseCountryCode =
+                                                                caseItem.maQuocGia ||
+                                                                (caseItem.tenQuocGia?.toLowerCase()?.includes("campuchia")
+                                                                    ? "KH"
+                                                                    : "VN");
                                                             navigate(`/debitnote_add`, {
                                                                 state: {
                                                                     idKhachHang: caseItem.idKhachHang,
@@ -434,12 +445,12 @@ function VuViec_BillDaDuyetList_ALL() {
                                                                     maHoSo: caseItem.maHoSo,
                                                                     tenQuocGia: caseItem.tenQuocGia,
                                                                     idDoiTac: caseItem.idDoiTac,
-                                                                    maQuocGia: "VN"
+                                                                    maQuocGia: caseCountryCode
                                                                 }
-                                                            })
-                                                        }
+                                                            });
+                                                        }}
                                                     >
-                                                        Tạo đề nghị thanh toán
+                                                        {caseItem.trangThaiDebitNote ? "Đã tạo DN" : "Tạo đề nghị thanh toán"}
                                                     </button>
 
                                                 </div>

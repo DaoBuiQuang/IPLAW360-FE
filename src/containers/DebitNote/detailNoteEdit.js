@@ -1,9 +1,8 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useLocation } from "react-router-dom";
-import { Modal, Button } from "antd";
+import { Modal, Button, Input, InputNumber, DatePicker, Select, message } from "antd";
 import callAPI from "../../utils/api.js";
-import { DatePicker } from "antd";
 import dayjs from "dayjs";
 import CaseSelectModal from "../../components/commom/CaseSelectModal.js";
 import { showSuccess, showError } from "../../components/commom/Notification";
@@ -39,21 +38,42 @@ function DebitNoteEdit() {
                     setNgayGuiHoaDon(d.ngayGuiHoaDon || "");
                     setNgayXuat(d.ngayXuat || "");
                     setGhiChu(d.ghiChu || "");
+                    setIdDoiTac(d.idDoiTac || null);
+                    setIdKhachHang(d.idKhachHang || null);
+                    setMaQuocGia(d.maQuocGia || "");
+                    setLoaiTienTe(d.loaiTienTe || "VND");
 
-                    setCustomer({
-                        tenKhachHang: d.tenKhachHang,
-                        nguoiNhan: d.nguoiNhan,
-                        diaChi: d.diaChiNguoiNhan,
-                        email: d.email,
-                        quocGia: { tenQuocGia: d.maQuocGia },
-                    });
-                    setPartner({
-                        tenDoiTac: d.tenKhachHang,
-                        diaChi: d.diaChiNguoiNhan,
-                        email: d.email,
-                        nguoiLienHe: d.nguoiNhan,
-                        quocGia: { tenQuocGia: d.maQuocGia },
-                    });
+                    const apiSub = parseFloat(d.tongTien || 0);
+                    const apiVat = parseFloat(d.thue || 0);
+                    if (d.vatRate !== undefined && d.vatRate !== null) {
+                        setVatRate(Number(d.vatRate));
+                    } else if (apiSub > 0) {
+                        setVatRate(Math.round((apiVat / apiSub) * 100));
+                    } else {
+                        setVatRate(5);
+                    }
+
+                    if (d.idDoiTac) {
+                        setPartner({
+                            id: d.idDoiTac,
+                            tenDoiTac: d.tenKhachHang,
+                            diaChi: d.diaChiNguoiNhan,
+                            email: d.email,
+                            nguoiLienHe: d.nguoiNhan,
+                            quocGia: { tenQuocGia: d.maQuocGia },
+                        });
+                        setCustomer(null);
+                    } else {
+                        setCustomer({
+                            id: d.idKhachHang || null,
+                            tenKhachHang: d.tenKhachHang,
+                            nguoiNhan: d.nguoiNhan,
+                            diaChi: d.diaChiNguoiNhan,
+                            email: d.email,
+                            quocGia: { tenQuocGia: d.maQuocGia },
+                        });
+                        setPartner(null);
+                    }
 
                     setSelectedCases(
                         (d.DeNghiThanhToan_VuViec || []).map((item) => ({
@@ -61,7 +81,8 @@ function DebitNoteEdit() {
                             moTa: item.VuViec?.moTa,
                             tenVuViec: item.VuViec?.tenVuViec,
                             soTien: item.VuViec?.soTien,
-                            clientsRef: item.clientsRef || d.yourRef || "",
+                            qty: item.soLuong || item.qty || 1,
+                            clientsRef: item.clientsRef || item.VuViec?.clientsRef || d.yourRef || "",
                         }))
                     );
                     setNguoiNhan(d.nguoiNhan || "");
@@ -94,6 +115,14 @@ function DebitNoteEdit() {
     const [ngayXuat, setNgayXuat] = useState(null);
     const [ghiChu, setGhiChu] = useState("");
     const [nguoiNhan, setNguoiNhan] = useState("");
+    const [idDoiTac, setIdDoiTac] = useState(null);
+    const [idKhachHang, setIdKhachHang] = useState(null);
+    const [maQuocGia, setMaQuocGia] = useState("");
+    const [loaiTienTe, setLoaiTienTe] = useState("VND");
+    const [vatRate, setVatRate] = useState(5);
+    const [saving, setSaving] = useState(false);
+    const [editModalVisible, setEditModalVisible] = useState(false);
+    const [editingCase, setEditingCase] = useState(null);
 
     const tableRef = useRef(null);
 
@@ -102,7 +131,12 @@ function DebitNoteEdit() {
             const response = await callAPI({
                 method: "post",
                 endpoint: "/case/getCaseByHoSo",
-                data: { maHoSo: maHoSo },
+                data: {
+                    maHoSo: maHoSo,
+                    idDoiTac,
+                    idKhachHang,
+                    excludeDebitNoteId: Number(id),
+                },
             });
             return Array.isArray(response) ? response : [];
         } catch (error) {
@@ -141,7 +175,7 @@ function DebitNoteEdit() {
         if (!newCase) return;
 
         if (!selectedCases.some((c) => c.id === newCase.id)) {
-            setSelectedCases((prev) => [...prev, newCase]);
+            setSelectedCases((prev) => [...prev, { ...newCase, qty: newCase.qty || 1 }]);
             setCaseOptions((prev) => prev.filter((c) => c.id !== newCase.id));
 
             setTimeout(() => {
@@ -172,23 +206,101 @@ function DebitNoteEdit() {
         }
     };
 
+    const openEditModal = (c) => {
+        setEditingCase({
+            ...c,
+            qty: c.qty || 1,
+            soTien: Number(c.soTien || 0),
+        });
+        setEditModalVisible(true);
+    };
+
+    const handleSaveEdit = async () => {
+        if (!editingCase) return;
+
+        if (!editingCase.moTa || !editingCase.soTien || Number(editingCase.soTien) <= 0) {
+            message.error("Vui lòng nhập đầy đủ Mô tả và Số tiền > 0");
+            return;
+        }
+
+        try {
+            await callAPI({
+                method: "put",
+                endpoint: "/vu-viec/edit",
+                data: {
+                    id: editingCase.id,
+                    tenVuViec: editingCase.tenVuViec,
+                    moTa: editingCase.moTa,
+                    soTien: editingCase.soTien,
+                },
+            });
+
+            setSelectedCases((prev) =>
+                prev.map((item) =>
+                    item.id === editingCase.id
+                        ? {
+                              ...item,
+                              moTa: editingCase.moTa,
+                              clientsRef: editingCase.clientsRef,
+                              qty: Number(editingCase.qty) || 1,
+                              soTien: Number(editingCase.soTien) || 0,
+                          }
+                        : item
+                )
+            );
+
+            message.success("Cập nhật dịch vụ thành công");
+            setEditModalVisible(false);
+            setEditingCase(null);
+        } catch (error) {
+            console.error("Lỗi khi cập nhật vụ việc:", error);
+            message.error(
+                error?.response?.data?.message || "Có lỗi khi cập nhật vụ việc"
+            );
+        }
+    };
+
     const subtotal = selectedCases.reduce(
-        (sum, c) => sum + parseFloat(c.soTien || 0),
+        (sum, c) => sum + parseFloat(c.soTien || 0) * (c.qty || 1),
         0
     );
-    const vat = subtotal * 0.05;
+    const vat =
+        loaiTienTe === "VND"
+            ? Math.round((subtotal * (Number(vatRate) || 0)) / 100)
+            : Number(((subtotal * (Number(vatRate) || 0)) / 100).toFixed(2));
     const total = subtotal + vat;
 
     const saveDebitNote = async () => {
+        if (saving) return;
+
+        if (!String(deBitNoteNo || "").trim()) {
+            showError("Thiếu thông tin", "Vui lòng nhập số Debit Note (Debit Note No).");
+            return;
+        }
+        if (!String(nguoiNhan || "").trim()) {
+            showError("Thiếu thông tin", "Vui lòng nhập người nhận (To).");
+            return;
+        }
+        if (!selectedCases.length) {
+            showError("Thiếu dịch vụ", "Vui lòng chọn ít nhất 1 dịch vụ (ITEM).");
+            return;
+        }
+
+        setSaving(true);
         try {
             const payload = {
                 id: id,
-                deBitNoteNo,
+                deBitNoteNo: String(deBitNoteNo).trim(),
+                idDoiTac: idDoiTac || null,
+                idKhachHang: idKhachHang || null,
+                maQuocGia: maQuocGia || contactInfo?.quocGia?.tenQuocGia || "",
                 maHoSo,
-                matterName,
+                matterName: String(matterName || "").trim(),
+                loaiTienTe,
+                vatRate: Number(vatRate) || 0,
                 yourRef: selectedCases[0]?.clientsRef || "",
                 contactInfo: {
-                    id: contactInfo?.id || null,
+                    id: idDoiTac || idKhachHang || contactInfo?.id || null,
                     ten: contactInfo?.tenDoiTac || contactInfo?.tenKhachHang || "",
                     diaChi: contactInfo?.diaChi || "",
                     email: contactInfo?.email || "",
@@ -198,6 +310,8 @@ function DebitNoteEdit() {
                     tenVuViec: c.tenVuViec,
                     moTa: c.moTa,
                     soTien: c.soTien,
+                    soLuong: c.qty || 1,
+                    qty: c.qty || 1,
                     clientsRef: c.clientsRef || "",
                 })),
                 subtotal,
@@ -208,7 +322,7 @@ function DebitNoteEdit() {
                 ngayGuiHoaDon: ngayGuiHoaDon || null,
                 ngayXuat: ngayXuat || null,
                 ghiChu,
-                nguoiNhan,
+                nguoiNhan: String(nguoiNhan).trim(),
             };
 
             const response = await callAPI({
@@ -226,6 +340,8 @@ function DebitNoteEdit() {
         } catch (error) {
             console.error("Lỗi khi lưu đề nghị thanh toán:", error);
             showError("Thất bại!", "Đã xảy ra lỗi.", error);
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -318,12 +434,13 @@ function DebitNoteEdit() {
             const startRow = 22;
             selectedCases.forEach((c, index) => {
                 const row = startRow + index;
+                const qty = c.qty || 1;
                 const price = parseFloat(c.soTien || 0);
 
                 ws[`B${row}`] = { t: "s", v: c.moTa || "" }; // ITEM
-                ws[`E${row}`] = { t: "n", v: 1 };            // QTY
+                ws[`E${row}`] = { t: "n", v: qty };          // QTY
                 ws[`F${row}`] = { t: "n", v: price };        // PRICE
-                ws[`G${row}`] = { t: "n", v: price };        // TOTAL
+                ws[`G${row}`] = { t: "n", v: price * qty };  // TOTAL
             });
 
             const wbOut = XLSX.write(wb, { bookType: "xlsx", type: "array" });
@@ -466,6 +583,32 @@ function DebitNoteEdit() {
                                 placeholder="Nhập Matter name..."
                             />
                         </div>
+                        <div className="grid grid-cols-3 gap-2 items-center">
+                            <span className="font-semibold">Loại tiền & VAT:</span>
+                            <div className="col-span-2 flex gap-2">
+                                <Select
+                                    value={loaiTienTe}
+                                    onChange={setLoaiTienTe}
+                                    style={{ width: 110 }}
+                                    options={[
+                                        { value: "VND", label: "VND" },
+                                        { value: "USD", label: "USD" },
+                                        { value: "EUR", label: "EUR" },
+                                    ]}
+                                />
+                                <Select
+                                    value={vatRate}
+                                    onChange={setVatRate}
+                                    style={{ width: 120 }}
+                                    options={[
+                                        { value: 0, label: "VAT 0%" },
+                                        { value: 5, label: "VAT 5%" },
+                                        { value: 8, label: "VAT 8%" },
+                                        { value: 10, label: "VAT 10%" },
+                                    ]}
+                                />
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -540,9 +683,9 @@ function DebitNoteEdit() {
                             <th className="border border-gray-400 p-2">Your Ref</th>
                             <th className="border border-gray-400 p-2">QTY</th>
                             <th className="border border-gray-400 p-2">
-                                SERVICE FEE (VND)
+                                SERVICE FEE ({loaiTienTe})
                             </th>
-                            <th className="border border-gray-400 p-2">TOTAL (VND)</th>
+                            <th className="border border-gray-400 p-2">TOTAL ({loaiTienTe})</th>
                             {/* Cột ACTION: chỉ hiển thị trên màn hình */}
                             <th className="border border-gray-400 p-2 no-print">
                                 ACTION
@@ -550,7 +693,11 @@ function DebitNoteEdit() {
                         </tr>
                     </thead>
                     <tbody>
-                        {selectedCases.map((c, idx) => (
+                        {selectedCases.map((c, idx) => {
+                            const qty = c.qty || 1;
+                            const fee = parseFloat(c.soTien || 0);
+                            const totalItem = fee * qty;
+                            return (
                             <tr
                                 key={c.id || idx}
                                 ref={idx === selectedCases.length - 1 ? tableRef : null}
@@ -563,13 +710,13 @@ function DebitNoteEdit() {
                                     {c.clientsRef || "..."}
                                 </td>
                                 <td className="border border-gray-400 p-2 text-center">
-                                    1
+                                    {qty}
                                 </td>
                                 <td className="border border-gray-400 p-2 text-center">
-                                    {parseFloat(c.soTien || 0).toLocaleString("vi-VN")}
+                                    {fee.toLocaleString("vi-VN")}
                                 </td>
                                 <td className="border border-gray-400 p-2 text-center">
-                                    {parseFloat(c.soTien || 0).toLocaleString("vi-VN")}
+                                    {totalItem.toLocaleString("vi-VN")}
                                 </td>
                                 <td className="border border-gray-400 p-2 text-center no-print">
                                     <div className="flex justify-center space-x-2">
@@ -589,14 +736,15 @@ function DebitNoteEdit() {
                                             type="default"
                                             size="small"
                                             className="rounded-md text-blue-600 border-blue-500 hover:bg-blue-50"
-                                            onClick={() => console.log("Sửa", c.id)}
+                                            onClick={() => openEditModal(c)}
                                         >
                                             Sửa
                                         </Button>
                                     </div>
                                 </td>
                             </tr>
-                        ))}
+                            );
+                        })}
                     </tbody>
                 </table>
 
@@ -604,16 +752,16 @@ function DebitNoteEdit() {
                 <div className="text-right space-y-1 mb-6">
                     <p>
                         <span className="font-semibold">
-                            Subtotal amount (VND):
+                            Subtotal amount ({loaiTienTe}):
                         </span>{" "}
                         {subtotal.toLocaleString("vi-VN")}
                     </p>
                     <p>
-                        <span className="font-semibold">VAT (5%):</span>{" "}
+                        <span className="font-semibold">VAT ({vatRate}%):</span>{" "}
                         {vat.toLocaleString("vi-VN")}
                     </p>
                     <p className="text-lg font-bold text-red-600">
-                        TOTAL AMOUNT DUE (VND):{" "}
+                        TOTAL AMOUNT DUE ({loaiTienTe}):{" "}
                         {total.toLocaleString("vi-VN")}
                     </p>
                 </div>
@@ -641,6 +789,8 @@ function DebitNoteEdit() {
                         type="primary"
                         className="rounded-md bg-teal-600 hover:bg-teal-700"
                         onClick={handleSave}
+                        loading={saving}
+                        disabled={saving}
                     >
                         Lưu
                     </Button>
@@ -836,6 +986,97 @@ function DebitNoteEdit() {
                             Bạn có chắc chắn muốn xóa vụ việc này khỏi danh sách đề
                             nghị thanh toán không?
                         </p>
+                    </Modal>
+                    <Modal
+                        title="Sửa ITEM"
+                        open={editModalVisible}
+                        onOk={handleSaveEdit}
+                        onCancel={() => {
+                            setEditModalVisible(false);
+                            setEditingCase(null);
+                        }}
+                        okText="Lưu"
+                        cancelText="Hủy"
+                    >
+                        {editingCase && (
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium mb-1">
+                                        ITEM (Mô tả dịch vụ)
+                                    </label>
+                                    <Input.TextArea
+                                        rows={2}
+                                        value={editingCase.moTa}
+                                        onChange={(e) =>
+                                            setEditingCase((prev) => ({
+                                                ...prev,
+                                                moTa: e.target.value,
+                                            }))
+                                        }
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium mb-1">
+                                        Your Ref
+                                    </label>
+                                    <Input
+                                        value={editingCase.clientsRef || ""}
+                                        onChange={(e) =>
+                                            setEditingCase((prev) => ({
+                                                ...prev,
+                                                clientsRef: e.target.value,
+                                            }))
+                                        }
+                                    />
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-sm font-medium mb-1">
+                                            QTY
+                                        </label>
+                                        <InputNumber
+                                            min={1}
+                                            className="w-full"
+                                            value={editingCase.qty}
+                                            onChange={(val) =>
+                                                setEditingCase((prev) => ({
+                                                    ...prev,
+                                                    qty: val || 1,
+                                                }))
+                                            }
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium mb-1">
+                                            SERVICE FEE ({loaiTienTe})
+                                        </label>
+                                        <InputNumber
+                                            min={0}
+                                            className="w-full"
+                                            value={editingCase.soTien}
+                                            formatter={(value) =>
+                                                `${value}`.replace(
+                                                    /\B(?=(\d{3})+(?!\d))/g,
+                                                    ","
+                                                )
+                                            }
+                                            parser={(value) =>
+                                                value.replace(/\$\s?|(,*)/g, "")
+                                            }
+                                            onChange={(val) =>
+                                                setEditingCase((prev) => ({
+                                                    ...prev,
+                                                    soTien: val || 0,
+                                                }))
+                                            }
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        )}
                     </Modal>
                 </div>
             </div>

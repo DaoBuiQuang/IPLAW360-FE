@@ -167,14 +167,13 @@ function DebitNoteList_ALL() {
     }, []);
 
 
-    const handleDeleteCase = async () => {
+    const handleDeleteDebitNote = async () => {
         try {
             await callAPI({
                 method: "post",
-                endpoint: "/case/delete",
+                endpoint: "/denghithanhtoan/delete",
                 data: {
                     id: caseToDelete,
-                    maHoSoVuViec: caseMaToDelete
                 },
             });
             setShowDeleteModal(false);
@@ -182,7 +181,7 @@ function DebitNoteList_ALL() {
             setCaseMaToDelete(null);
             fetchDebitNote(searchTerm);
         } catch (error) {
-            console.error("Lỗi khi xóa hồ sơ vụ việc:", error);
+            console.error("Lỗi khi xóa đề nghị thanh toán:", error);
         }
     };
     const columns = allFieldOptions
@@ -191,7 +190,7 @@ function DebitNoteList_ALL() {
     return (
         <div className="p-1 bg-gray-100 ">
             <div className="bg-white p-4 rounded-lg shadow-md">
-                <h2 className="text-2xl font-semibold text-gray-700 mb-4 uppercase">📌 Danh sách đề nghị thanh toán Việt Nam</h2>
+                <h2 className="text-2xl font-semibold text-gray-700 mb-4 uppercase">📌 Danh sách tất cả đề nghị thanh toán</h2>
                 <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-4">
                     <input
                         type="text"
@@ -307,9 +306,24 @@ function DebitNoteList_ALL() {
                                             if (
                                                 col.key === "ngayThanhToan" ||
                                                 col.key === "ngayGuiHoaDon" ||
-                                                col.key === "ngayXuat"
+                                                col.key === "ngayXuat" ||
+                                                col.key === "ngayGui" ||
+                                                col.key === "ngayTao" ||
+                                                col.key === "ngayCapNhap"
                                             ) {
                                                 content = content ? new Date(content).toLocaleDateString("vi-VN") : "";
+                                            }
+                                            if (
+                                                (col.key === "tongTien" || col.key === "tongTienSauThue") &&
+                                                content !== null &&
+                                                content !== undefined &&
+                                                content !== ""
+                                            ) {
+                                                const num = Number(content);
+                                                if (!Number.isNaN(num)) {
+                                                    const currency = debitNoteItem.loaiTienTe || "VND";
+                                                    content = `${num.toLocaleString("vi-VN")} ${currency}`;
+                                                }
                                             }
                                             if (col.key === "trangThaiThanhToan") {
                                                 const ngayTT = debitNoteItem.ngayThanhToan;
@@ -417,7 +431,7 @@ function DebitNoteList_ALL() {
             <Modal
                 title="Xác nhận xóa"
                 open={showDeleteModal}
-                onOk={handleDeleteCase}
+                onOk={handleDeleteDebitNote}
                 onCancel={() => setShowDeleteModal(false)}
                 okText="Xác nhận xóa"
                 cancelText="Hủy"
@@ -425,7 +439,7 @@ function DebitNoteList_ALL() {
                     className: "bg-red-500 hover:bg-red-600 text-white",
                 }}
             >
-                <p>Bạn có chắc chắn muốn xóa hồ sơ vụ việc này không?</p>
+                <p>Bạn có chắc chắn muốn xóa đề nghị thanh toán này không?</p>
             </Modal>
         </div>
     );

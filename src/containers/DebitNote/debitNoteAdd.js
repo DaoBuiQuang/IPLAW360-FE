@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { Modal, Button, Input, InputNumber, DatePicker, message } from "antd";
+import { Modal, Button, Input, InputNumber, DatePicker, Select, message } from "antd";
 import dayjs from "dayjs";
 import callAPI from "../../utils/api.js";
 import CaseSelectModal from "../../components/commom/CaseSelectModal.js";
@@ -30,6 +30,9 @@ function DebitNoteAdd() {
   const [ngayXuat, setNgayXuat] = useState(null);
   const [ghiChu, setGhiChu] = useState("");
   const [nguoiNhan, setNguoiNhan] = useState("");
+  const [loaiTienTe, setLoaiTienTe] = useState("VND");
+  const [vatRate, setVatRate] = useState(5);
+  const [saving, setSaving] = useState(false);
   const tableRef = useRef(null);
 
   // === state cho popup sửa ITEM ===
@@ -100,21 +103,34 @@ function DebitNoteAdd() {
     } else if (idKhachHang) {
       fetchCustomer();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idDoiTac, idKhachHang]);
 
-    // Set người nhận mặc định lúc load lần đầu
+  useEffect(() => {
     if (!nguoiNhan && contactInfo?.nguoiLienHe) {
       setNguoiNhan(contactInfo.nguoiLienHe);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contactInfo]);
 
+  useEffect(() => {
+    let active = true;
     (async () => {
       if (caseId) {
         const firstCase = await fetchCaseDetail(caseId);
-        if (firstCase) {
+        if (active && firstCase) {
           setSelectedCases([{ ...firstCase, qty: firstCase.qty || 1 }]);
+          if (firstCase.loaiTienTe) {
+            setLoaiTienTe(firstCase.loaiTienTe);
+          }
         }
       }
     })();
-  }, [idDoiTac, idKhachHang, maHoSo, caseId, contactInfo]);
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caseId]);
 
 
   // ===== Handlers chọn / xóa case =====
@@ -237,19 +253,44 @@ function DebitNoteAdd() {
     (sum, c) => sum + (parseFloat(c.soTien || 0) * (c.qty || 1)),
     0
   );
-  const vat = subtotal * 0.05;
+  const vat =
+    loaiTienTe === "VND"
+      ? Math.round((subtotal * (Number(vatRate) || 0)) / 100)
+      : Number(((subtotal * (Number(vatRate) || 0)) / 100).toFixed(2));
   const total = subtotal + vat;
 
   // ===== Lưu đề nghị thanh toán =====
   const saveDebitNote = async () => {
+    if (saving) return;
+
+    if (!deBitNoteNo.trim()) {
+      showError("Thiếu thông tin", "Vui lòng nhập số Debit Note (Debit Note No).");
+      return;
+    }
+    if (!nguoiNhan.trim()) {
+      showError("Thiếu thông tin", "Vui lòng nhập người nhận (To).");
+      return;
+    }
+    if (!selectedCases.length) {
+      showError("Thiếu dịch vụ", "Vui lòng chọn ít nhất 1 dịch vụ (ITEM).");
+      return;
+    }
+    if (!idDoiTac && !idKhachHang) {
+      showError("Thiếu thông tin", "Thiếu thông tin khách hàng hoặc đối tác.");
+      return;
+    }
+
+    setSaving(true);
     try {
       const payload = {
-        deBitNoteNo,
+        deBitNoteNo: deBitNoteNo.trim(),
         idDoiTac: idDoiTac || null,
         idKhachHang: idKhachHang || null,
         maHoSo,
-        matterName,
+        matterName: matterName.trim(),
         maQuocGia,
+        loaiTienTe,
+        vatRate: Number(vatRate) || 0,
         yourRef: selectedCases[0]?.clientsRef || "",
         contactInfo: {
           id: contactInfo?.id || null,
@@ -263,10 +304,11 @@ function DebitNoteAdd() {
           tenVuViec: c.tenVuViec,
           moTa: c.moTa,
           soTien: c.soTien,
+          soLuong: c.qty || 1,
           qty: c.qty || 1,
           clientsRef: c.clientsRef || "",
         })),
-        nguoiNhan,
+        nguoiNhan: nguoiNhan.trim(),
         subtotal,
         vat,
         total,
@@ -289,10 +331,30 @@ function DebitNoteAdd() {
     } catch (error) {
       console.error("Lỗi khi lưu đề nghị thanh toán:", error);
       showError("Thất bại!", "Đã xảy ra lỗi.", error);
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleSave = () => saveDebitNote();
+
+  if (!location.state || (!maHoSo && !caseId)) {
+    return (
+      <div className="p-6 bg-gray-100 flex justify-center">
+        <div className="bg-white p-8 rounded-lg shadow-lg w-full max-w-2xl border border-gray-300 text-center space-y-4">
+          <h2 className="text-xl font-bold text-red-600">
+            Thiếu thông tin hồ sơ để tạo Đề nghị thanh toán
+          </h2>
+          <p className="text-gray-600">
+            Vui lòng chọn hồ sơ từ danh sách vụ việc đã duyệt trước khi tạo mới Debit Note.
+          </p>
+          <Button type="primary" onClick={() => navigate(-1)}>
+            Quay lại
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   // ===== RENDER =====
   return (
@@ -317,7 +379,9 @@ function DebitNoteAdd() {
           {/* Cột trái */}
           <div className="space-y-2">
             <div className="grid grid-cols-3 gap-2">
-              <span className="font-semibold">To:</span>
+              <span className="font-semibold">
+                To: <span className="text-red-500">*</span>
+              </span>
               <input
                 type="text"
                 className="border-b border-gray-400 focus:outline-none col-span-2"
@@ -412,6 +476,33 @@ function DebitNoteAdd() {
                 placeholder="Nhập Matter name..."
               />
             </div>
+
+            <div className="grid grid-cols-3 gap-2 items-center">
+              <span className="font-semibold">Loại tiền & VAT:</span>
+              <div className="col-span-2 flex gap-2">
+                <Select
+                  value={loaiTienTe}
+                  onChange={setLoaiTienTe}
+                  style={{ width: 110 }}
+                  options={[
+                    { value: "VND", label: "VND" },
+                    { value: "USD", label: "USD" },
+                    { value: "EUR", label: "EUR" },
+                  ]}
+                />
+                <Select
+                  value={vatRate}
+                  onChange={setVatRate}
+                  style={{ width: 120 }}
+                  options={[
+                    { value: 0, label: "VAT 0%" },
+                    { value: 5, label: "VAT 5%" },
+                    { value: 8, label: "VAT 8%" },
+                    { value: 10, label: "VAT 10%" },
+                  ]}
+                />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -471,8 +562,8 @@ function DebitNoteAdd() {
               <th className="border border-gray-400 p-2">ITEM</th>
               <th className="border border-gray-400 p-2">Your Ref</th>
               <th className="border border-gray-400 p-2">QTY</th>
-              <th className="border border-gray-400 p-2">SERVICE FEE (VND)</th>
-              <th className="border border-gray-400 p-2">TOTAL (VND)</th>
+              <th className="border border-gray-400 p-2">SERVICE FEE ({loaiTienTe})</th>
+              <th className="border border-gray-400 p-2">TOTAL ({loaiTienTe})</th>
               <th className="border border-gray-400 p-2">ACTION</th>
             </tr>
           </thead>
@@ -532,15 +623,15 @@ function DebitNoteAdd() {
         {/* Subtotal, VAT, Total */}
         <div className="text-right space-y-1 mb-6">
           <p>
-            <span className="font-semibold">Subtotal amount (VND):</span>{" "}
+            <span className="font-semibold">Subtotal amount ({loaiTienTe}):</span>{" "}
             {subtotal.toLocaleString("vi-VN")}
           </p>
           <p>
-            <span className="font-semibold">VAT (5%):</span>{" "}
+            <span className="font-semibold">VAT ({vatRate}%):</span>{" "}
             {vat.toLocaleString("vi-VN")}
           </p>
           <p className="text-lg font-bold text-red-600">
-            TOTAL AMOUNT DUE (VND): {total.toLocaleString("vi-VN")}
+            TOTAL AMOUNT DUE ({loaiTienTe}): {total.toLocaleString("vi-VN")}
           </p>
         </div>
 
@@ -563,6 +654,8 @@ function DebitNoteAdd() {
             type="primary"
             className="rounded-md bg-teal-600 hover:bg-teal-700"
             onClick={handleSave}
+            loading={saving}
+            disabled={saving}
           >
             Lưu
           </Button>
@@ -714,6 +807,8 @@ function DebitNoteAdd() {
             type="primary"
             className="rounded-md bg-teal-600 hover:bg-teal-700"
             onClick={handleSave}
+            loading={saving}
+            disabled={saving}
           >
             Lưu
           </Button>
