@@ -36,7 +36,6 @@ export default function TimesheetQuickExportModal({
   const [toDate, setToDate] = useState("");
   const [caseCode, setCaseCode] = useState("");
   const [activity, setActivity] = useState("");
-  const [isBillable, setIsBillable] = useState("ALL");
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
@@ -57,7 +56,6 @@ export default function TimesheetQuickExportModal({
     }
     setCaseCode(defaultFilters.caseCode || "");
     setActivity(defaultFilters.activity || "");
-    setIsBillable("ALL");
   }, [open, defaultPeriod, defaultParams, defaultFilters]);
 
   const now = dayjs();
@@ -90,7 +88,6 @@ export default function TimesheetQuickExportModal({
         status: "APPROVED",
         caseCode: caseCode ? caseCode.trim() : undefined,
         activity: activity ? activity.trim() : undefined,
-        isBillable,
       };
       if (period !== "custom") {
         payload.period = period;
@@ -260,19 +257,6 @@ export default function TimesheetQuickExportModal({
               placeholder="Tất cả loại việc..."
             />
           </div>
-        </div>
-
-        <div>
-          <label className="block font-medium text-gray-700 mb-1">Phân loại tính phí</label>
-          <select
-            value={isBillable}
-            onChange={(e) => setIsBillable(e.target.value)}
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 bg-white text-gray-700"
-          >
-            <option value="ALL">Tất cả (Có tính phí &amp; Không tính phí)</option>
-            <option value="true">Chỉ công việc có tính phí</option>
-            <option value="false">Chỉ công việc không tính phí / nội bộ</option>
-          </select>
         </div>
       </div>
     </Modal>

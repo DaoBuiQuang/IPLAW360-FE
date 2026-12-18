@@ -630,14 +630,7 @@ export default function TimesheetMyTime({ viewMode = "self", targetEmployeeCode 
                       </td>
                       <td className="p-3 text-xs text-gray-600">{row.customerCode || "-"}</td>
                       <td className="p-3 text-xs text-gray-600">{row.partnerCode || "-"}</td>
-                      <td className="p-3 text-xs text-left font-medium text-indigo-600">
-                        <div>{row.activity}</div>
-                        {row.isBillable === false && (
-                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 text-[10px] font-normal">
-                            Không tính phí
-                          </span>
-                        )}
-                      </td>
+                      <td className="p-3 text-xs text-left font-medium text-indigo-600">{row.activity}</td>
                       <td className="p-3 text-xs text-left text-gray-600 max-w-xs truncate" title={row.description}>
                         {row.description || "-"}
                       </td>

@@ -165,14 +165,13 @@ function DebitNote_KHList() {
     }, []);
 
 
-    const handleDeleteCase = async () => {
+    const handleDeleteDebitNote = async () => {
         try {
             await callAPI({
                 method: "post",
-                endpoint: "/case/delete",
+                endpoint: "/denghithanhtoan/delete",
                 data: {
                     id: caseToDelete,
-                    maHoSoVuViec: caseMaToDelete
                 },
             });
             setShowDeleteModal(false);
@@ -180,7 +179,7 @@ function DebitNote_KHList() {
             setCaseMaToDelete(null);
             fetchDebitNote(searchTerm);
         } catch (error) {
-            console.error("Lỗi khi xóa hồ sơ vụ việc:", error);
+            console.error("Lỗi khi xóa đề nghị thanh toán:", error);
         }
     };
     const columns = allFieldOptions
@@ -305,9 +304,25 @@ function DebitNote_KHList() {
                                             if (
                                                 col.key === "ngayTiepNhan" ||
                                                 col.key === "ngayTao" ||
-                                                col.key === "ngayCapNhap"
+                                                col.key === "ngayCapNhap" ||
+                                                col.key === "ngayGui" ||
+                                                col.key === "ngayXuat" ||
+                                                col.key === "ngayGuiHoaDon" ||
+                                                col.key === "ngayThanhToan"
                                             ) {
                                                 content = content ? new Date(content).toLocaleDateString("vi-VN") : "";
+                                            }
+                                            if (
+                                                (col.key === "tongTien" || col.key === "tongTienSauThue") &&
+                                                content !== null &&
+                                                content !== undefined &&
+                                                content !== ""
+                                            ) {
+                                                const num = Number(content);
+                                                if (!Number.isNaN(num)) {
+                                                    const currency = debitNoteItem.loaiTienTe || "VND";
+                                                    content = `${num.toLocaleString("vi-VN")} ${currency}`;
+                                                }
                                             }
 
                                             if (col.key === "deBitNoteNo") {
@@ -401,7 +416,7 @@ function DebitNote_KHList() {
             <Modal
                 title="Xác nhận xóa"
                 open={showDeleteModal}
-                onOk={handleDeleteCase}
+                onOk={handleDeleteDebitNote}
                 onCancel={() => setShowDeleteModal(false)}
                 okText="Xác nhận xóa"
                 cancelText="Hủy"
@@ -409,7 +424,7 @@ function DebitNote_KHList() {
                     className: "bg-red-500 hover:bg-red-600 text-white",
                 }}
             >
-                <p>Bạn có chắc chắn muốn xóa hồ sơ vụ việc này không?</p>
+                <p>Bạn có chắc chắn muốn xóa đề nghị thanh toán này không?</p>
             </Modal>
         </div>
     );

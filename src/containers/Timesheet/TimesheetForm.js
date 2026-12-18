@@ -20,7 +20,6 @@ const emptyValues = {
   workDate: dayjs().format("YYYY-MM-DD"),
   hours: "",
   contributionPercentage: 0,
-  isBillable: true,
   activity: "",
   description: "",
   notes: "",
@@ -36,7 +35,6 @@ export default function TimesheetForm({ mode = "add", initialValues = emptyValue
     ...initialValues,
     workDate: initialValues.workDate || emptyValues.workDate,
     contributionPercentage: initialValues.contributionPercentage ?? initialValues.contributionRate ?? 0,
-    isBillable: initialValues.isBillable !== undefined ? Boolean(initialValues.isBillable) : true,
     employeeCode: mode === "add" ? currentEmployeeCode : initialValues.employeeCode,
   });
 
@@ -46,7 +44,6 @@ export default function TimesheetForm({ mode = "add", initialValues = emptyValue
       ...initialValues,
       workDate: initialValues.workDate || emptyValues.workDate,
       contributionPercentage: initialValues.contributionPercentage ?? initialValues.contributionRate ?? 0,
-      isBillable: initialValues.isBillable !== undefined ? Boolean(initialValues.isBillable) : true,
       employeeCode: mode === "add" ? currentEmployeeCode : (initialValues.employeeCode || currentEmployeeCode),
     });
   }, [initialValues.workDate, initialValues.id, mode]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -234,7 +231,6 @@ export default function TimesheetForm({ mode = "add", initialValues = emptyValue
           values.contributionPercentage !== "" && values.contributionPercentage !== null && values.contributionPercentage !== undefined
             ? Number(values.contributionPercentage)
             : 0,
-        isBillable: Boolean(values.isBillable),
         activity: values.activity.trim(),
         description: values.description ? values.description.trim() : undefined,
         notes: values.notes ? values.notes.trim() : undefined,
@@ -393,19 +389,6 @@ export default function TimesheetForm({ mode = "add", initialValues = emptyValue
               }}
             />
           </Field>
-        </div>
-
-        {/* Tùy chọn tính phí */}
-        <div className="flex items-center">
-          <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={Boolean(values.isBillable)}
-              onChange={(e) => setField("isBillable", e.target.checked)}
-              className="w-4 h-4 accent-[#009999] rounded cursor-pointer"
-            />
-            <span className="font-medium">Tính phí khách hàng</span>
-          </label>
         </div>
 
         {/* Hàng 5: Nội dung công việc | Ghi chú */}

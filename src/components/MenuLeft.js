@@ -9,18 +9,16 @@ import {
 import { useDispatch, useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
 import { openPath, setOpenAtLevel } from "../features/uiSlice";
-import { isTimesheetOnlyRole, isTraineeRole, isAdminRole, canAccessBillingAudit, TIMESHEET_HOME } from "../features/accountRoles";
+import { isTimesheetOnlyRole, isTraineeRole, isAdminRole, TIMESHEET_HOME } from "../features/accountRoles";
 import callAPI from "../utils/api";
 import logoweb from "../assets/image/logo-web-big.jpg";
 
 function MenuLeft() {
   const location = useLocation();
   const role = useSelector((state) => state.auth.role);
-  const phongBan = useSelector((state) => state.auth.phongBan);
   const timesheetOnly = isTimesheetOnlyRole(role);
   const isTrainee = isTraineeRole(role);
   const isAdmin = isAdminRole(role);
-  const showBillingAudit = canAccessBillingAudit(role, phongBan);
   const [traineePendingCount, setTraineePendingCount] = useState(0);
   const [daiDienIncompleteCount, setDaiDienIncompleteCount] = useState(0);
   const { t } = useTranslation();
@@ -247,16 +245,6 @@ function MenuLeft() {
                   <span className="text-left w-full">MATTER</span>
                 </NavLink>
               </li>
-
-              {/* ── TRA SOÁT PHÍ — Admin / CEO / Manager / Kế toán ── */}
-              {showBillingAudit && (
-                <li>
-                  <NavLink to="/timesheet/billing-audit" className={navLinkClass}>
-                    <ClipboardCheck size={14} />
-                    <span className="text-left w-full">TRA SOÁT PHÍ</span>
-                  </NavLink>
-                </li>
-              )}
             </>
           )}
 

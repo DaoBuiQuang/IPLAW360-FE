@@ -195,7 +195,6 @@ import TimesheetMyTeam from "../containers/Timesheet/TimesheetMyTeam";
 import TimesheetMyOffice from "../containers/Timesheet/TimesheetMyOffice";
 import TimesheetTeamwork from "../containers/Timesheet/TimesheetTeamwork";
 import TimesheetOfficework from "../containers/Timesheet/TimesheetOfficework";
-import TimesheetBillingAudit from "../containers/Timesheet/TimesheetBillingAudit";
 import DsCongViecList from "../containers/DsCongViec/DsCongViecList";
 import DsCongViecAdd from "../containers/DsCongViec/DsCongViecAdd";
 import DsCongViecEdit from "../containers/DsCongViec/DsCongViecEdit";
@@ -207,7 +206,7 @@ import TraineeRequestGlobalHost from "../components/commom/TraineeRequestGlobalH
 import GlobalTableScrollEnhancer from "../components/commom/GlobalTableScrollEnhancer";
 
 const timesheetAccountRoutes = [
-  TIMESHEET_HOME, "/timesheet/matter", "/timesheet/billing-audit",
+  TIMESHEET_HOME, "/timesheet/matter",
   "/timesheetlist", "/timesheetcalendar", "/timesheetadd", "/timesheetedit/:id", "/timesheetdetail/:id",
   "/dscongviec_list", "/dscongviec_add", "/dscongviec_edit/:id", "/dscongviec_detail/:id",
   "/profile", "/changepassword",
@@ -528,7 +527,6 @@ const AppRoutes = ({ notification, setNotification }) => {
           <Route path="/timesheet/teamwork" element={<TimesheetTeamwork />} />
           <Route path="/timesheet/myoffice" element={<TimesheetMyOffice />} />
           <Route path="/timesheet/officework" element={<TimesheetOfficework />} />
-          <Route path="/timesheet/billing-audit" element={<TimesheetBillingAudit />} />
           <Route path="/teamlist" element={<TeamManagement />} />
           <Route path="/team/list" element={<TeamManagement />} />
           <Route path="/trainee-management" element={<TraineeManagement />} />
