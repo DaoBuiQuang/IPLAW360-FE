@@ -17,10 +17,12 @@ import {
   Briefcase,
   AlertTriangle,
   FileText,
+  FileSpreadsheet,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import KpiSummaryBar from "./KpiSummaryBar";
 import TimesheetMyTime from "./TimesheetMyTime";
+import TimesheetQuickExportModal from "./TimesheetQuickExportModal";
 import callAPI from "../../utils/api";
 import { getStaffIdentifier, formatStaffSelectLabel } from "../../utils/staffDisplay";
 import dayjs from "dayjs";
@@ -61,6 +63,7 @@ export default function TimesheetMyTeam() {
 
   // ── NV đang xem MYTIME ──
   const [selectedStaff, setSelectedStaff] = useState(null);
+  const [quickExportOpen, setQuickExportOpen] = useState(false);
 
   // ── Modal xem KPI cá nhân ──
   const [kpiStaffModal, setKpiStaffModal] = useState(null); // nhân viên đang xem KPI
@@ -341,6 +344,15 @@ export default function TimesheetMyTeam() {
               />
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={() => setQuickExportOpen(true)}
+            className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-xs transition cursor-pointer"
+          >
+            <FileSpreadsheet size={15} />
+            <span>Xuất Excel</span>
+          </button>
 
           {/* Nút xem bảng TEAMWORK */}
           <button
@@ -739,6 +751,25 @@ export default function TimesheetMyTeam() {
           />
         </div>
       </Modal>
+
+      <TimesheetQuickExportModal
+        open={quickExportOpen}
+        onClose={() => setQuickExportOpen(false)}
+        defaultScope="team"
+        defaultTeamManagerCode={activeManagerCode}
+        defaultPeriod={kpiPeriod || "month"}
+        defaultParams={kpiParams}
+        managerOptions={managersList}
+        staffOptions={
+          isAdmin
+            ? []
+            : teamMembers.map((m) => ({
+                value: m.maNhanSu,
+                label: formatStaffSelectLabel(m),
+              }))
+        }
+        title="Xuất báo cáo Excel MYTEAM"
+      />
     </div>
   );
 }

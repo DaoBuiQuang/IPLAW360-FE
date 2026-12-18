@@ -39,6 +39,7 @@ export default function TimesheetMyTime({ viewMode = "self", targetEmployeeCode 
   const [searchParams, setSearchParams] = useSearchParams();
   const role = useSelector((s) => s.auth.role);
   const currentMaNhanSu = localStorage.getItem("maNhanSu") || "";
+  const isAdminOrManager = role === "admin" || role === "ceo" || role === "manager";
 
   // Nếu viewMode="other" (manager/CEO xem NV khác) → dùng targetEmployeeCode
   const employeeCode = viewMode === "other" && targetEmployeeCode
@@ -378,18 +379,18 @@ export default function TimesheetMyTime({ viewMode = "self", targetEmployeeCode 
           <button
             type="button"
             onClick={() => {
-              if (activeTab === "task") {
-                handleExportTaskExcel();
-              } else {
+              if (isAdminOrManager || activeTab !== "task") {
                 setQuickExportOpen(true);
+              } else {
+                handleExportTaskExcel();
               }
             }}
-            disabled={activeTab === "task" && exportingExcel}
+            disabled={!isAdminOrManager && activeTab === "task" && exportingExcel}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition cursor-pointer disabled:opacity-60"
           >
             <FileSpreadsheet size={16} />
             <span>
-              {activeTab === "task" && exportingExcel ? "Đang xuất..." : "Xuất Excel"}
+              {!isAdminOrManager && activeTab === "task" && exportingExcel ? "Đang xuất..." : "Xuất Excel"}
             </span>
           </button>
         </div>
@@ -687,10 +688,12 @@ export default function TimesheetMyTime({ viewMode = "self", targetEmployeeCode 
         open={quickExportOpen}
         onClose={() => setQuickExportOpen(false)}
         employeeCode={employeeCode}
+        defaultScope={viewMode === "other" ? "employee" : "self"}
+        allowScopeSwitch={true}
         caseOptions={caseOptions}
         activityOptions={activityOptions}
-        defaultPeriod={kpiPeriod || "month"}
-        defaultParams={kpiParams}
+        defaultPeriod={activeTab === "task" ? reportPeriod : kpiPeriod || "month"}
+        defaultParams={activeTab === "task" ? reportParams : kpiParams}
         defaultFilters={filters}
       />
     </div>

@@ -14,9 +14,11 @@ import {
   Briefcase,
   ArrowRight,
   UserCheck,
+  FileSpreadsheet,
 } from "lucide-react";
 import KpiSummaryBar from "./KpiSummaryBar";
 import TimesheetMyTime from "./TimesheetMyTime";
+import TimesheetQuickExportModal from "./TimesheetQuickExportModal";
 import callAPI from "../../utils/api";
 import { getStaffIdentifier } from "../../utils/staffDisplay";
 import dayjs from "dayjs";
@@ -61,6 +63,7 @@ export default function TimesheetMyOffice() {
   // ── Sidebar navigation & Target MYTIME ──
   const [expandedManager, setExpandedManager] = useState(null);
   const [viewingTarget, setViewingTarget] = useState(null); // { code, name, type: "manager"|"staff" }
+  const [quickExportOpen, setQuickExportOpen] = useState(false);
 
   const fetchOfficeSummary = useCallback(async (period, params) => {
     setOfficeLoading(true);
@@ -110,6 +113,18 @@ export default function TimesheetMyOffice() {
 
   const teams = useMemo(() => officeSummary.teams || [], [officeSummary]);
   const hasTeams = teams.length > 0;
+
+  const exportManagerOptions = useMemo(
+    () =>
+      teams.map((t) => ({
+        value: t.managerCode,
+        label: `${t.managerName} (${getStaffIdentifier({
+          email: t.managerEmail,
+          maNhanSu: t.managerCode,
+        })})`,
+      })),
+    [teams]
+  );
 
   // Tự động fallback: nếu không có team nào thì mặc định xem "all_staff"
   const currentMode = (!hasTeams && !userChoseMode) ? "all_staff" : viewMode;
@@ -246,6 +261,21 @@ export default function TimesheetMyOffice() {
       return dept !== "CNTT";
     });
   }, [officeSummary, fallbackStaff, teams, emailByCode]);
+
+  const exportStaffOptions = useMemo(
+    () =>
+      allStaffList.map((s) => {
+        const code = s.employeeCode || s.maNhanSu;
+        return {
+          value: code,
+          label: `${s.hoTen || code} (${getStaffIdentifier({
+            email: s.email,
+            maNhanSu: code,
+          })})`,
+        };
+      }),
+    [allStaffList]
+  );
 
   // Lọc và sắp xếp danh sách nhân viên
   const filteredStaff = useMemo(() => {
@@ -609,6 +639,14 @@ export default function TimesheetMyOffice() {
               </div>
 
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setQuickExportOpen(true)}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-xs transition cursor-pointer"
+                >
+                  <FileSpreadsheet size={15} />
+                  <span>Xuất Excel</span>
+                </button>
                 <button
                   onClick={() => navigate("/timesheet/officework")}
                   className="flex items-center gap-1.5 px-4 py-2 bg-[#009999] hover:bg-[#007a7a] text-white rounded-xl text-xs font-semibold shadow-xs transition cursor-pointer"
@@ -1131,6 +1169,17 @@ export default function TimesheetMyOffice() {
           </>
         )}
       </div>
+
+      <TimesheetQuickExportModal
+        open={quickExportOpen}
+        onClose={() => setQuickExportOpen(false)}
+        defaultScope="all"
+        defaultPeriod={kpiPeriod || "month"}
+        defaultParams={kpiParams}
+        managerOptions={exportManagerOptions}
+        staffOptions={exportStaffOptions}
+        title="Xuất báo cáo Excel MYOFFICE"
+      />
     </div>
   );
 }
