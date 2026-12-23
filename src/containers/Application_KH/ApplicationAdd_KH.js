@@ -267,6 +267,11 @@ function ApplicationAdd_KH() {
     };
 
     const handleApplication = async () => {
+        const isReusingExistingOnly =
+            Boolean(maNhanHieuOld) &&
+            !(tenNhanHieu || "").trim() &&
+            !linkAnh;
+
         try {
             const response = await callAPI({
                 method: "post",
@@ -340,7 +345,7 @@ function ApplicationAdd_KH() {
                     taiLieus: taiLieuList,
                     giayUyQuyenGoc: giayUyQuyenGoc,
                     maUyQuyen: maUyQuyen || null,
-                    nhanHieu,
+                    ...(isReusingExistingOnly ? {} : { nhanHieu }),
                     vuViecs: vuViecList,
                     idGUQ: idGUQ,
                     daiDienSHTT: daiDienSHTT,

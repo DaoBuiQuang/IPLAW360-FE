@@ -37,7 +37,7 @@ export function extractMaKhachHangPrefix(maHoSoVuViec) {
  */
 export function buildClonedApplicationState(
     source = {},
-    { keepClientsRef = false, keepFilingDate = false } = {}
+    { keepClientsRef = false, keepFilingDate = false, keepBrandImage = true } = {}
 ) {
     const safeSource = source || {};
     const sourceSoDon = typeof safeSource.soDon === "string" ? safeSource.soDon.trim() : "";
@@ -72,19 +72,27 @@ export function buildClonedApplicationState(
         : DEFAULT_TAI_LIEU_LIST.map((doc) => ({ ...doc }));
 
     const ngayNopDon = keepFilingDate ? normalizeDateValue(safeSource.ngayNopDon) : null;
-    const maNhanHieuOld =
+    const sourceMaNhanHieu =
         safeSource.nhanHieu?.maNhanHieu ??
         safeSource.maNhanHieu ??
         safeSource.maNhanHieuOld ??
         "";
-    const tenNhanHieu =
+    const sourceTenNhanHieu =
         safeSource.nhanHieu?.tenNhanHieu ??
         safeSource.tenNhanHieu ??
         "";
-    const linkAnh =
+    const sourceLinkAnh =
         safeSource.nhanHieu?.linkAnh ??
         safeSource.linkAnh ??
         "";
+
+    const shouldClearBrandImage = keepBrandImage === false;
+    const hasSourceImage = Boolean(
+        typeof sourceLinkAnh === "string" ? sourceLinkAnh.trim() : sourceLinkAnh
+    );
+    const linkAnh = shouldClearBrandImage ? "" : sourceLinkAnh;
+    const maNhanHieuOld = shouldClearBrandImage && hasSourceImage ? "" : sourceMaNhanHieu;
+    const tenNhanHieu = sourceTenNhanHieu;
 
     const maSPDVList = Array.isArray(safeSource.maSPDVList)
         ? [...safeSource.maSPDVList]
@@ -109,6 +117,11 @@ export function buildClonedApplicationState(
         maNhanHieuOld,
         tenNhanHieu,
         linkAnh,
+        sourceBrandSnapshot: {
+            maNhanHieu: sourceMaNhanHieu,
+            tenNhanHieu: sourceTenNhanHieu,
+            linkAnh: sourceLinkAnh,
+        },
         taiLieuList,
         maHoSoVuViec: "",
         soDon: "",

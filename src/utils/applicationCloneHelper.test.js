@@ -121,5 +121,51 @@ describe("buildClonedApplicationState", () => {
         expect(withOpts.clientsRef).toBe("CLIENT-REF-01");
         expect(withOpts.ngayNopDon).toBe("2026-12-05");
         expect(withOpts.trangThaiDon).toBe("Thẩm định hình thức");
+        expect(withOpts.linkAnh).toBe("data:image/png;base64,abc");
+        expect(withOpts.maNhanHieuOld).toBe(99);
+        expect(withOpts.sourceBrandSnapshot).toEqual({
+            maNhanHieu: 99,
+            tenNhanHieu: "RADIANT",
+            linkAnh: "data:image/png;base64,abc",
+        });
+    });
+
+    test("handles keepBrandImage option when source has an image vs no image", () => {
+        const sourceWithImage = {
+            ...baseSource,
+            giayUyQuyenGoc: true,
+        };
+        const clearedFromImage = buildClonedApplicationState(sourceWithImage, {
+            keepBrandImage: false,
+        });
+        expect(clearedFromImage.linkAnh).toBe("");
+        expect(clearedFromImage.maNhanHieuOld).toBe("");
+        expect(clearedFromImage.tenNhanHieu).toBe("RADIANT");
+        expect(clearedFromImage.sourceBrandSnapshot).toEqual({
+            maNhanHieu: 99,
+            tenNhanHieu: "RADIANT",
+            linkAnh: "data:image/png;base64,abc",
+        });
+
+        const sourceWithoutImage = {
+            ...baseSource,
+            giayUyQuyenGoc: true,
+            nhanHieu: {
+                maNhanHieu: 105,
+                tenNhanHieu: "TEXTONLY",
+                linkAnh: "",
+            },
+        };
+        const keptBrandIdWithoutImage = buildClonedApplicationState(sourceWithoutImage, {
+            keepBrandImage: false,
+        });
+        expect(keptBrandIdWithoutImage.linkAnh).toBe("");
+        expect(keptBrandIdWithoutImage.maNhanHieuOld).toBe(105);
+        expect(keptBrandIdWithoutImage.tenNhanHieu).toBe("TEXTONLY");
+        expect(keptBrandIdWithoutImage.sourceBrandSnapshot).toEqual({
+            maNhanHieu: 105,
+            tenNhanHieu: "TEXTONLY",
+            linkAnh: "",
+        });
     });
 });
