@@ -1,6 +1,7 @@
 import React from "react";
 import Select from "react-select";
 import { LOAI_DAU_HIEU_KH_OPTIONS } from "../../../constants/gcnCamConstants";
+import { resolveFileUrl, uploadFileToCategory } from "../../../utils/fileUrlHelper";
 
 function BrandForm_KH({
   maNhanHieuOld,
@@ -32,8 +33,9 @@ function BrandForm_KH({
   const [imageError, setImageError] = React.useState("");
   const [showSelectExisting, setShowSelectExisting] = React.useState(false);
   const [linkAnhOld, setLinkAnhOld] = React.useState("");
+  const fileInputRef = React.useRef(null);
 
-  const handleImageChange = (e) => {
+  const handleImageChange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
 
@@ -45,11 +47,36 @@ function BrandForm_KH({
     }
 
     setImageError("");
+    if (!isEditOnly && maNhanHieuOld && typeof setMaNhanHieuOld === "function") {
+      setMaNhanHieuOld("");
+    }
+    try {
+      const uploaded = await uploadFileToCategory(file, "brands");
+      if (uploaded?.fileName) {
+        setLinkAnh(uploaded.fileName);
+        return;
+      }
+    } catch {
+      // Fallback sang Base64 nếu upload file tạm gặp lỗi
+    }
+
     const reader = new FileReader();
     reader.onloadend = () => {
       setLinkAnh(reader.result);
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleRemoveImage = () => {
+    setImageError("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+    setLinkAnh("");
+    // Chỉ xóa maNhanHieuOld khi !isEditOnly (ApplicationEdit_KH truyền maNhanHieu kèm isEditOnly)
+    if (!isEditOnly && maNhanHieuOld && typeof setMaNhanHieuOld === "function") {
+      setMaNhanHieuOld("");
+    }
   };
 
   const formatOptions = (data, valueField, labelField) =>
@@ -132,7 +159,7 @@ function BrandForm_KH({
           {linkAnhOld && (
             <div className="flex items-end">
               <img
-                src={linkAnhOld}
+                src={resolveFileUrl(linkAnhOld)}
                 alt="Ảnh nhãn hiệu"
                 className="h-28 object-contain rounded-lg border bg-white p-1"
               />
@@ -149,6 +176,9 @@ function BrandForm_KH({
               type="text"
               value={tenNhanHieu || ""}
               onChange={(e) => {
+                if (!isEditOnly && maNhanHieuOld && typeof setMaNhanHieuOld === "function") {
+                  setMaNhanHieuOld("");
+                }
                 setTenNhanHieu(e.target.value);
                 validateField?.("tenNhanHieu", e.target.value);
               }}
@@ -170,6 +200,7 @@ function BrandForm_KH({
                   Mẫu nhãn hiệu (Ảnh độ phân giải cao ≤ 5MB)
                 </label>
                 <input
+                  ref={fileInputRef}
                   type="file"
                   accept="image/*"
                   onChange={handleImageChange}
@@ -179,12 +210,22 @@ function BrandForm_KH({
             )}
             {imageError && <p className="text-red-500 text-xs mt-1 text-left">{imageError}</p>}
             {linkAnh && (
-              <div className="mt-2">
+              <div className="mt-2 inline-flex items-start gap-2">
                 <img
-                  src={linkAnh}
+                  src={resolveFileUrl(linkAnh)}
                   alt="Ảnh xem trước"
                   className="h-28 object-contain rounded-lg border bg-white p-1"
                 />
+                {!isViewOnly && (
+                  <button
+                    type="button"
+                    onClick={handleRemoveImage}
+                    title="Xóa mẫu ảnh nhãn hiệu"
+                    className="px-2.5 py-1 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded-md"
+                  >
+                    Xóa ảnh
+                  </button>
+                )}
               </div>
             )}
           </div>

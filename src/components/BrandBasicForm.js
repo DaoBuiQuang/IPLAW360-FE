@@ -16,10 +16,12 @@ function BrandBasicForm({
   isViewOnly,
   brands = [],
   laDonTiepNhan = false,
+  originalBrandSnapshot = null,
 }) {
   const [imageError, setImageError] = React.useState("");
   const [isReuseExisting, setIsReuseExisting] = React.useState(false);
   const [showSelectExisting, setShowSelectExisting] = React.useState(false);
+  const fileInputRef = React.useRef(null);
 
   const [tenNhanHieuOld, setTenNhanHieuOld] = React.useState("");
   const [linkAnhOld, setLinkAnhOld] = React.useState("");
@@ -36,7 +38,7 @@ function BrandBasicForm({
     }
 
     setImageError("");
-    if (maNhanHieuOld && typeof setMaNhanHieuOld === "function") {
+    if (!isEditOnly && maNhanHieuOld && typeof setMaNhanHieuOld === "function") {
       setMaNhanHieuOld("");
     }
     try {
@@ -54,6 +56,36 @@ function BrandBasicForm({
       setLinkAnh(reader.result);
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleRemoveImage = () => {
+    setImageError("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+    setLinkAnh("");
+    if (!isEditOnly && maNhanHieuOld && typeof setMaNhanHieuOld === "function") {
+      setMaNhanHieuOld("");
+    }
+  };
+
+  const handleRestoreOriginalImage = () => {
+    if (!originalBrandSnapshot?.linkAnh) return;
+    setImageError("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+    setLinkAnh(originalBrandSnapshot.linkAnh);
+    const sameName =
+      String(tenNhanHieu || "").trim() === String(originalBrandSnapshot.tenNhanHieu || "").trim();
+    if (
+      !isEditOnly &&
+      sameName &&
+      originalBrandSnapshot.maNhanHieu &&
+      typeof setMaNhanHieuOld === "function"
+    ) {
+      setMaNhanHieuOld(originalBrandSnapshot.maNhanHieu);
+    }
   };
 
   const formatOptions = (data, valueField, labelField) =>
@@ -159,7 +191,7 @@ function BrandBasicForm({
                 type="text"
                 value={tenNhanHieu}
                 onChange={(e) => {
-                  if (maNhanHieuOld && typeof setMaNhanHieuOld === "function") {
+                  if (!isEditOnly && maNhanHieuOld && typeof setMaNhanHieuOld === "function") {
                     setMaNhanHieuOld("");
                   }
                   setTenNhanHieu(e.target.value);
@@ -178,6 +210,7 @@ function BrandBasicForm({
                 <>
                   <label className="block text-gray-700 text-left">Mẫu ảnh nhãn hiệu</label>
                   <input
+                    ref={fileInputRef}
                     type="file"
                     accept="image/*"
                     onChange={handleImageChange}
@@ -189,13 +222,35 @@ function BrandBasicForm({
                 <p className="text-red-500 text-xs mt-1 text-left">{imageError}</p>
               )}
               {linkAnh && (
-                <div className="mt-2">
+                <div className="mt-2 inline-flex items-start gap-2">
                   <img
                     src={resolveFileUrl(linkAnh)}
                     alt="Ảnh xem trước"
                     className="h-32 object-contain rounded-lg border"
                   />
+                  {!isViewOnly && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveImage}
+                      title="Xóa mẫu ảnh nhãn hiệu"
+                      className="px-2.5 py-1 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded-md"
+                    >
+                      Xóa ảnh
+                    </button>
+                  )}
                 </div>
+              )}
+              {!isViewOnly && !isEditOnly && !linkAnh && originalBrandSnapshot?.linkAnh && (
+                <p className="text-xs text-amber-700 mt-1 text-left">
+                  Đã xóa ảnh từ đơn gốc.
+                  <button
+                    type="button"
+                    onClick={handleRestoreOriginalImage}
+                    className="text-teal-700 hover:text-teal-900 underline text-xs ml-2"
+                  >
+                    Khôi phục ảnh gốc
+                  </button>
+                </p>
               )}
             </div>
           </div>

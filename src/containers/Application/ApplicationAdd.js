@@ -169,6 +169,8 @@ function ApplicationAdd() {
     const [cloneInfo, setCloneInfo] = useState(null);
     const [keepClientsRefOnClone, setKeepClientsRefOnClone] = useState(false);
     const [keepFilingDateOnClone, setKeepFilingDateOnClone] = useState(false);
+    const [keepBrandImageOnClone, setKeepBrandImageOnClone] = useState(true);
+    const [clonedSourceBrand, setClonedSourceBrand] = useState(null);
     const prevIdKhachHangRef = useRef(null);
     const [errors, setErrors] = useState({});
     const hasTenNhanHieu =
@@ -249,9 +251,13 @@ function ApplicationAdd() {
 
     const applyClonedState = (
         source,
-        { keepClientsRef = false, keepFilingDate = false, clonedCount = 0 } = {}
+        { keepClientsRef = false, keepFilingDate = false, keepBrandImage = true, clonedCount = 0 } = {}
     ) => {
-        const cloned = buildClonedApplicationState(source, { keepClientsRef, keepFilingDate });
+        const cloned = buildClonedApplicationState(source, {
+            keepClientsRef,
+            keepFilingDate,
+            keepBrandImage,
+        });
 
         prevIdKhachHangRef.current = cloned.idKhachHang;
         setLoaiDon(cloned.loaiDon);
@@ -272,6 +278,7 @@ function ApplicationAdd() {
         setMaNhanHieuOld(cloned.maNhanHieuOld);
         setTenNhanHieu(cloned.tenNhanHieu);
         setLinkAnh(cloned.linkAnh);
+        setClonedSourceBrand(cloned.sourceBrandSnapshot || null);
         setTaiLieuList(cloned.taiLieuList);
 
         setMaHoSoVuViec(cloned.maHoSoVuViec);
@@ -353,6 +360,7 @@ function ApplicationAdd() {
                     applyClonedState(detail, {
                         keepClientsRef: false,
                         keepFilingDate: false,
+                        keepBrandImage: true,
                         clonedCount: 0,
                     });
                 }
@@ -503,6 +511,12 @@ function ApplicationAdd() {
             return;
         }
 
+        const isReusingExistingOnly =
+            Boolean(maNhanHieuOld) &&
+            !(tenNhanHieu || "").trim() &&
+            !linkAnh &&
+            !laNhanHinhThuanTuy;
+
         setSubmitting(true);
         try {
             const response = await callAPI({
@@ -565,12 +579,16 @@ function ApplicationAdd() {
                     trangThaiBanGocGUQ: trangThaiBanGocGUQ || null,
                     hanNopBanGocGUQ: hanNopBanGocGUQ || null,
                     ngayNopBanGocGUQ: ngayNopBanGocGUQ || null,
-                    nhanHieu: {
-                        ...nhanHieu,
-                        laNhanHinhThuanTuy,
-                        phanChuNhanHieu: phanChuNhanHieu || null,
-                        moTa: moTaNhanHieu || null,
-                    },
+                    ...(isReusingExistingOnly
+                        ? {}
+                        : {
+                              nhanHieu: {
+                                  ...nhanHieu,
+                                  laNhanHinhThuanTuy,
+                                  phanChuNhanHieu: phanChuNhanHieu || null,
+                                  moTa: moTaNhanHieu || null,
+                              },
+                          }),
                     vuViecs: vuViecList,
                     idSoBangOld: idSoBangOld,
                     idGUQ: idGUQ,
@@ -641,6 +659,7 @@ function ApplicationAdd() {
                 applyClonedState(snapshot, {
                     keepClientsRef: keepClientsRefOnClone,
                     keepFilingDate: keepFilingDateOnClone,
+                    keepBrandImage: keepBrandImageOnClone,
                     clonedCount: (cloneInfo?.clonedCount || 0) + 1,
                 });
                 return;
@@ -895,6 +914,7 @@ function ApplicationAdd() {
                                 validateField={validateField}
                                 brands={brands}
                                 laDonTiepNhan={laDonTiepNhan}
+                                originalBrandSnapshot={clonedSourceBrand}
                             />
                         </div>
                         <TrademarkExtendedFieldsSection
@@ -1119,6 +1139,15 @@ function ApplicationAdd() {
                                 className="h-4 w-4 accent-[#009999]"
                             />
                             Giữ Client's Ref khi sao chép tiếp
+                        </label>
+                        <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                checked={keepBrandImageOnClone}
+                                onChange={(e) => setKeepBrandImageOnClone(e.target.checked)}
+                                className="h-4 w-4 accent-[#009999]"
+                            />
+                            Giữ ảnh nhãn hiệu khi sao chép tiếp
                         </label>
                     </div>
                 )}
