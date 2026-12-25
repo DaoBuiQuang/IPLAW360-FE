@@ -67,12 +67,12 @@ export async function openECertInNewTab(src) {
 function ECertPreviewModal_KH({
   open,
   onClose,
-  title = "Văn bằng điện tử / Bản scan GCN Campuchia",
+  title = "Tệp văn bằng / Bản scan GCN Campuchia",
   fileSrc,
   rawFileName = "",
   loading = false,
-  fileName = "van_bang_dien_tu_kh",
-  laVanBangDienTu = true,
+  fileName = "van_bang_kh",
+  laVanBangDienTu = false,
   maXacThucDienTu = "",
   thongTinChuKySo = "",
 }) {
@@ -117,13 +117,13 @@ function ECertPreviewModal_KH({
         </div>
       }
     >
-      {(laVanBangDienTu || maXacThucDienTu || thongTinChuKySo) && (
-        <div className="mb-3 p-3 rounded-lg border border-teal-200 bg-teal-50/70 text-xs text-gray-800 flex flex-wrap gap-4 items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded-full bg-[#009999] text-white font-semibold">
-              {laVanBangDienTu ? "📜 Văn bằng điện tử gốc (Từ 30/09/2025)" : "🖼️ Bản scan văn bằng"}
-            </span>
-          </div>
+      <div className="mb-3 p-3 rounded-lg border border-teal-200 bg-teal-50/70 text-xs text-gray-800 flex flex-wrap gap-4 items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="px-2 py-0.5 rounded-full bg-[#009999] text-white font-semibold">
+            {laVanBangDienTu ? "📜 Văn bằng điện tử" : "📄 Văn bằng giấy"}
+          </span>
+        </div>
+        {(laVanBangDienTu || maXacThucDienTu || thongTinChuKySo) && (
           <div className="flex flex-wrap gap-4">
             <span>
               <b>Mã xác thực:</b> {maXacThucDienTu || "—"}
@@ -132,8 +132,8 @@ function ECertPreviewModal_KH({
               <b>Chữ ký số:</b> {thongTinChuKySo || "—"}
             </span>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       <Spin spinning={loading} tip="Đang tải tệp văn bằng...">
         <div className="min-h-[320px] flex items-center justify-center bg-gray-50 rounded border p-3">

@@ -1,6 +1,5 @@
 import React from "react";
 import Select from "react-select";
-import { LOAI_DAU_HIEU_KH_OPTIONS } from "../../../constants/gcnCamConstants";
 import { resolveFileUrl, uploadFileToCategory } from "../../../utils/fileUrlHelper";
 
 function BrandForm_KH({
@@ -10,16 +9,8 @@ function BrandForm_KH({
   setTenNhanHieu,
   linkAnh,
   setLinkAnh,
-  loaiDauHieu,
-  setLoaiDauHieu,
   mauSacYeuCauBaoHo,
   setMauSacYeuCauBaoHo,
-  maPhanLoaiVienna,
-  setMaPhanLoaiVienna,
-  phienAm,
-  setPhienAm,
-  dichNghia,
-  setDichNghia,
   tuyenBoLoaiTruBaoHo,
   setTuyenBoLoaiTruBaoHo,
   errors,
@@ -29,6 +20,7 @@ function BrandForm_KH({
   isViewOnly = false,
   brands = [],
   laDonTiepNhan = false,
+  originalBrandSnapshot = null,
 }) {
   const [imageError, setImageError] = React.useState("");
   const [showSelectExisting, setShowSelectExisting] = React.useState(false);
@@ -41,7 +33,7 @@ function BrandForm_KH({
 
     const maxSize = 5 * 1024 * 1024;
     if (file.size > maxSize) {
-      setImageError("Ảnh quá lớn. Vui lòng chọn ảnh độ phân giải cao nhỏ hơn 5MB.");
+      setImageError("Ảnh quá lớn. Vui lòng chọn ảnh nhỏ hơn 5MB.");
       e.target.value = "";
       return;
     }
@@ -73,9 +65,28 @@ function BrandForm_KH({
       fileInputRef.current.value = "";
     }
     setLinkAnh("");
-    // Chỉ xóa maNhanHieuOld khi !isEditOnly (ApplicationEdit_KH truyền maNhanHieu kèm isEditOnly)
     if (!isEditOnly && maNhanHieuOld && typeof setMaNhanHieuOld === "function") {
       setMaNhanHieuOld("");
+    }
+  };
+
+  const handleRestoreOriginalImage = () => {
+    if (!originalBrandSnapshot?.linkAnh) return;
+    setImageError("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+    setLinkAnh(originalBrandSnapshot.linkAnh);
+    const sameName =
+      String(tenNhanHieu || "").trim() ===
+      String(originalBrandSnapshot.tenNhanHieu || "").trim();
+    if (
+      !isEditOnly &&
+      sameName &&
+      originalBrandSnapshot.maNhanHieu &&
+      typeof setMaNhanHieuOld === "function"
+    ) {
+      setMaNhanHieuOld(originalBrandSnapshot.maNhanHieu);
     }
   };
 
@@ -92,7 +103,7 @@ function BrandForm_KH({
     if (newMode) {
       setTenNhanHieu("");
       setLinkAnh("");
-      setErrors((prev) => {
+      setErrors?.((prev) => {
         const updated = { ...prev };
         delete updated.maNhanHieu;
         delete updated.tenNhanHieu;
@@ -101,7 +112,7 @@ function BrandForm_KH({
     } else {
       setMaNhanHieuOld(null);
       setLinkAnhOld("");
-      setErrors((prev) => {
+      setErrors?.((prev) => {
         const updated = { ...prev };
         delete updated.maNhanHieuOld;
         return updated;
@@ -113,7 +124,7 @@ function BrandForm_KH({
     <div className="p-4 rounded-lg border border-gray-200 bg-gray-50/50 space-y-4 mb-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
         <h3 className="text-base font-semibold text-[#009999]">
-          🏷️ Thông tin Nhãn hiệu & Dấu hiệu bảo hộ (Campuchia)
+          🏷️ Thông tin nhãn hiệu
         </h3>
         {!isViewOnly && !isEditOnly && (
           <button
@@ -197,7 +208,7 @@ function BrandForm_KH({
             {!isViewOnly && (
               <>
                 <label className="block text-gray-700 text-left">
-                  Mẫu nhãn hiệu (Ảnh độ phân giải cao ≤ 5MB)
+                  Mẫu nhãn hiệu (Ảnh ≤ 5MB)
                 </label>
                 <input
                   ref={fileInputRef}
@@ -228,38 +239,22 @@ function BrandForm_KH({
                 )}
               </div>
             )}
+            {!isViewOnly && !isEditOnly && !linkAnh && originalBrandSnapshot?.linkAnh && (
+              <div className="mt-2 text-left">
+                <button
+                  type="button"
+                  onClick={handleRestoreOriginalImage}
+                  className="px-2.5 py-1 text-xs font-medium text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-md"
+                >
+                  Khôi phục ảnh gốc
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* Các trường đặc thù Campuchia */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-gray-200">
-        <div>
-          <label className="block text-gray-700 text-left">
-            Loại dấu hiệu (Chỉ chấp nhận dấu hiệu nhìn thấy được){" "}
-            {!laDonTiepNhan && <span className="text-red-500">*</span>}
-          </label>
-          <Select
-            options={LOAI_DAU_HIEU_KH_OPTIONS}
-            value={LOAI_DAU_HIEU_KH_OPTIONS.find((o) => o.value === loaiDauHieu) || null}
-            onChange={(opt) => {
-              const val = opt?.value || null;
-              setLoaiDauHieu?.(val);
-              validateField?.("loaiDauHieu", val);
-            }}
-            isClearable
-            isDisabled={isViewOnly}
-            placeholder="Chọn loại dấu hiệu..."
-            className="mt-1 text-left"
-          />
-          <p className="text-[11px] text-amber-700 mt-1 text-left">
-            Lưu ý: Campuchia không bảo hộ dấu hiệu không nhìn thấy (âm thanh, mùi vị, chuyển động, cử chỉ) và màu sắc đơn lẻ.
-          </p>
-          {errors?.loaiDauHieu && (
-            <p className="text-red-500 text-xs mt-1 text-left">{errors.loaiDauHieu}</p>
-          )}
-        </div>
-
         <div>
           <label className="block text-gray-700 text-left">Màu sắc yêu cầu bảo hộ</label>
           <input
@@ -267,21 +262,7 @@ function BrandForm_KH({
             value={mauSacYeuCauBaoHo || ""}
             onChange={(e) => setMauSacYeuCauBaoHo?.(e.target.value)}
             disabled={isViewOnly}
-            placeholder="VD: Đỏ, trắng, xanh dương (hoặc Đen - Trắng)"
-            className={`w-full p-2 mt-1 border rounded-lg text-input h-10 ${
-              isViewOnly ? "bg-gray-200" : "bg-white"
-            }`}
-          />
-        </div>
-
-        <div>
-          <label className="block text-gray-700 text-left">Mã phân loại hình Vienna</label>
-          <input
-            type="text"
-            value={maPhanLoaiVienna || ""}
-            onChange={(e) => setMaPhanLoaiVienna?.(e.target.value)}
-            disabled={isViewOnly}
-            placeholder="VD: 26.01.03, 27.05.01"
+            placeholder="VD: Đỏ, trắng, xanh dương"
             className={`w-full p-2 mt-1 border rounded-lg text-input h-10 ${
               isViewOnly ? "bg-gray-200" : "bg-white"
             }`}
@@ -290,46 +271,14 @@ function BrandForm_KH({
 
         <div>
           <label className="block text-gray-700 text-left">
-            Phiên âm (nếu chứa ký tự ngoài tiếng Khmer/Anh)
-          </label>
-          <input
-            type="text"
-            value={phienAm || ""}
-            onChange={(e) => setPhienAm?.(e.target.value)}
-            disabled={isViewOnly}
-            placeholder="Nhập phiên âm Latin..."
-            className={`w-full p-2 mt-1 border rounded-lg text-input h-10 ${
-              isViewOnly ? "bg-gray-200" : "bg-white"
-            }`}
-          />
-        </div>
-
-        <div>
-          <label className="block text-gray-700 text-left">
-            Dịch nghĩa (nếu chứa ký tự ngoài tiếng Khmer/Anh)
-          </label>
-          <input
-            type="text"
-            value={dichNghia || ""}
-            onChange={(e) => setDichNghia?.(e.target.value)}
-            disabled={isViewOnly}
-            placeholder="Nhập dịch nghĩa tiếng Anh/Khmer..."
-            className={`w-full p-2 mt-1 border rounded-lg text-input h-10 ${
-              isViewOnly ? "bg-gray-200" : "bg-white"
-            }`}
-          />
-        </div>
-
-        <div>
-          <label className="block text-gray-700 text-left">
-            Tuyên bố loại trừ phạm vi bảo hộ (Disclaimer)
+            Loại trừ bảo hộ (Disclaimer)
           </label>
           <input
             type="text"
             value={tuyenBoLoaiTruBaoHo || ""}
             onChange={(e) => setTuyenBoLoaiTruBaoHo?.(e.target.value)}
             disabled={isViewOnly}
-            placeholder="Thành phần mô tả / địa danh / họ tên / yếu tố chung không bảo hộ riêng..."
+            placeholder="VD: Buy; Med"
             className={`w-full p-2 mt-1 border rounded-lg text-input h-10 ${
               isViewOnly ? "bg-gray-200" : "bg-white"
             }`}

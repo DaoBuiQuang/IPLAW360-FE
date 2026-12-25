@@ -4,56 +4,57 @@ import { Steps } from "antd";
 const { Step } = Steps;
 
 const KH_STEPS = [
-  { key: "KHOI_TAO_TRA_CUU", label: "Khởi tạo / Tra cứu sơ bộ" },
-  { key: "DA_NOP_DON", label: "Đã nộp đơn" },
-  { key: "DANG_THAM_DINH", label: "Đang thẩm định (Hình thức & Nội dung)" },
-  { key: "THONG_BAO_TU_CHOI_TAM_THOI", label: "Thông báo từ chối tạm thời" },
-  { key: "DA_CAP_VAN_BANG_DIEN_TU", label: "Cấp văn bằng điện tử" },
-  { key: "DA_CONG_BO_CHO_PHAN_DOI", label: "Đã công bố – Chờ phản đối (90 ngày)" },
-  { key: "DANG_CO_HIEU_LUC_ON_DINH", label: "Đang có hiệu lực ổn định" },
+  { key: "DA_NOP_DON", label: "Nộp đơn" },
+  { key: "HOAN_THANH_TAI_LIEU", label: "Hoàn thành tài liệu (POA/DOS)" },
+  { key: "DANG_THAM_DINH", label: "Thẩm định (HT + ND)" },
+  { key: "DA_CAP_VAN_BANG_DIEN_TU", label: "Đã cấp văn bằng (GCNĐKNH)" },
 ];
 
-const LEGACY_STATUS_TO_INDEX = {
-  "Khởi tạo / Tra cứu sơ bộ": 0,
-  "Nộp đơn": 1,
-  "Đã nộp đơn": 1,
-  "Hoàn thành hồ sơ tài liệu": 1,
-  "Thẩm định": 2,
-  "Thẩm định hình thức": 2,
-  "Thẩm định nội dung": 2,
-  "Đang thẩm định": 2,
-  "Thông báo từ chối tạm thời": 3,
-  "Hết hiệu lực / Từ bỏ đơn": 3,
-  "Hoàn tất nhận bằng": 4,
-  "Gửi bằng cho khách hàng": 4,
-  "Đơn đăng ký hoàn tất": 4,
-  "Cấp văn bằng điện tử": 4,
-  "Đã công bố – Trong thời hạn phản đối": 5,
-  "Đang giải quyết phản đối": 5,
-  "Đang có hiệu lực ổn định": 6,
-};
-
-const DonProgress_KH = ({ trangThaiHoSoKH, trangThaiHieuLucKH, trangThaiDon }) => {
+const DonProgress_KH = ({
+  trangThaiHoSoKH,
+  trangThaiHieuLucKH,
+  trangThaiDon,
+  ngayHoanThanhHSTL,
+}) => {
   const resolveIndex = () => {
-    if (trangThaiHieuLucKH) {
-      if (trangThaiHieuLucKH === "DANG_CO_HIEU_LUC_ON_DINH") return 6;
-      if (
-        trangThaiHieuLucKH === "DA_CONG_BO_CHO_PHAN_DOI" ||
-        trangThaiHieuLucKH === "DANG_GIAI_QUYET_PHAN_DOI"
-      ) {
-        return 5;
-      }
-      if (trangThaiHieuLucKH === "DA_CAP_CHO_CONG_BO") return 4;
+    if (
+      trangThaiHieuLucKH === "DA_CAP_CHO_CONG_BO" ||
+      trangThaiHieuLucKH === "DA_CONG_BO_CHO_PHAN_DOI" ||
+      trangThaiHieuLucKH === "DANG_GIAI_QUYET_PHAN_DOI" ||
+      trangThaiHieuLucKH === "DANG_CO_HIEU_LUC_ON_DINH"
+    ) {
+      return 3;
     }
 
-    if (trangThaiHoSoKH) {
-      const idx = KH_STEPS.findIndex((s) => s.key === trangThaiHoSoKH);
-      if (idx !== -1) return idx;
-      if (trangThaiHoSoKH === "HET_HIEU_LUC_TU_BO") return 3;
+    if (trangThaiHoSoKH === "DA_CAP_VAN_BANG_DIEN_TU") return 3;
+    if (
+      trangThaiHoSoKH === "DANG_THAM_DINH" ||
+      trangThaiHoSoKH === "THONG_BAO_TU_CHOI_TAM_THOI" ||
+      trangThaiHoSoKH === "HET_HIEU_LUC_TU_BO"
+    ) {
+      return 2;
     }
 
-    if (trangThaiDon && LEGACY_STATUS_TO_INDEX[trangThaiDon] !== undefined) {
-      return LEGACY_STATUS_TO_INDEX[trangThaiDon];
+    const normalized = String(trangThaiDon || "").trim().toLowerCase();
+    if (
+      normalized.includes("đã cấp") ||
+      normalized.includes("cấp văn bằng") ||
+      normalized.includes("hoàn tất nhận bằng") ||
+      normalized.includes("gửi bằng") ||
+      normalized.includes("chấp nhận cấp văn bằng")
+    ) {
+      return 3;
+    }
+    if (
+      normalized.includes("thẩm định") ||
+      normalized.includes("từ chối") ||
+      normalized.includes("từ bỏ") ||
+      normalized.includes("phản đối")
+    ) {
+      return 2;
+    }
+    if (normalized.includes("hoàn thành tài liệu") || normalized.includes("hoàn thành hồ sơ") || ngayHoanThanhHSTL) {
+      return 1;
     }
     return 0;
   };
