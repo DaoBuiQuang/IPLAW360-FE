@@ -136,7 +136,7 @@ function ImportUploadPage() {
       formData.append("items", JSON.stringify(payloadItems));
 
       const response = await axios.post(`${getApiBaseUrl()}/autofill/batches`, formData, {
-        timeout: 60000,
+        timeout: 180000,
         headers: {
           "Content-Type": "multipart/form-data",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),

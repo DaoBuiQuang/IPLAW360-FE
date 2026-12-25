@@ -43,6 +43,82 @@ export const REVIEW_STATUS_META = {
   LOI: { label: "Lỗi dữ liệu", color: "error" },
 };
 
+export const MATCH_STATUS_META = {
+  MATCH_NEW: { label: "Tạo mới", color: "blue" },
+  MATCH_EXACT: { label: "Khớp hồ sơ", color: "cyan" },
+  MATCH_UNCHANGED: { label: "Không đổi", color: "default" },
+  MATCH_CONFLICT: { label: "Cần rà soát", color: "warning" },
+  ROW_ERROR: { label: "Lỗi dữ liệu", color: "error" },
+  CHUA_DOI_CHIEU: { label: "Chưa đối chiếu", color: "default" },
+};
+
+export const TRANG_THAI_VU_VIEC_LABELS = {
+  "1": "Đang giải quyết",
+  "2": "Cấp bằng",
+  "3": "Từ chối",
+  "4": "Rút đơn",
+  "5": "Đóng đơn",
+  "6": "Không theo đuổi",
+};
+
+export const DATE_FIELD_KEYS = new Set([
+  "ngayNopDon",
+  "ngayCapBang",
+  "ngayHetHanBang",
+  "ngayCongBoDon",
+  "ngayCongBo",
+  "ngayCongVan",
+  "hanTraLoi",
+  "ngayKyToKhai",
+  "ngayUuTien",
+  "hanNopBanGocGUQ",
+  "ngayNopBanGocGUQ",
+  "ngayNhanThongBaoTuChoiTD",
+  "ngayKQThamDinhHinhThuc",
+]);
+
+/**
+ * Định dạng chuỗi ngày (YYYY-MM-DD, YYYY.MM.DD, YYYY/MM/DD, DD/MM/YYYY, ISO) sang DD/MM/YYYY.
+ */
+export const formatDateVi = (val) => {
+  if (val === undefined || val === null) return "";
+  const s = String(val).trim();
+  if (!s) return "";
+  const isoMatch = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:T.*)?$/);
+  if (isoMatch) {
+    const [, y, m, d] = isoMatch;
+    return `${String(Number(d)).padStart(2, "0")}/${String(Number(m)).padStart(2, "0")}/${y}`;
+  }
+  const vnMatch = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+  if (vnMatch) {
+    const [, d, m, y] = vnMatch;
+    return `${String(Number(d)).padStart(2, "0")}/${String(Number(m)).padStart(2, "0")}/${y}`;
+  }
+  return s;
+};
+
+/**
+ * Định dạng giá trị trường dữ liệu sang dạng hiển thị thân thiện tiếng Việt (ngày -> DD/MM/YYYY).
+ */
+export const formatFieldValueVi = (fieldKey, val) => {
+  if (fieldKey === "linkAnh" || fieldKey === "linkAnhUrl") {
+    return val ? "Có ảnh" : "Chưa có";
+  }
+  if (val === undefined || val === null || String(val).trim() === "") return "—";
+  if (DATE_FIELD_KEYS.has(fieldKey)) {
+    return formatDateVi(val) || "—";
+  }
+  if (fieldKey === "trangThaiVuViec") {
+    return TRANG_THAI_VU_VIEC_LABELS[String(val).trim()] || String(val);
+  }
+  if (fieldKey === "kenhNopDon") {
+    const upper = String(val).trim().toUpperCase();
+    if (upper === "MADRID") return "Madrid";
+    if (upper === "QUOC_GIA") return "Quốc gia";
+  }
+  return String(val);
+};
+
 export const ACTION_OPTIONS = [
   { value: "CAP_NHAT_BO_SUNG", label: "Bổ sung ô trống" },
   { value: "TAO_MOI", label: "Tạo đơn mới" },
@@ -182,6 +258,9 @@ const humanizeTechnicalText = (msg) => {
     ...Object.fromEntries(Object.entries(REVIEW_STATUS_META).map(([k, v]) => [k, v.label])),
     ROW_ERROR: "Lỗi dữ liệu",
     MATCH_CONFLICT: "Cần rà soát",
+    MATCH_UNCHANGED: "Không thay đổi",
+    MATCH_NEW: "Tạo mới",
+    MATCH_EXACT: "Khớp hồ sơ",
   };
   Object.entries(statusMap).forEach(([code, label]) => {
     out = out.replace(new RegExp(`\\b${code}\\b`, "g"), label);
