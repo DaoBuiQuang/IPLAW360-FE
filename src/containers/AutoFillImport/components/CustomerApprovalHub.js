@@ -267,7 +267,10 @@ function CustomerApprovalHub({
                         </Tag>
                       </div>
                       {group.address && (
-                        <div className="text-[11px] text-slate-500 line-clamp-2" title={group.address}>
+                        <div
+                          className="text-[11px] text-slate-500 whitespace-normal break-words leading-snug"
+                          title={group.address}
+                        >
                           {group.address}
                         </div>
                       )}
@@ -325,10 +328,15 @@ function CustomerApprovalHub({
                                       {cand.score}%
                                     </Tag>
                                   ) : null}
-                                  <span className="text-slate-700">{cand.tenKhachHang}</span>
+                                  <span className="text-slate-700 whitespace-normal break-words">
+                                    {cand.tenKhachHang}
+                                  </span>
                                 </div>
                                 {cand.diaChi && (
-                                  <div className="text-[10px] text-slate-500 truncate max-w-[260px]" title={cand.diaChi}>
+                                  <div
+                                    className="text-[10px] text-slate-500 whitespace-normal break-words leading-snug"
+                                    title={cand.diaChi}
+                                  >
                                     {cand.diaChi}
                                   </div>
                                 )}
@@ -366,6 +374,13 @@ function CustomerApprovalHub({
                         disabled={disabledRow}
                         value={group.selectedCustomerId || undefined}
                         placeholder="Tìm KH khác trên hệ thống..."
+                        popupMatchSelectWidth={false}
+                        dropdownStyle={{ maxWidth: 460 }}
+                        optionRender={(option) => (
+                          <div className="whitespace-normal break-words leading-snug py-0.5">
+                            {option.label}
+                          </div>
+                        )}
                         options={getMergedCustomerOptions(group)}
                         onSearch={onSearchCustomers}
                         onChange={(val) => {

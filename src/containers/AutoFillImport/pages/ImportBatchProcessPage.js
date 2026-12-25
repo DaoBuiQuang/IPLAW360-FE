@@ -59,6 +59,8 @@ const getAuthHeaders = () => {
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
+const isImageErrorItem = (it) => /không tải được ảnh/i.test(String(it?.luuYTraSoat || ""));
+
 const getItemCategory = (it) => {
   if (
     it.trangThaiDoiSoat === "LOI" ||
@@ -264,7 +266,7 @@ function ImportBatchProcessPage() {
   const alreadyApplied = batch && APPLIED_BATCH_STATUSES.includes(batch.trangThaiBatch);
 
   const { categoryCounts, customerCounts, applicantGroupMap, editableSiblingCountMap } = useMemo(() => {
-    const catCounts = { all: items.length, new: 0, diff: 0, unchanged: 0, review: 0 };
+    const catCounts = { all: items.length, new: 0, diff: 0, unchanged: 0, review: 0, imageError: 0 };
     const custCounts = { all: items.length, matched: 0, new: 0, conflict: 0 };
     const groupMap = new Map();
     const editableGroupCounts = new Map();
@@ -273,6 +275,7 @@ function ImportBatchProcessPage() {
     items.forEach((it) => {
       const cat = getItemCategory(it);
       catCounts[cat] = (catCounts[cat] || 0) + 1;
+      if (isImageErrorItem(it)) catCounts.imageError += 1;
 
       const bucket = getCustomerFilterBucket(it);
       if (bucket === "matched" || bucket === "new" || bucket === "conflict") {
@@ -325,7 +328,9 @@ function ImportBatchProcessPage() {
   const filteredItems = useMemo(() => {
     const kw = searchKeyword.trim().toLowerCase();
     return items.filter((it) => {
-      if (filterCategory !== "all" && getItemCategory(it) !== filterCategory) {
+      if (filterCategory === "imageError") {
+        if (!isImageErrorItem(it)) return false;
+      } else if (filterCategory !== "all" && getItemCategory(it) !== filterCategory) {
         return false;
       }
       if (isImp04 && customerFilter !== "all" && getCustomerFilterBucket(it) !== customerFilter) {
@@ -338,6 +343,7 @@ function ImportBatchProcessPage() {
         it.soDon,
         it.soBang,
         it.maDonDangKyMatched,
+        it.luuYTraSoat,
         payload.tenNhanHieu,
         snapshot.tenNhanHieu,
         payload.tenChuDonTrenDon,
@@ -1046,12 +1052,16 @@ function ImportBatchProcessPage() {
       payload.tenChuDonTrenDon;
     const guqCode = preview.matchedGUQ?.soGUQ || preview.proposedGUQ?.soGUQ;
     return (
-      <div className="space-y-1 text-[11px]">
+      <div className="space-y-1 text-[11px] min-w-[240px] max-w-[340px]">
         <div className="flex items-center gap-1 flex-wrap">
           {renderStatusTag(preview.customerStatus, CUSTOMER_RESOLUTION_META)}
           {custCode && <span className="font-mono font-semibold">{custCode}</span>}
         </div>
-        {custName && <div className="text-slate-600 truncate max-w-[230px]">{custName}</div>}
+        {custName && (
+          <div className="text-slate-700 whitespace-normal break-words leading-snug">
+            {custName}
+          </div>
+        )}
         {preview.proposedMaHoSoVuViec && (
           <div className="text-slate-500">
             Mã HS: <span className="font-mono font-medium">{preview.proposedMaHoSoVuViec}</span>
@@ -1073,6 +1083,13 @@ function ImportBatchProcessPage() {
       { key: "unchanged", label: `Không đổi (${categoryCounts.unchanged})` },
       { key: "review", label: `Cần rà soát (${categoryCounts.review})` },
     ];
+    if (categoryCounts.imageError > 0) {
+      filterButtons.push({
+        key: "imageError",
+        label: `Ảnh lỗi (${categoryCounts.imageError})`,
+        danger: true,
+      });
+    }
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -1080,8 +1097,13 @@ function ImportBatchProcessPage() {
             <Button
               key={fb.key}
               size="small"
+              danger={Boolean(fb.danger)}
               type={filterCategory === fb.key ? "primary" : "default"}
-              style={filterCategory === fb.key ? { backgroundColor: "#009999" } : undefined}
+              style={
+                !fb.danger && filterCategory === fb.key
+                  ? { backgroundColor: "#009999" }
+                  : undefined
+              }
               onClick={() => setFilterCategory(fb.key)}
             >
               {fb.label}
@@ -1500,6 +1522,13 @@ function ImportBatchProcessPage() {
                                         disabled={rowLocked}
                                         value={ed.idKhachHang || undefined}
                                         placeholder="Chọn khách hàng sẵn có (để trống = tự xử lý)"
+                                        popupMatchSelectWidth={false}
+                                        dropdownStyle={{ maxWidth: 460 }}
+                                        optionRender={(option) => (
+                                          <div className="whitespace-normal break-words leading-snug py-0.5">
+                                            {option.label}
+                                          </div>
+                                        )}
                                         options={getRowCustomerOptions(
                                           snapshot.resolutionPreview,
                                           snapshot,
@@ -1801,8 +1830,21 @@ function ImportBatchProcessPage() {
                             {imageSummary && (
                               <div>
                                 Ảnh mẫu nhãn: tải mới <b>{imageSummary.downloaded ?? 0}</b>, giữ ảnh cũ{" "}
-                                <b>{imageSummary.skippedExisting ?? 0}</b>, lỗi{" "}
-                                <b>{imageSummary.failed ?? 0}</b>.
+                                <b>{imageSummary.skippedExisting ?? 0}</b>,{" "}
+                                {(imageSummary.failed ?? 0) > 0 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setFilterCategory("imageError")}
+                                    className="underline text-rose-700 font-bold cursor-pointer bg-transparent border-0 p-0"
+                                  >
+                                    lỗi {imageSummary.failed ?? 0} (xem danh sách)
+                                  </button>
+                                ) : (
+                                  <>
+                                    lỗi <b>{imageSummary.failed ?? 0}</b>
+                                  </>
+                                )}
+                                .
                               </div>
                             )}
                           </div>
@@ -1823,13 +1865,14 @@ function ImportBatchProcessPage() {
                           <th className="p-2 text-left">Hồ sơ hệ thống</th>
                           {isImp04 && <th className="p-2 text-left">Khách hàng / Mã HS / GUQ</th>}
                           <th className="p-2 text-center">Trạng thái</th>
+                          <th className="p-2 text-left">Lưu ý</th>
                           <th className="p-2 text-left">Thời điểm ghi</th>
                         </tr>
                       </thead>
                       <tbody>
                         {paginatedItems.length === 0 ? (
                           <tr>
-                            <td colSpan={isImp04 ? 7 : 5} className="p-6 text-center text-slate-400">
+                            <td colSpan={isImp04 ? 8 : 6} className="p-6 text-center text-slate-400">
                               Không có dòng phù hợp bộ lọc.
                             </td>
                           </tr>
@@ -1876,6 +1919,13 @@ function ImportBatchProcessPage() {
                                 )}
                                 <td className="p-2 text-center">
                                   {renderStatusTag(it.trangThaiDoiSoat, REVIEW_STATUS_META)}
+                                </td>
+                                <td
+                                  className={`p-2 whitespace-normal break-words max-w-[260px] ${
+                                    isImageErrorItem(it) ? "text-rose-600" : "text-amber-700"
+                                  }`}
+                                >
+                                  {it.luuYTraSoat || "—"}
                                 </td>
                                 <td className="p-2 text-slate-500">
                                   {it.appliedAt ? dayjs(it.appliedAt).format("DD/MM/YYYY HH:mm") : "—"}
