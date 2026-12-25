@@ -34,8 +34,6 @@ function GCN_NH_CAMEdit() {
     const [dsNhomSPDV, setDsNhomSPDV] = useState(null);
     const [maHoSo, setMaHoSo] = useState("");
     const [ghiChu, setGhiChu] = useState("");
-    const [quyetDinhSo, setQuyetDinhSo] = useState("");
-    const [maUyQuyen, setMaUyQuyen] = useState("");
     const [anhBang, setAnhBang] = useState(null);
     const [anhBangBase64, setAnhBangBase64] = useState(null);
     const [ngayNopDon, setNgayNopDon] = useState(null);
@@ -74,9 +72,7 @@ function GCN_NH_CAMEdit() {
     const [tinhTrangAffidavit, setTinhTrangAffidavit] = useState("CHUA_DEN_HAN");
     const [lyDoChamDutHuyBo, setLyDoChamDutHuyBo] = useState(null);
     const [ngayChamDutHuyBo, setNgayChamDutHuyBo] = useState(null);
-    const [diaChiGiaoDichDaiDienKH, setDiaChiGiaoDichDaiDienKH] = useState("");
     const [tuyenBoLoaiTruBaoHo, setTuyenBoLoaiTruBaoHo] = useState("");
-    const [thongTinQuyenUuTien, setThongTinQuyenUuTien] = useState("");
     const [ngayGiaHanGanNhat, setNgayGiaHanGanNhat] = useState(null);
     const [chuKyHienTai, setChuKyHienTai] = useState(0);
     const [ngayMoNopTuyenThe, setNgayMoNopTuyenThe] = useState(null);
@@ -133,8 +129,6 @@ function GCN_NH_CAMEdit() {
                 setMaNhanHieu(item.maNhanHieu || null);
                 setTenNhanHieu(item.tenNhanHieu || "");
                 setMaHoSo(item.maHoSo || "");
-                setQuyetDinhSo(item.quyetDinhSo || "");
-                setMaUyQuyen(item.maUyQuyen || "");
                 setGhiChu(item.ghiChu || "");
                 setNgayNopDon(item.ngayNopDon || null);
                 setNgayCapBang(item.ngayCapBang || null);
@@ -169,9 +163,7 @@ function GCN_NH_CAMEdit() {
                 setTinhTrangAffidavit(item.tinhTrangAffidavit || "CHUA_DEN_HAN");
                 setLyDoChamDutHuyBo(item.lyDoChamDutHuyBo || null);
                 setNgayChamDutHuyBo(item.ngayChamDutHuyBo || null);
-                setDiaChiGiaoDichDaiDienKH(item.diaChiGiaoDichDaiDienKH || "");
                 setTuyenBoLoaiTruBaoHo(item.tuyenBoLoaiTruBaoHo || "");
-                setThongTinQuyenUuTien(item.thongTinQuyenUuTien || "");
                 setNgayGiaHanGanNhat(item.ngayGiaHanGanNhat || null);
                 setChuKyHienTai(item.chuKyHienTai ?? 0);
                 setNgayMoNopTuyenThe(item.ngayMoNopTuyenThe || null);
@@ -244,10 +236,8 @@ function GCN_NH_CAMEdit() {
                 idKhachHang: idKhachHang || null,
                 idDoiTac: idDoiTac || null,
                 maHoSo: maHoSo || null,
-                quyetDinhSo: quyetDinhSo || null,
                 ghiChu: ghiChu || null,
                 dsNhomSPDV: dsNhomSPDV || null,
-                maUyQuyen: maUyQuyen || null,
                 ngayNopDon: ngayNopDon || null,
                 ngayCapBang: ngayCapBang || null,
                 ngayHetHanBang: ngayHetHanBang || null,
@@ -277,9 +267,7 @@ function GCN_NH_CAMEdit() {
                 fileVanBangDienTu: fileVanBangDienTu || null,
                 maXacThucDienTu: maXacThucDienTu?.trim() || null,
                 thongTinChuKySo: thongTinChuKySo?.trim() || null,
-                diaChiGiaoDichDaiDienKH: diaChiGiaoDichDaiDienKH?.trim() || null,
                 tuyenBoLoaiTruBaoHo: tuyenBoLoaiTruBaoHo?.trim() || null,
-                thongTinQuyenUuTien: thongTinQuyenUuTien?.trim() || null,
                 ngayGiaHanGanNhat: ngayGiaHanGanNhat || null,
                 chuKyHienTai: Number(chuKyHienTai) || 0,
                 anhBang: anhBang ? anhBangBase64 : undefined,

@@ -43,9 +43,7 @@ function GCN_NH_CAMList() {
     const [customerName, setCustomerName] = useState("");
     const [partnerName, setPartnerName] = useState("");
     const [brandName, setBrandName] = useState("");
-    const [trangThaiHieuLucKH, setTrangThaiHieuLucKH] = useState("");
     const [tinhTrangAffidavit, setTinhTrangAffidavit] = useState("");
-    const [lyDoChamDutHuyBo, setLyDoChamDutHuyBo] = useState("");
     const [deadlineFilter, setDeadlineFilter] = useState("");
     const [selectedDateField, setSelectedDateField] = useState("");
     const [fromDate, setFromDate] = useState("");
@@ -162,18 +160,10 @@ function GCN_NH_CAMList() {
                 overrideFilters && overrideFilters.brandName !== undefined
                     ? overrideFilters.brandName
                     : brandName;
-            const tthl =
-                overrideFilters && overrideFilters.trangThaiHieuLucKH !== undefined
-                    ? overrideFilters.trangThaiHieuLucKH
-                    : trangThaiHieuLucKH;
             const ttAff =
                 overrideFilters && overrideFilters.tinhTrangAffidavit !== undefined
                     ? overrideFilters.tinhTrangAffidavit
                     : tinhTrangAffidavit;
-            const lydo =
-                overrideFilters && overrideFilters.lyDoChamDutHuyBo !== undefined
-                    ? overrideFilters.lyDoChamDutHuyBo
-                    : lyDoChamDutHuyBo;
             const dlFilter =
                 overrideFilters && overrideFilters.deadlineFilter !== undefined
                     ? overrideFilters.deadlineFilter
@@ -199,9 +189,7 @@ function GCN_NH_CAMList() {
                     customerName: cn,
                     partnerName: pn,
                     brandName: bn,
-                    trangThaiHieuLucKH: tthl || undefined,
                     tinhTrangAffidavit: ttAff || undefined,
-                    lyDoChamDutHuyBo: lydo || undefined,
                     deadlineFilter: dlFilter || undefined,
                     selectedDateField: dateField || undefined,
                     fromDate: fDate || undefined,
@@ -299,9 +287,7 @@ function GCN_NH_CAMList() {
                 setCustomerName(savedFilters.customerName || "");
                 setPartnerName(savedFilters.partnerName || "");
                 setBrandName(savedFilters.brandName || "");
-                setTrangThaiHieuLucKH(savedFilters.trangThaiHieuLucKH || "");
                 setTinhTrangAffidavit(savedFilters.tinhTrangAffidavit || "");
-                setLyDoChamDutHuyBo(savedFilters.lyDoChamDutHuyBo || "");
                 setDeadlineFilter(savedFilters.deadlineFilter || "");
                 setSelectedDateField(savedFilters.selectedDateField || "");
                 setFromDate(savedFilters.fromDate || "");
@@ -334,9 +320,7 @@ function GCN_NH_CAMList() {
                     setCustomerName(savedFilters.customerName || "");
                     setPartnerName(savedFilters.partnerName || "");
                     setBrandName(savedFilters.brandName || "");
-                    setTrangThaiHieuLucKH(savedFilters.trangThaiHieuLucKH || "");
                     setTinhTrangAffidavit(savedFilters.tinhTrangAffidavit || "");
-                    setLyDoChamDutHuyBo(savedFilters.lyDoChamDutHuyBo || "");
                     setDeadlineFilter(savedFilters.deadlineFilter || "");
                     setSelectedDateField(savedFilters.selectedDateField || "");
                     setFromDate(savedFilters.fromDate || "");
@@ -373,9 +357,7 @@ function GCN_NH_CAMList() {
             customerName,
             partnerName,
             brandName,
-            trangThaiHieuLucKH,
             tinhTrangAffidavit,
-            lyDoChamDutHuyBo,
             deadlineFilter,
             selectedDateField,
             fromDate,
@@ -391,9 +373,7 @@ function GCN_NH_CAMList() {
         customerName,
         partnerName,
         brandName,
-        trangThaiHieuLucKH,
         tinhTrangAffidavit,
-        lyDoChamDutHuyBo,
         deadlineFilter,
         selectedDateField,
         fromDate,
@@ -436,9 +416,7 @@ function GCN_NH_CAMList() {
         setCustomerName("");
         setPartnerName("");
         setBrandName("");
-        setTrangThaiHieuLucKH("");
         setTinhTrangAffidavit("");
-        setLyDoChamDutHuyBo("");
         setDeadlineFilter("");
         setSelectedDateField("");
         setFromDate("");
@@ -451,9 +429,7 @@ function GCN_NH_CAMList() {
             customerName: "",
             partnerName: "",
             brandName: "",
-            trangThaiHieuLucKH: "",
             tinhTrangAffidavit: "",
-            lyDoChamDutHuyBo: "",
             deadlineFilter: "",
             selectedDateField: "",
             fromDate: "",
