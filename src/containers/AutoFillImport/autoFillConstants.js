@@ -145,6 +145,19 @@ export const REJECTED_BATCH_STATUSES = [
 
 export const APPLIED_BATCH_STATUSES = ["DA_AP_DUNG", "HOAN_TAT"];
 
+const WRITTEN_BATCH_STATUSES = [
+  ...APPLIED_BATCH_STATUSES,
+  "MOT_PHAN",
+  "DA_AP_DUNG_MOT_PHAN",
+  "AP_DUNG_MOT_PHAN",
+];
+
+// Lô đã ghi dữ liệu vào hệ thống thì không được xóa
+export const canDeleteBatch = (batch) =>
+  Boolean(batch?.id) &&
+  !WRITTEN_BATCH_STATUSES.includes(batch.trangThaiBatch) &&
+  Number(batch.soBanGhiDaApDung || 0) === 0;
+
 export const renderStatusTag = (status, map = BATCH_STATUS_META) => {
   const meta = map[status] || { label: status || "—", color: "default" };
   return <Tag color={meta.color}>{meta.label}</Tag>;
@@ -153,8 +166,8 @@ export const renderStatusTag = (status, map = BATCH_STATUS_META) => {
 export const isBatchLockedStatus = (batch) =>
   Boolean(
     batch &&
-      (["CHO_PHE_DUYET", "DA_AP_DUNG", "HOAN_TAT"].includes(batch.trangThaiBatch) ||
-        batch.snapshotLockedAt)
+    (["CHO_PHE_DUYET", "DA_AP_DUNG", "HOAN_TAT"].includes(batch.trangThaiBatch) ||
+      batch.snapshotLockedAt)
   );
 
 export const resolveBatchNextRoute = (batch) => {
@@ -290,6 +303,10 @@ export const formatFriendlyImportError = (err, fallback = "Có lỗi xảy ra, v
       ? err
       : err?.response?.data?.message || err?.message || "";
   if (!rawMsg) return fallback;
+  if (/status code 5\d\d/i.test(rawMsg)) return "Hệ thống đang gặp sự cố khi xử lý tệp. Vui lòng thử lại hoặc báo quản trị viên.";
+  if (/status code 413/i.test(rawMsg)) return "Tệp hoặc dữ liệu gửi lên quá lớn. Vui lòng chia nhỏ tệp.";
+  if (/network error/i.test(rawMsg)) return "Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.";
+  if (/timeout/i.test(rawMsg)) return "Máy chủ xử lý quá lâu. Vui lòng thử lại sau ít phút.";
   if (RAW_SQL_ERROR_PATTERN.test(rawMsg)) {
     return "Dữ liệu liên kết chưa hợp lệ (ví dụ: nhóm hàng hóa/dịch vụ hoặc danh mục tham chiếu chưa khớp). Vui lòng kiểm tra lại hoặc báo quản trị viên.";
   }
@@ -312,7 +329,9 @@ export const formatGuqOriginalStatus = (code) => {
 
 export const CUSTOMER_RESOLUTION_META = {
   MATCHED_EXISTING: { label: "Khớp khách hàng", color: "green" },
-  WILL_CREATE_NEW: { label: "Tạo KH mới", color: "gold" },
+  WILL_CREATE_NEW: { label: "Đã duyệt tạo KH mới", color: "cyan" },
+  NEEDS_REVIEW_FUZZY: { label: "Gần giống KH đã có", color: "orange" },
+  PENDING_NEW_CUSTOMER: { label: "Chờ duyệt tạo KH mới", color: "gold" },
   CONFLICT_PREFIX_MISMATCH: { label: "Trùng mã KH khác", color: "red" },
   CONFLICT_MULTIPLE_NAME: { label: "Trùng nhiều KH", color: "orange" },
   SKIPPED_NO_INFO: { label: "Chưa có KH", color: "default" },

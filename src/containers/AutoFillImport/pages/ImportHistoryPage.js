@@ -17,6 +17,7 @@ import {
   resolveBatchNextRoute,
 } from "../autoFillConstants";
 import { ImportPageHeader, TraineeImportGuard } from "../components/ImportBatchStepper";
+import DeleteBatchButton from "../components/DeleteBatchButton";
 
 function ImportHistoryPage() {
   const navigate = useNavigate();
@@ -183,6 +184,7 @@ function ImportHistoryPage() {
                             >
                               Nhật ký
                             </Button>
+                            <DeleteBatchButton batch={b} onDeleted={fetchBatches} />
                           </div>
                         </td>
                       </tr>

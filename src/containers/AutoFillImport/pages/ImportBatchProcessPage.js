@@ -39,6 +39,13 @@ import {
   renderStatusTag,
 } from "../autoFillConstants";
 import { ImportPageHeader, TraineeImportGuard } from "../components/ImportBatchStepper";
+import DeleteBatchButton from "../components/DeleteBatchButton";
+import CustomerApprovalHub from "../components/CustomerApprovalHub";
+import {
+  buildApplicantApprovalGroups,
+  exportCustomerReviewWorkbook,
+  getEffectiveItemCustomerState,
+} from "../customerGroupingHelper";
 
 const STAGE_META = {
   match: { stepNum: 3, title: "Đối chiếu dữ liệu hồ sơ" },
@@ -79,10 +86,10 @@ const getApplicantDisplayName = (it) => {
   const preview = it?.currentDbSnapshotJson?.resolutionPreview;
   return String(
     payload.tenChuDonTrenDon ||
-      payload.tenKhachHang ||
-      preview?.proposedCustomer?.tenKhachHang ||
-      preview?.matchedCustomer?.tenKhachHang ||
-      ""
+    payload.tenKhachHang ||
+    preview?.proposedCustomer?.tenKhachHang ||
+    preview?.matchedCustomer?.tenKhachHang ||
+    ""
   ).trim();
 };
 
@@ -92,12 +99,14 @@ const getCustomerFilterBucket = (it) => {
   if (status === "MATCHED_EXISTING") return "matched";
   if (status === "WILL_CREATE_NEW") return "new";
   if (
+    status === "NEEDS_REVIEW_FUZZY" ||
     status === "CONFLICT_PREFIX_MISMATCH" ||
     status === "CONFLICT_MULTIPLE_NAME" ||
     status === "INVALID_EXPLICIT_ID"
   ) {
     return "conflict";
   }
+  if (status === "PENDING_NEW_CUSTOMER") return "new";
   if (snapshot.idKhachHang) return "matched";
   return "other";
 };
@@ -140,7 +149,10 @@ function ImportBatchProcessPage() {
   const [searchKeyword, setSearchKeyword] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+  const [reviewTab, setReviewTab] = useState("items");
+  const [hubBusy, setHubBusy] = useState(false);
   const customerSearchTimerRef = useRef(null);
+  const initialTabBatchRef = useRef(null);
 
   const resolvedTypeCode =
     batch?.loaiImportCode || SOURCE_TO_IMPORT_CODE[batch?.nguonDuLieu] || "IMP-01";
@@ -227,6 +239,7 @@ function ImportBatchProcessPage() {
           lyDoHieuChinh: it.lyDoHieuChinh || "",
           luuYTraSoat: it.luuYTraSoat || "",
           idKhachHang: payload.idKhachHang ?? null,
+          approveCreateNewCustomer: Boolean(payload.approveCreateNewCustomer),
           createNewCustomerIfMissing: payload.createNewCustomerIfMissing !== false,
           autoCreateGUQIfMissing: payload.autoCreateGUQIfMissing !== false,
           ignoreRefPrefixForCustomer: Boolean(payload.ignoreRefPrefixForCustomer),
@@ -297,6 +310,18 @@ function ImportBatchProcessPage() {
     };
   }, [items]);
 
+  const applicantGroupsData = useMemo(
+    () => (isImp04 ? buildApplicantApprovalGroups(items, editedItems) : { groups: [], counts: { all: 0, needAction: 0, fuzzyOrConflict: 0, pendingNew: 0, resolved: 0, skipped: 0 } }),
+    [isImp04, items, editedItems]
+  );
+
+  useEffect(() => {
+    if (!batch?.id || activeStage !== "review" || !isImp04) return;
+    if (initialTabBatchRef.current === batch.id) return;
+    initialTabBatchRef.current = batch.id;
+    setReviewTab(applicantGroupsData.counts.needAction > 0 ? "customers" : "items");
+  }, [batch?.id, activeStage, isImp04, applicantGroupsData.counts.needAction]);
+
   const filteredItems = useMemo(() => {
     const kw = searchKeyword.trim().toLowerCase();
     return items.filter((it) => {
@@ -347,7 +372,8 @@ function ImportBatchProcessPage() {
 
     const ed = editedItems[sourceItem.id] || {};
     const targetKhId = ed.idKhachHang || null;
-    const targetCreateNew = targetKhId ? false : Boolean(ed.createNewCustomerIfMissing);
+    const targetApproveNew = targetKhId ? false : Boolean(ed.approveCreateNewCustomer);
+    const targetCreateNew = targetKhId ? false : targetApproveNew || Boolean(ed.createNewCustomerIfMissing);
     const appliedStatusById = new Map(items.map((x) => [x.id, x.trangThaiDoiSoat]));
 
     let appliedCount = 0;
@@ -359,6 +385,7 @@ function ImportBatchProcessPage() {
         next[siblingId] = {
           ...(next[siblingId] || {}),
           idKhachHang: targetKhId,
+          approveCreateNewCustomer: targetApproveNew,
           createNewCustomerIfMissing: targetCreateNew,
           dirty: true,
         };
@@ -383,7 +410,37 @@ function ImportBatchProcessPage() {
         if (it.trangThaiDoiSoat === "DA_AP_DUNG") return;
         const cat = getItemCategory(it);
         const cur = next[it.id] || {};
-        if (mode === "select_new_and_diff" && (cat === "new" || cat === "diff")) {
+        if (mode === "select_phase1_ready") {
+          if (it.trangThaiDoiSoat === "LOI" || it.matchStatus === "ROW_ERROR") return;
+          if (it.maDonDangKyMatched) {
+            if (cat === "unchanged") {
+              next[it.id] = { ...cur, selectedForApply: false, hanhDongDuKien: "BO_QUA", dirty: true };
+            } else {
+              next[it.id] = {
+                ...cur,
+                selectedForApply: true,
+                hanhDongDuKien:
+                  cur.hanhDongDuKien === "BO_QUA" || cur.hanhDongDuKien === "CHUA_XAC_DINH"
+                    ? "CAP_NHAT_BO_SUNG"
+                    : cur.hanhDongDuKien || "CAP_NHAT_BO_SUNG",
+                dirty: true,
+              };
+            }
+            changedCount += 1;
+          } else {
+            const custState = getEffectiveItemCustomerState(it, {
+              ...cur,
+              selectedForApply: true,
+              hanhDongDuKien: "TAO_MOI",
+            });
+            if (custState === "matched" || custState === "approved_new") {
+              next[it.id] = { ...cur, selectedForApply: true, hanhDongDuKien: "TAO_MOI", dirty: true };
+            } else {
+              next[it.id] = { ...cur, selectedForApply: false, hanhDongDuKien: "BO_QUA", dirty: true };
+            }
+            changedCount += 1;
+          }
+        } else if (mode === "select_new_and_diff" && (cat === "new" || cat === "diff")) {
           const nextAction =
             cur.hanhDongDuKien === "BO_QUA" || cur.hanhDongDuKien === "CHUA_XAC_DINH"
               ? cat === "new"
@@ -404,6 +461,35 @@ function ImportBatchProcessPage() {
       }
       return next;
     });
+  };
+
+  const sendReviewEntries = async (reviewEntries) => {
+    if (!batch || !Array.isArray(reviewEntries) || reviewEntries.length === 0) return;
+    const headers = getAuthHeaders();
+    try {
+      await axios.put(
+        `${getApiBaseUrl()}/autofill/batches/${batch.id}/items/bulk-review`,
+        { items: reviewEntries },
+        { timeout: 120000, headers }
+      );
+    } catch (bulkErr) {
+      if (bulkErr?.response?.status !== 404) {
+        throw bulkErr;
+      }
+      // Fallback nếu BE chưa hỗ trợ bulk-review: gửi song song theo nhóm 5 request
+      const chunkSize = 5;
+      for (let i = 0; i < reviewEntries.length; i += chunkSize) {
+        const chunk = reviewEntries.slice(i, i + chunkSize);
+        await Promise.all(
+          chunk.map(({ id, ...body }) =>
+            axios.put(`${getApiBaseUrl()}/autofill/items/${id}/review`, body, {
+              timeout: 60000,
+              headers,
+            })
+          )
+        );
+      }
+    }
   };
 
   const persistDirtyItems = async () => {
@@ -439,9 +525,12 @@ function ImportBatchProcessPage() {
 
       if (isImp04) {
         payload.idKhachHang = ed.idKhachHang || null;
+        payload.approveCreateNewCustomer = ed.idKhachHang
+          ? false
+          : Boolean(ed.approveCreateNewCustomer);
         payload.createNewCustomerIfMissing = ed.idKhachHang
           ? false
-          : Boolean(ed.createNewCustomerIfMissing);
+          : Boolean(ed.approveCreateNewCustomer || ed.createNewCustomerIfMissing);
         payload.autoCreateGUQIfMissing = Boolean(ed.autoCreateGUQIfMissing);
         payload.ignoreRefPrefixForCustomer = Boolean(ed.ignoreRefPrefixForCustomer);
       }
@@ -464,33 +553,111 @@ function ImportBatchProcessPage() {
       });
     }
 
-    if (reviewEntries.length === 0) return;
+    await sendReviewEntries(reviewEntries);
+  };
 
-    const headers = getAuthHeaders();
+  const handleSelectCustomerForGroup = async (group, customerId) => {
+    if (!batch || locked || !group || !customerId) return;
+    const entries = group.items
+      .filter((it) => it.trangThaiDoiSoat !== "DA_AP_DUNG")
+      .map((it) => ({
+        id: it.id,
+        normalizedPayloadJson: {
+          ...(it.normalizedPayloadJson || {}),
+          idKhachHang: customerId,
+          approveCreateNewCustomer: false,
+          createNewCustomerIfMissing: false,
+        },
+        hanhDongDuKien: "TAO_MOI",
+        trangThaiDoiSoat: "DA_DUYET",
+        selectedForApply: true,
+      }));
+    if (entries.length === 0) return;
+
+    setHubBusy(true);
     try {
-      await axios.put(
-        `${getApiBaseUrl()}/autofill/batches/${batch.id}/items/bulk-review`,
-        { items: reviewEntries },
-        { timeout: 120000, headers }
-      );
-    } catch (bulkErr) {
-      if (bulkErr?.response?.status !== 404) {
-        throw bulkErr;
-      }
-      // Fallback nếu BE chưa hỗ trợ bulk-review: gửi song song theo nhóm 5 request
-      const chunkSize = 5;
-      for (let i = 0; i < reviewEntries.length; i += chunkSize) {
-        const chunk = reviewEntries.slice(i, i + chunkSize);
-        await Promise.all(
-          chunk.map(({ id, ...body }) =>
-            axios.put(`${getApiBaseUrl()}/autofill/items/${id}/review`, body, {
-              timeout: 60000,
-              headers,
-            })
-          )
-        );
-      }
+      await sendReviewEntries(entries);
+      showSuccess("Đã gán khách hàng", `Áp dụng cho ${entries.length} đơn của "${group.applicantName}".`);
+      await loadBatchDetail();
+    } catch (err) {
+      showError("Không gán được khách hàng", formatFriendlyImportError(err));
+    } finally {
+      setHubBusy(false);
     }
+  };
+
+  const handleApproveNewGroups = async (targetGroups = []) => {
+    if (!batch || locked || !Array.isArray(targetGroups) || targetGroups.length === 0) return;
+    const entries = [];
+    targetGroups.forEach((group) => {
+      (group.items || []).forEach((it) => {
+        if (it.trangThaiDoiSoat === "DA_AP_DUNG") return;
+        entries.push({
+          id: it.id,
+          normalizedPayloadJson: {
+            ...(it.normalizedPayloadJson || {}),
+            idKhachHang: null,
+            approveCreateNewCustomer: true,
+            createNewCustomerIfMissing: true,
+          },
+          hanhDongDuKien: "TAO_MOI",
+          trangThaiDoiSoat: "DA_DUYET",
+          selectedForApply: true,
+        });
+      });
+    });
+    if (entries.length === 0) return;
+
+    setHubBusy(true);
+    try {
+      await sendReviewEntries(entries);
+      showSuccess(
+        "Đã duyệt tạo khách hàng mới",
+        `${targetGroups.length} chủ đơn (${entries.length} đơn).`
+      );
+      await loadBatchDetail();
+    } catch (err) {
+      showError("Không duyệt được khách hàng mới", formatFriendlyImportError(err));
+    } finally {
+      setHubBusy(false);
+    }
+  };
+
+  const handleSkipGroups = async (targetGroups = []) => {
+    if (!batch || locked || !Array.isArray(targetGroups) || targetGroups.length === 0) return;
+    const entries = [];
+    targetGroups.forEach((group) => {
+      (group.items || []).forEach((it) => {
+        if (it.trangThaiDoiSoat === "DA_AP_DUNG") return;
+        entries.push({
+          id: it.id,
+          hanhDongDuKien: "BO_QUA",
+          trangThaiDoiSoat: "TU_CHOI",
+          selectedForApply: false,
+        });
+      });
+    });
+    if (entries.length === 0) return;
+
+    setHubBusy(true);
+    try {
+      await sendReviewEntries(entries);
+      showInfo(`Đã tạm bỏ qua ${targetGroups.length} chủ đơn (${entries.length} đơn) để nhập sau.`);
+      await loadBatchDetail();
+    } catch (err) {
+      showError("Không bỏ qua được chủ đơn", formatFriendlyImportError(err));
+    } finally {
+      setHubBusy(false);
+    }
+  };
+
+  const handleExportCustomerReviewExcel = () => {
+    exportCustomerReviewWorkbook({
+      batch,
+      groups: applicantGroupsData.groups,
+      items,
+      editedItems,
+    });
   };
 
   const handleSaveDraft = async () => {
@@ -513,6 +680,28 @@ function ImportBatchProcessPage() {
     if (selectedCount === 0) {
       showWarning("Chưa chọn dòng nào", "Vui lòng chọn ít nhất 1 dòng hợp lệ.");
       return;
+    }
+    if (isImp04) {
+      const unresolvedKeys = new Set();
+      let unresolvedItemsCount = 0;
+      items.forEach((it) => {
+        const ed = editedItems[it.id];
+        if (!ed?.selectedForApply || ed?.hanhDongDuKien !== "TAO_MOI") return;
+        const st = getEffectiveItemCustomerState(it, ed);
+        if (st === "fuzzy_or_conflict" || st === "pending_new") {
+          unresolvedItemsCount += 1;
+          const appKey = normalizeApplicantGroupKey(getApplicantDisplayName(it)) || String(it.id);
+          unresolvedKeys.add(appKey);
+        }
+      });
+      if (unresolvedItemsCount > 0) {
+        setReviewTab("customers");
+        showWarning(
+          "Còn chủ đơn chưa duyệt khách hàng",
+          `Còn ${unresolvedKeys.size} chủ đơn (${unresolvedItemsCount} đơn) đang chọn tạo mới nhưng chưa xác nhận khách hàng. Vui lòng xử lý tại tab "Duyệt Khách hàng" hoặc bấm bỏ qua để nhập sau.`
+        );
+        return;
+      }
     }
     setLoading(true);
     try {
@@ -680,10 +869,10 @@ function ImportBatchProcessPage() {
       preview?.matchedCustomer ||
       (snapshot?.idKhachHang
         ? {
-            id: snapshot.idKhachHang,
-            maKhachHang: snapshot.maKhachHang,
-            tenKhachHang: snapshot.tenKhachHang,
-          }
+          id: snapshot.idKhachHang,
+          maKhachHang: snapshot.maKhachHang,
+          tenKhachHang: snapshot.tenKhachHang,
+        }
         : null);
     if (extra?.id && !merged.some((o) => o.value === extra.id)) {
       merged.unshift({
@@ -706,6 +895,7 @@ function ImportBatchProcessPage() {
 
     const candidateUrl =
       snapshot.linkAnh ||
+      payload.linkAnh ||
       (payload.linkAnhUrl && !isPlaceholderImageUrl(payload.linkAnhUrl) ? payload.linkAnhUrl : "");
     const resolvedImg = candidateUrl && isDisplayableImage(candidateUrl) ? resolveFileUrl(candidateUrl) : "";
 
@@ -924,12 +1114,32 @@ function ImportBatchProcessPage() {
           />
           {showBulkActions && !locked && (
             <>
+              {isImp04 && (
+                <Button
+                  size="small"
+                  type="primary"
+                  ghost
+                  style={{ borderColor: "#009999", color: "#009999" }}
+                  onClick={() => handleBulkSelectAction("select_phase1_ready")}
+                >
+                  Chỉ chọn đơn đã sẵn sàng (Đợt 1)
+                </Button>
+              )}
               <Button size="small" onClick={() => handleBulkSelectAction("select_new_and_diff")}>
                 Chọn dòng mới &amp; có sai khác
               </Button>
               <Button size="small" onClick={() => handleBulkSelectAction("skip_unchanged")}>
                 Bỏ qua dòng không đổi
               </Button>
+              {isImp04 && (
+                <Button
+                  size="small"
+                  icon={<FileDown size={13} />}
+                  onClick={handleExportCustomerReviewExcel}
+                >
+                  Xuất Excel rà soát
+                </Button>
+              )}
             </>
           )}
         </div>
@@ -967,13 +1177,23 @@ function ImportBatchProcessPage() {
           title={stageMeta.title}
           batch={batch}
           activeStep={stageMeta.stepNum}
+          rightExtra={
+            <DeleteBatchButton batch={batch} onDeleted={() => navigate("/vn/import/overview")} />
+          }
         />
 
         <Spin spinning={loading} tip="Đang tải dữ liệu lô...">
           {notFoundMsg ? (
             <div className="bg-white rounded-xl border p-6 space-y-3">
               <Alert type="error" showIcon message={notFoundMsg} />
-              <Button onClick={() => navigate("/vn/import/overview")}>Về Tổng quan</Button>
+              <div className="flex gap-2">
+                <Button onClick={() => navigate("/vn/import/overview")}>Về Tổng quan</Button>
+                <DeleteBatchButton
+                  size="middle"
+                  batch={{ id: Number(batchId) || null, maBatch: `#${batchId}` }}
+                  onDeleted={() => navigate("/vn/import/overview")}
+                />
+              </div>
             </div>
           ) : !batch ? null : (
             <>
@@ -1121,6 +1341,41 @@ function ImportBatchProcessPage() {
 
               {activeStage === "review" && (
                 <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+                  {isImp04 && (
+                    <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-100">
+                      <Button
+                        type={reviewTab === "customers" ? "primary" : "default"}
+                        style={reviewTab === "customers" ? { backgroundColor: "#009999" } : undefined}
+                        onClick={() => setReviewTab("customers")}
+                      >
+                        Duyệt Khách hàng ({applicantGroupsData.counts.needAction} cần xử lý /{" "}
+                        {applicantGroupsData.counts.all} chủ đơn)
+                      </Button>
+                      <Button
+                        type={reviewTab === "items" ? "primary" : "default"}
+                        style={reviewTab === "items" ? { backgroundColor: "#009999" } : undefined}
+                        onClick={() => setReviewTab("items")}
+                      >
+                        Chi tiết từng đơn ({items.length} dòng)
+                      </Button>
+                    </div>
+                  )}
+
+                  {isImp04 && reviewTab === "customers" ? (
+                    <CustomerApprovalHub
+                      groupsData={applicantGroupsData}
+                      locked={locked}
+                      busy={hubBusy}
+                      customerOptions={customerOptions}
+                      customerSearchLoading={customerSearchLoading}
+                      onSearchCustomers={searchCustomers}
+                      onSelectCustomerForGroup={handleSelectCustomerForGroup}
+                      onApproveNewGroups={handleApproveNewGroups}
+                      onSkipGroups={handleSkipGroups}
+                      onExportExcel={handleExportCustomerReviewExcel}
+                    />
+                  ) : (
+                    <>
                   {renderFilterToolbar(true)}
 
                   <div className="overflow-x-auto max-h-[520px]">
@@ -1254,6 +1509,9 @@ function ImportBatchProcessPage() {
                                         onChange={(val) =>
                                           updateEditedField(it.id, {
                                             idKhachHang: val || null,
+                                            approveCreateNewCustomer: val
+                                              ? false
+                                              : ed.approveCreateNewCustomer,
                                             createNewCustomerIfMissing: val
                                               ? false
                                               : ed.createNewCustomerIfMissing,
@@ -1264,14 +1522,15 @@ function ImportBatchProcessPage() {
                                         {!ed.idKhachHang && (
                                           <Checkbox
                                             disabled={rowLocked}
-                                            checked={Boolean(ed.createNewCustomerIfMissing)}
+                                            checked={Boolean(ed.approveCreateNewCustomer)}
                                             onChange={(e) =>
                                               updateEditedField(it.id, {
+                                                approveCreateNewCustomer: e.target.checked,
                                                 createNewCustomerIfMissing: e.target.checked,
                                               })
                                             }
                                           >
-                                            Tự tạo KH
+                                            Duyệt tạo KH mới
                                           </Checkbox>
                                         )}
                                         <Checkbox
@@ -1287,18 +1546,18 @@ function ImportBatchProcessPage() {
                                         </Checkbox>
                                         {snapshot.resolutionPreview?.customerStatus ===
                                           "CONFLICT_PREFIX_MISMATCH" && (
-                                          <Checkbox
-                                            disabled={rowLocked}
-                                            checked={Boolean(ed.ignoreRefPrefixForCustomer)}
-                                            onChange={(e) =>
-                                              updateEditedField(it.id, {
-                                                ignoreRefPrefixForCustomer: e.target.checked,
-                                              })
-                                            }
-                                          >
-                                            Bỏ tiền tố tờ khai (sinh mã mới)
-                                          </Checkbox>
-                                        )}
+                                            <Checkbox
+                                              disabled={rowLocked}
+                                              checked={Boolean(ed.ignoreRefPrefixForCustomer)}
+                                              onChange={(e) =>
+                                                updateEditedField(it.id, {
+                                                  ignoreRefPrefixForCustomer: e.target.checked,
+                                                })
+                                              }
+                                            >
+                                              Bỏ tiền tố tờ khai (sinh mã mới)
+                                            </Checkbox>
+                                          )}
                                       </div>
                                       {canApplyToSiblings && (
                                         <div>
@@ -1360,6 +1619,8 @@ function ImportBatchProcessPage() {
                   </div>
 
                   {renderPagination()}
+                    </>
+                  )}
 
                   <div className="flex flex-wrap justify-between gap-2 pt-2">
                     <Button onClick={() => navigate(`/vn/import/batch/${batch.id}/match`)}>
@@ -1532,11 +1793,11 @@ function ImportBatchProcessPage() {
                           <div className="space-y-0.5">
                             {(applySummary.autoCreatedCustomersCount > 0 ||
                               applySummary.autoCreatedGUQsCount > 0) && (
-                              <div>
-                                Đã tự tạo {applySummary.autoCreatedCustomersCount || 0} khách hàng mới và{" "}
-                                {applySummary.autoCreatedGUQsCount || 0} giấy ủy quyền mới.
-                              </div>
-                            )}
+                                <div>
+                                  Đã tự tạo {applySummary.autoCreatedCustomersCount || 0} khách hàng mới và{" "}
+                                  {applySummary.autoCreatedGUQsCount || 0} giấy ủy quyền mới.
+                                </div>
+                              )}
                             {imageSummary && (
                               <div>
                                 Ảnh mẫu nhãn: tải mới <b>{imageSummary.downloaded ?? 0}</b>, giữ ảnh cũ{" "}

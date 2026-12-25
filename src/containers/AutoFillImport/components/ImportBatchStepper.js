@@ -68,13 +68,12 @@ export function ImportPageHeader({
                   type="button"
                   disabled={!clickable}
                   onClick={() => handleStepClick(st)}
-                  className={`px-3 py-1 rounded border text-xs transition ${
-                    isCurrent
-                      ? "bg-[#009999] text-white border-[#009999] font-semibold"
-                      : isDone
-                        ? "bg-teal-50 text-[#009999] border-teal-200 hover:bg-teal-100"
-                        : "bg-slate-100 text-slate-500 border-slate-200"
-                  } ${clickable ? "cursor-pointer" : "cursor-default"}`}
+                  className={`px-3 py-1 rounded border text-xs transition ${isCurrent
+                    ? "bg-[#009999] text-white border-[#009999] font-semibold"
+                    : isDone
+                      ? "bg-teal-50 text-[#009999] border-teal-200 hover:bg-teal-100"
+                      : "bg-slate-100 text-slate-500 border-slate-200"
+                    } ${clickable ? "cursor-pointer" : "cursor-default"}`}
                 >
                   {st.label}
                 </button>
