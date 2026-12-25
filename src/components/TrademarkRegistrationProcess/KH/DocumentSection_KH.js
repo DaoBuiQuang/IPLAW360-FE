@@ -1,19 +1,15 @@
 import React, { useState, useEffect } from "react";
 import Select from "react-select";
-import dayjs from "dayjs";
 import AddDocumentModal from "../../UpdateDocument/AddDocumentModal";
 import callAPI from "../../../utils/api";
-import {
-  LOAI_BAN_NOP_OPTIONS,
-  calcHanNopBanGocGUQ,
-} from "../../../constants/gcnCamConstants";
+import { downloadProtectedFile, uploadFileToCategory } from "../../../utils/fileUrlHelper";
+import { DEFAULT_TAI_LIEU_LIST_KH } from "../../../utils/applicationCloneHelper_KH";
 
 const DocumentSection_KH = ({
   initialTaiLieus,
   onTaiLieuChange,
   isAddOnly,
   isViewOnly,
-  maHoSoVuViec,
   giayUyQuyenGoc,
   setGiayUyQuyenGoc,
   maUyQuyen,
@@ -21,7 +17,6 @@ const DocumentSection_KH = ({
   idGUQ,
   setIdGUQ,
   idKhachHang,
-  ngayNopDon,
 }) => {
   const [dsTaiLieu, setDsTaiLieu] = useState([]);
   const [dsGiayUyQuyen, setDsGiayUyQuyen] = useState([]);
@@ -31,16 +26,15 @@ const DocumentSection_KH = ({
     fileName: "",
     file: null,
     status: "Đã nộp",
-    loaiBanNop: "DA_NOP_BAN_QUET",
-    daCongChung: false,
     editingIndex: null,
   });
 
-  const hanBoSungBanGoc = calcHanNopBanGocGUQ(ngayNopDon);
-
   useEffect(() => {
     const fetchGiayUyQuyen = async () => {
-      if (!idKhachHang) return;
+      if (!idKhachHang) {
+        setDsGiayUyQuyen([]);
+        return;
+      }
       try {
         const res = await callAPI({
           method: "post",
@@ -57,37 +51,14 @@ const DocumentSection_KH = ({
   }, [idKhachHang]);
 
   useEffect(() => {
-    let docs = [];
     if (initialTaiLieus && initialTaiLieus.length > 0) {
-      docs = initialTaiLieus.map((tl) => ({
-        ...tl,
-        loaiBanNop:
-          tl.loaiBanNop ||
-          (tl.trangThai === "Đã nộp" ? "DA_NOP_BAN_GOC" : "CHUA_NOP"),
-        daCongChung: Boolean(tl.daCongChung),
-      }));
+      setDsTaiLieu(initialTaiLieus);
     } else if (isAddOnly) {
-      docs = [
-        {
-          tenTaiLieu: "Giấy ủy quyền (Công chứng)",
-          linkTaiLieu: "",
-          trangThai: "Chưa nộp",
-          loaiBanNop: "CHUA_NOP",
-          daCongChung: true,
-          hanNopBanGoc: hanBoSungBanGoc,
-        },
-        {
-          tenTaiLieu: "Tài liệu bổ sung / Quyền ưu tiên",
-          linkTaiLieu: "",
-          trangThai: "Chưa nộp",
-          loaiBanNop: "CHUA_NOP",
-          daCongChung: false,
-          hanNopBanGoc: hanBoSungBanGoc,
-        },
-      ];
+      setDsTaiLieu(DEFAULT_TAI_LIEU_LIST_KH.map((doc) => ({ ...doc })));
+    } else {
+      setDsTaiLieu([]);
     }
-    setDsTaiLieu(docs);
-  }, [initialTaiLieus, isAddOnly, hanBoSungBanGoc]);
+  }, [initialTaiLieus, isAddOnly]);
 
   const updateTaiLieuList = (newList) => {
     setDsTaiLieu(newList);
@@ -95,21 +66,11 @@ const DocumentSection_KH = ({
   };
 
   const handleAfterUpdate = (link) => {
-    const { fileName, status, loaiBanNop, daCongChung, editingIndex } = modalState;
-    const derivedLoaiBanNop =
-      loaiBanNop || (status === "Đã nộp" ? "DA_NOP_BAN_QUET" : "CHUA_NOP");
-    const derivedTrangThai =
-      derivedLoaiBanNop === "CHUA_NOP" ? "Chưa nộp" : "Đã nộp";
-
+    const { fileName, status, editingIndex } = modalState;
     const newTaiLieu = {
       tenTaiLieu: fileName,
       linkTaiLieu: link,
-      trangThai: derivedTrangThai,
-      loaiBanNop: derivedLoaiBanNop,
-      daCongChung: Boolean(daCongChung),
-      hanNopBanGoc: hanBoSungBanGoc || null,
-      ngayNopBanGoc:
-        derivedLoaiBanNop === "DA_NOP_BAN_GOC" ? dayjs().format("YYYY-MM-DD") : null,
+      trangThai: status || "Chưa nộp",
       maTaiLieu:
         editingIndex !== null ? dsTaiLieu[editingIndex].maTaiLieu : undefined,
     };
@@ -125,16 +86,23 @@ const DocumentSection_KH = ({
       fileName: "",
       file: null,
       status: "Đã nộp",
-      loaiBanNop: "DA_NOP_BAN_QUET",
-      daCongChung: false,
       editingIndex: null,
     });
   };
 
-  const handleAddTaiLieu = () => {
+  const handleAddTaiLieu = async () => {
     const { file, fileName, editingIndex } = modalState;
     if (!fileName) return;
     if (file) {
+      try {
+        const uploaded = await uploadFileToCategory(file, "tailieu");
+        if (uploaded?.fileName) {
+          handleAfterUpdate(uploaded.fileName);
+          return;
+        }
+      } catch {
+        // Fallback sang Base64 nếu upload tạm lỗi
+      }
       const reader = new FileReader();
       reader.onloadend = () => handleAfterUpdate(reader.result);
       reader.readAsDataURL(file);
@@ -151,9 +119,7 @@ const DocumentSection_KH = ({
       isOpen: true,
       fileName: item.tenTaiLieu,
       file: null,
-      status: item.trangThai,
-      loaiBanNop: item.loaiBanNop || "CHUA_NOP",
-      daCongChung: Boolean(item.daCongChung),
+      status: item.trangThai || "Chưa nộp",
       editingIndex: idx,
     });
   };
@@ -172,17 +138,9 @@ const DocumentSection_KH = ({
 
   return (
     <div className="mt-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <h3 className="text-sm font-semibold text-gray-800">
-          Danh sách tài liệu & Theo dõi bản gốc (Campuchia)
-        </h3>
-        {hanBoSungBanGoc && (
-          <span className="text-xs px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-medium">
-            ⏳ Hạn bổ sung bản gốc (GUQ / Ưu tiên):{" "}
-            <b>{dayjs(hanBoSungBanGoc).format("DD/MM/YYYY")}</b> (Ngày nộp + 1 tháng)
-          </span>
-        )}
-      </div>
+      <h3 className="text-sm font-semibold text-gray-800 mb-2 text-left">
+        Danh sách tài liệu
+      </h3>
 
       <div className="mb-4 flex flex-col md:flex-row md:items-center md:gap-4">
         <div className="w-full md:w-1/2 flex items-center gap-2">
@@ -196,15 +154,13 @@ const DocumentSection_KH = ({
             disabled={isViewOnly}
             className="h-4 w-4 accent-[#009999]"
           />
-          <label className="text-sm font-medium">
-            Đây là giấy ủy quyền gốc (Công chứng, không cần hợp pháp hóa lãnh sự)
-          </label>
+          <label className="text-sm font-medium">Đây là giấy ủy quyền gốc</label>
         </div>
 
         {!giayUyQuyenGoc && (
           <div className="w-full md:w-1/2">
             <label className="block text-gray-700 text-left text-xs font-medium">
-              Nhập số đơn có giấy ủy quyền gốc (GUQ chung dùng được 10 năm)
+              Số đơn có giấy ủy quyền gốc
             </label>
             <input
               type="text"
@@ -249,9 +205,8 @@ const DocumentSection_KH = ({
             <thead className="bg-[#009999] text-white">
               <tr>
                 <th className="px-4 py-2 border-b text-left">Tên tài liệu</th>
-                <th className="px-4 py-2 border-b text-left">Tệp đính kèm</th>
-                <th className="px-4 py-2 border-b text-center">Công chứng</th>
-                <th className="px-4 py-2 border-b text-center">Trạng thái bản quét / bản gốc</th>
+                <th className="px-4 py-2 border-b text-center">Trạng thái</th>
+                <th className="px-4 py-2 border-b text-left">Tài liệu</th>
                 <th className="px-4 py-2 border-b text-center">Thao tác</th>
               </tr>
             </thead>
@@ -259,18 +214,26 @@ const DocumentSection_KH = ({
               {dsTaiLieu.map((tl, idx) => (
                 <tr key={idx} className="hover:bg-gray-50">
                   <td className="px-4 py-2 border text-left font-medium">{tl.tenTaiLieu}</td>
+                  <td className="px-4 py-2 border text-center">
+                    <select
+                      value={tl.trangThai || "Chưa nộp"}
+                      disabled={isViewOnly}
+                      onChange={(e) => {
+                        const updatedList = [...dsTaiLieu];
+                        updatedList[idx] = { ...updatedList[idx], trangThai: e.target.value };
+                        updateTaiLieuList(updatedList);
+                      }}
+                      className="border rounded px-2 py-1 text-xs bg-white"
+                    >
+                      <option value="Chưa nộp">Chưa nộp</option>
+                      <option value="Đã nộp">Đã nộp</option>
+                    </select>
+                  </td>
                   <td className="px-4 py-2 border text-left">
                     {tl.linkTaiLieu ? (
                       <button
                         type="button"
-                        onClick={() => {
-                          const link = document.createElement("a");
-                          link.href = tl.linkTaiLieu;
-                          link.download = tl.tenTaiLieu || "tai_lieu.pdf";
-                          document.body.appendChild(link);
-                          link.click();
-                          document.body.removeChild(link);
-                        }}
+                        onClick={() => downloadProtectedFile(tl.linkTaiLieu, tl.tenTaiLieu || "tai_lieu.pdf")}
                         className="text-blue-600 hover:underline"
                       >
                         Tải tài liệu
@@ -278,46 +241,6 @@ const DocumentSection_KH = ({
                     ) : (
                       <span className="text-gray-400 italic">Không có</span>
                     )}
-                  </td>
-                  <td className="px-4 py-2 border text-center">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(tl.daCongChung)}
-                      disabled={isViewOnly}
-                      onChange={(e) => {
-                        const updatedList = [...dsTaiLieu];
-                        updatedList[idx].daCongChung = e.target.checked;
-                        updateTaiLieuList(updatedList);
-                      }}
-                      className="h-4 w-4 accent-[#009999]"
-                    />
-                  </td>
-                  <td className="px-4 py-2 border text-center">
-                    <div className="flex justify-center flex-wrap gap-2">
-                      {LOAI_BAN_NOP_OPTIONS.map((opt) => (
-                        <label key={opt.value} className="flex items-center gap-1 cursor-pointer">
-                          <input
-                            type="radio"
-                            name={`loaiBanNop-${idx}`}
-                            value={opt.value}
-                            checked={(tl.loaiBanNop || "CHUA_NOP") === opt.value}
-                            onChange={() => {
-                              const updatedList = [...dsTaiLieu];
-                              updatedList[idx].loaiBanNop = opt.value;
-                              updatedList[idx].trangThai =
-                                opt.value === "CHUA_NOP" ? "Chưa nộp" : "Đã nộp";
-                              updatedList[idx].ngayNopBanGoc =
-                                opt.value === "DA_NOP_BAN_GOC"
-                                  ? dayjs().format("YYYY-MM-DD")
-                                  : null;
-                              updateTaiLieuList(updatedList);
-                            }}
-                            disabled={isViewOnly}
-                          />
-                          <span>{opt.label}</span>
-                        </label>
-                      ))}
-                    </div>
                   </td>
                   <td className="px-4 py-2 border text-center">
                     <button
@@ -355,6 +278,7 @@ const DocumentSection_KH = ({
               editingIndex: null,
               fileName: "",
               file: null,
+              status: "Đã nộp",
             })
           }
         >
@@ -380,7 +304,6 @@ const DocumentSection_KH = ({
           setModalState({
             ...modalState,
             status: val,
-            loaiBanNop: val === "Đã nộp" ? "DA_NOP_BAN_QUET" : "CHUA_NOP",
           })
         }
         editingIndex={modalState.editingIndex}

@@ -43,6 +43,82 @@ export const REVIEW_STATUS_META = {
   LOI: { label: "Lỗi dữ liệu", color: "error" },
 };
 
+export const MATCH_STATUS_META = {
+  MATCH_NEW: { label: "Tạo mới", color: "blue" },
+  MATCH_EXACT: { label: "Khớp hồ sơ", color: "cyan" },
+  MATCH_UNCHANGED: { label: "Không đổi", color: "default" },
+  MATCH_CONFLICT: { label: "Cần rà soát", color: "warning" },
+  ROW_ERROR: { label: "Lỗi dữ liệu", color: "error" },
+  CHUA_DOI_CHIEU: { label: "Chưa đối chiếu", color: "default" },
+};
+
+export const TRANG_THAI_VU_VIEC_LABELS = {
+  "1": "Đang giải quyết",
+  "2": "Cấp bằng",
+  "3": "Từ chối",
+  "4": "Rút đơn",
+  "5": "Đóng đơn",
+  "6": "Không theo đuổi",
+};
+
+export const DATE_FIELD_KEYS = new Set([
+  "ngayNopDon",
+  "ngayCapBang",
+  "ngayHetHanBang",
+  "ngayCongBoDon",
+  "ngayCongBo",
+  "ngayCongVan",
+  "hanTraLoi",
+  "ngayKyToKhai",
+  "ngayUuTien",
+  "hanNopBanGocGUQ",
+  "ngayNopBanGocGUQ",
+  "ngayNhanThongBaoTuChoiTD",
+  "ngayKQThamDinhHinhThuc",
+]);
+
+/**
+ * Định dạng chuỗi ngày (YYYY-MM-DD, YYYY.MM.DD, YYYY/MM/DD, DD/MM/YYYY, ISO) sang DD/MM/YYYY.
+ */
+export const formatDateVi = (val) => {
+  if (val === undefined || val === null) return "";
+  const s = String(val).trim();
+  if (!s) return "";
+  const isoMatch = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:T.*)?$/);
+  if (isoMatch) {
+    const [, y, m, d] = isoMatch;
+    return `${String(Number(d)).padStart(2, "0")}/${String(Number(m)).padStart(2, "0")}/${y}`;
+  }
+  const vnMatch = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+  if (vnMatch) {
+    const [, d, m, y] = vnMatch;
+    return `${String(Number(d)).padStart(2, "0")}/${String(Number(m)).padStart(2, "0")}/${y}`;
+  }
+  return s;
+};
+
+/**
+ * Định dạng giá trị trường dữ liệu sang dạng hiển thị thân thiện tiếng Việt (ngày -> DD/MM/YYYY).
+ */
+export const formatFieldValueVi = (fieldKey, val) => {
+  if (fieldKey === "linkAnh" || fieldKey === "linkAnhUrl") {
+    return val ? "Có ảnh" : "Chưa có";
+  }
+  if (val === undefined || val === null || String(val).trim() === "") return "—";
+  if (DATE_FIELD_KEYS.has(fieldKey)) {
+    return formatDateVi(val) || "—";
+  }
+  if (fieldKey === "trangThaiVuViec") {
+    return TRANG_THAI_VU_VIEC_LABELS[String(val).trim()] || String(val);
+  }
+  if (fieldKey === "kenhNopDon") {
+    const upper = String(val).trim().toUpperCase();
+    if (upper === "MADRID") return "Madrid";
+    if (upper === "QUOC_GIA") return "Quốc gia";
+  }
+  return String(val);
+};
+
 export const ACTION_OPTIONS = [
   { value: "CAP_NHAT_BO_SUNG", label: "Bổ sung ô trống" },
   { value: "TAO_MOI", label: "Tạo đơn mới" },
@@ -69,6 +145,19 @@ export const REJECTED_BATCH_STATUSES = [
 
 export const APPLIED_BATCH_STATUSES = ["DA_AP_DUNG", "HOAN_TAT"];
 
+const WRITTEN_BATCH_STATUSES = [
+  ...APPLIED_BATCH_STATUSES,
+  "MOT_PHAN",
+  "DA_AP_DUNG_MOT_PHAN",
+  "AP_DUNG_MOT_PHAN",
+];
+
+// Lô đã ghi dữ liệu vào hệ thống thì không được xóa
+export const canDeleteBatch = (batch) =>
+  Boolean(batch?.id) &&
+  !WRITTEN_BATCH_STATUSES.includes(batch.trangThaiBatch) &&
+  Number(batch.soBanGhiDaApDung || 0) === 0;
+
 export const renderStatusTag = (status, map = BATCH_STATUS_META) => {
   const meta = map[status] || { label: status || "—", color: "default" };
   return <Tag color={meta.color}>{meta.label}</Tag>;
@@ -77,8 +166,8 @@ export const renderStatusTag = (status, map = BATCH_STATUS_META) => {
 export const isBatchLockedStatus = (batch) =>
   Boolean(
     batch &&
-      (["CHO_PHE_DUYET", "DA_AP_DUNG", "HOAN_TAT"].includes(batch.trangThaiBatch) ||
-        batch.snapshotLockedAt)
+    (["CHO_PHE_DUYET", "DA_AP_DUNG", "HOAN_TAT"].includes(batch.trangThaiBatch) ||
+      batch.snapshotLockedAt)
   );
 
 export const resolveBatchNextRoute = (batch) => {
@@ -182,6 +271,9 @@ const humanizeTechnicalText = (msg) => {
     ...Object.fromEntries(Object.entries(REVIEW_STATUS_META).map(([k, v]) => [k, v.label])),
     ROW_ERROR: "Lỗi dữ liệu",
     MATCH_CONFLICT: "Cần rà soát",
+    MATCH_UNCHANGED: "Không thay đổi",
+    MATCH_NEW: "Tạo mới",
+    MATCH_EXACT: "Khớp hồ sơ",
   };
   Object.entries(statusMap).forEach(([code, label]) => {
     out = out.replace(new RegExp(`\\b${code}\\b`, "g"), label);
@@ -211,6 +303,10 @@ export const formatFriendlyImportError = (err, fallback = "Có lỗi xảy ra, v
       ? err
       : err?.response?.data?.message || err?.message || "";
   if (!rawMsg) return fallback;
+  if (/status code 5\d\d/i.test(rawMsg)) return "Hệ thống đang gặp sự cố khi xử lý tệp. Vui lòng thử lại hoặc báo quản trị viên.";
+  if (/status code 413/i.test(rawMsg)) return "Tệp hoặc dữ liệu gửi lên quá lớn. Vui lòng chia nhỏ tệp.";
+  if (/network error/i.test(rawMsg)) return "Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.";
+  if (/timeout/i.test(rawMsg)) return "Máy chủ xử lý quá lâu. Vui lòng thử lại sau ít phút.";
   if (RAW_SQL_ERROR_PATTERN.test(rawMsg)) {
     return "Dữ liệu liên kết chưa hợp lệ (ví dụ: nhóm hàng hóa/dịch vụ hoặc danh mục tham chiếu chưa khớp). Vui lòng kiểm tra lại hoặc báo quản trị viên.";
   }
@@ -233,7 +329,9 @@ export const formatGuqOriginalStatus = (code) => {
 
 export const CUSTOMER_RESOLUTION_META = {
   MATCHED_EXISTING: { label: "Khớp khách hàng", color: "green" },
-  WILL_CREATE_NEW: { label: "Tạo KH mới", color: "gold" },
+  WILL_CREATE_NEW: { label: "Đã duyệt tạo KH mới", color: "cyan" },
+  NEEDS_REVIEW_FUZZY: { label: "Gần giống KH đã có", color: "orange" },
+  PENDING_NEW_CUSTOMER: { label: "Chờ duyệt tạo KH mới", color: "gold" },
   CONFLICT_PREFIX_MISMATCH: { label: "Trùng mã KH khác", color: "red" },
   CONFLICT_MULTIPLE_NAME: { label: "Trùng nhiều KH", color: "orange" },
   SKIPPED_NO_INFO: { label: "Chưa có KH", color: "default" },

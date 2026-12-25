@@ -14,6 +14,7 @@ import {
   renderStatusTag,
 } from "../autoFillConstants";
 import { ImportPageHeader, TraineeImportGuard } from "../components/ImportBatchStepper";
+import DeleteBatchButton from "../components/DeleteBatchButton";
 
 function ImportQueuePage() {
   const { tab } = useParams();
@@ -146,14 +147,15 @@ function ImportQueuePage() {
                           {["BI_TU_CHOI", "CHO_RA_SOAT", "CHO_DOI_SOAT", "CHO_DUYET"].includes(
                             b.trangThaiBatch
                           ) && (
-                            <Button
-                              size="small"
-                              icon={<RotateCcw size={13} />}
-                              onClick={() => handleRevise(b.id)}
-                            >
-                              Sửa lại
-                            </Button>
-                          )}
+                              <Button
+                                size="small"
+                                icon={<RotateCcw size={13} />}
+                                onClick={() => handleRevise(b.id)}
+                              >
+                                Sửa lại
+                              </Button>
+                            )}
+                          <DeleteBatchButton batch={b} onDeleted={fetchBatches} />
                         </div>
                       </td>
                     </tr>

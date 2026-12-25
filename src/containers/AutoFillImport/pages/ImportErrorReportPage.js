@@ -14,6 +14,8 @@ import {
 } from "../autoFillConstants";
 import { ImportPageHeader, TraineeImportGuard } from "../components/ImportBatchStepper";
 
+const isImageErr = (it) => /không tải được ảnh/i.test(String(it?.luuYTraSoat || ""));
+
 function ImportErrorReportPage() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
@@ -64,7 +66,8 @@ function ImportErrorReportPage() {
         (it) =>
           it.trangThaiDoiSoat === "CAN_TRA_SOAT" ||
           it.trangThaiDoiSoat === "LOI" ||
-          it.hanhDongDuKien === "BO_QUA"
+          it.hanhDongDuKien === "BO_QUA" ||
+          isImageErr(it)
       ),
     [items]
   );
@@ -150,9 +153,19 @@ function ImportErrorReportPage() {
                           {it.luuYTraSoat || "Chưa khớp hồ sơ hoặc bỏ qua"}
                         </td>
                         <td className="p-2.5 text-slate-600">
-                          {it.maDonDangKyMatched
-                            ? "Kiểm tra lại ngày/thông tin ở màn Hiệu chỉnh."
-                            : "Kiểm tra lại số đơn trên hệ thống Cục SHTT hoặc chọn Tạo mới."}
+                          {isImageErr(it) && it.maDonDangKyMatched ? (
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/applicationdetail/${it.maDonDangKyMatched}`)}
+                              className="text-[#009999] underline font-medium bg-transparent border-0 p-0 cursor-pointer"
+                            >
+                              Mở hồ sơ để bổ sung ảnh
+                            </button>
+                          ) : it.maDonDangKyMatched ? (
+                            "Kiểm tra lại ngày/thông tin ở màn Hiệu chỉnh."
+                          ) : (
+                            "Kiểm tra lại số đơn trên hệ thống Cục SHTT hoặc chọn Tạo mới."
+                          )}
                         </td>
                       </tr>
                     ))

@@ -11,9 +11,7 @@ import SearchCreatableSelect from "../../components/commom/SearchCreatableSelect
 import {
     getGcnCamStatusLabel,
     getAffidavitTypeLabel,
-    TRANG_THAI_HIEU_LUC_KH_OPTIONS,
     AFFIDAVIT_STATUS_OPTIONS,
-    LY_DO_CHAM_DUT_HUY_BO_KH_OPTIONS,
     GCN_CAM_DEADLINE_FILTER_OPTIONS,
     getTrangThaiHieuLucKHLabel,
     getTrangThaiHieuLucKHBadgeClass,
@@ -45,9 +43,7 @@ function GCN_NH_CAMList() {
     const [customerName, setCustomerName] = useState("");
     const [partnerName, setPartnerName] = useState("");
     const [brandName, setBrandName] = useState("");
-    const [trangThaiHieuLucKH, setTrangThaiHieuLucKH] = useState("");
     const [tinhTrangAffidavit, setTinhTrangAffidavit] = useState("");
-    const [lyDoChamDutHuyBo, setLyDoChamDutHuyBo] = useState("");
     const [deadlineFilter, setDeadlineFilter] = useState("");
     const [selectedDateField, setSelectedDateField] = useState("");
     const [fromDate, setFromDate] = useState("");
@@ -164,18 +160,10 @@ function GCN_NH_CAMList() {
                 overrideFilters && overrideFilters.brandName !== undefined
                     ? overrideFilters.brandName
                     : brandName;
-            const tthl =
-                overrideFilters && overrideFilters.trangThaiHieuLucKH !== undefined
-                    ? overrideFilters.trangThaiHieuLucKH
-                    : trangThaiHieuLucKH;
             const ttAff =
                 overrideFilters && overrideFilters.tinhTrangAffidavit !== undefined
                     ? overrideFilters.tinhTrangAffidavit
                     : tinhTrangAffidavit;
-            const lydo =
-                overrideFilters && overrideFilters.lyDoChamDutHuyBo !== undefined
-                    ? overrideFilters.lyDoChamDutHuyBo
-                    : lyDoChamDutHuyBo;
             const dlFilter =
                 overrideFilters && overrideFilters.deadlineFilter !== undefined
                     ? overrideFilters.deadlineFilter
@@ -201,9 +189,7 @@ function GCN_NH_CAMList() {
                     customerName: cn,
                     partnerName: pn,
                     brandName: bn,
-                    trangThaiHieuLucKH: tthl || undefined,
                     tinhTrangAffidavit: ttAff || undefined,
-                    lyDoChamDutHuyBo: lydo || undefined,
                     deadlineFilter: dlFilter || undefined,
                     selectedDateField: dateField || undefined,
                     fromDate: fDate || undefined,
@@ -301,9 +287,7 @@ function GCN_NH_CAMList() {
                 setCustomerName(savedFilters.customerName || "");
                 setPartnerName(savedFilters.partnerName || "");
                 setBrandName(savedFilters.brandName || "");
-                setTrangThaiHieuLucKH(savedFilters.trangThaiHieuLucKH || "");
                 setTinhTrangAffidavit(savedFilters.tinhTrangAffidavit || "");
-                setLyDoChamDutHuyBo(savedFilters.lyDoChamDutHuyBo || "");
                 setDeadlineFilter(savedFilters.deadlineFilter || "");
                 setSelectedDateField(savedFilters.selectedDateField || "");
                 setFromDate(savedFilters.fromDate || "");
@@ -336,9 +320,7 @@ function GCN_NH_CAMList() {
                     setCustomerName(savedFilters.customerName || "");
                     setPartnerName(savedFilters.partnerName || "");
                     setBrandName(savedFilters.brandName || "");
-                    setTrangThaiHieuLucKH(savedFilters.trangThaiHieuLucKH || "");
                     setTinhTrangAffidavit(savedFilters.tinhTrangAffidavit || "");
-                    setLyDoChamDutHuyBo(savedFilters.lyDoChamDutHuyBo || "");
                     setDeadlineFilter(savedFilters.deadlineFilter || "");
                     setSelectedDateField(savedFilters.selectedDateField || "");
                     setFromDate(savedFilters.fromDate || "");
@@ -375,9 +357,7 @@ function GCN_NH_CAMList() {
             customerName,
             partnerName,
             brandName,
-            trangThaiHieuLucKH,
             tinhTrangAffidavit,
-            lyDoChamDutHuyBo,
             deadlineFilter,
             selectedDateField,
             fromDate,
@@ -393,9 +373,7 @@ function GCN_NH_CAMList() {
         customerName,
         partnerName,
         brandName,
-        trangThaiHieuLucKH,
         tinhTrangAffidavit,
-        lyDoChamDutHuyBo,
         deadlineFilter,
         selectedDateField,
         fromDate,
@@ -438,9 +416,7 @@ function GCN_NH_CAMList() {
         setCustomerName("");
         setPartnerName("");
         setBrandName("");
-        setTrangThaiHieuLucKH("");
         setTinhTrangAffidavit("");
-        setLyDoChamDutHuyBo("");
         setDeadlineFilter("");
         setSelectedDateField("");
         setFromDate("");
@@ -453,9 +429,7 @@ function GCN_NH_CAMList() {
             customerName: "",
             partnerName: "",
             brandName: "",
-            trangThaiHieuLucKH: "",
             tinhTrangAffidavit: "",
-            lyDoChamDutHuyBo: "",
             deadlineFilter: "",
             selectedDateField: "",
             fromDate: "",
@@ -575,21 +549,8 @@ function GCN_NH_CAMList() {
                     </div>
                 </div>
 
-                {/* Hàng filter pháp lý & thời hạn Campuchia (VN UI parity) */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mt-3">
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1 text-left">
-                            Trạng thái hiệu lực KH
-                        </label>
-                        <Select
-                            options={TRANG_THAI_HIEU_LUC_KH_OPTIONS}
-                            value={TRANG_THAI_HIEU_LUC_KH_OPTIONS.find((o) => o.value === trangThaiHieuLucKH) || null}
-                            onChange={(opt) => setTrangThaiHieuLucKH(opt?.value || "")}
-                            placeholder="Tất cả trạng thái hiệu lực"
-                            isClearable
-                            className="text-left"
-                        />
-                    </div>
+                {/* Hàng filter pháp lý & thời hạn Campuchia */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1 text-left">
                             Tình trạng Affidavit
@@ -612,19 +573,6 @@ function GCN_NH_CAMList() {
                             value={GCN_CAM_DEADLINE_FILTER_OPTIONS.find((o) => o.value === deadlineFilter) || null}
                             onChange={(opt) => setDeadlineFilter(opt?.value || "")}
                             placeholder="Chọn cảnh báo thời hạn"
-                            isClearable
-                            className="text-left"
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1 text-left">
-                            Lý do chấm dứt / hủy bỏ
-                        </label>
-                        <Select
-                            options={LY_DO_CHAM_DUT_HUY_BO_KH_OPTIONS}
-                            value={LY_DO_CHAM_DUT_HUY_BO_KH_OPTIONS.find((o) => o.value === lyDoChamDutHuyBo) || null}
-                            onChange={(opt) => setLyDoChamDutHuyBo(opt?.value || "")}
-                            placeholder="Lọc theo lý do (nếu có)"
                             isClearable
                             className="text-left"
                         />
@@ -686,7 +634,6 @@ function GCN_NH_CAMList() {
                             <th className="p-2 text-table">Văn bằng ĐT / Scan</th>
                             <th className="p-2 text-table">Nhóm SPDV</th>
                             <th className="p-2 text-table">Ngày nộp / Ngày cấp</th>
-                            <th className="p-2 text-table">Công bố &amp; Hạn phản đối (90d)</th>
                             <th className="p-2 text-table">Trạng thái hiệu lực KH</th>
                             <th className="p-2 text-table">Tình trạng Affidavit</th>
                             <th className="p-2 text-table">Hạn Affidavit (+5–6 năm)</th>
@@ -744,7 +691,7 @@ function GCN_NH_CAMList() {
                                                 handleOpenScan(gcn_nh);
                                             }}
                                         >
-                                            {gcn_nh.fileVanBangDienTu ? "📜 Xem VB ĐT" : "📄 Xem scan"}
+                                            {Boolean(gcn_nh.laVanBangDienTu) ? "📜 Xem VB ĐT" : "📄 Xem scan"}
                                         </button>
                                     )}
                                 </td>
@@ -752,14 +699,6 @@ function GCN_NH_CAMList() {
                                 <td className="p-2 text-table text-xs">
                                     <div>Nộp: {gcn_nh.ngayNopDon ? new Date(gcn_nh.ngayNopDon).toLocaleDateString("vi-VN") : "—"}</div>
                                     <div>Cấp: {gcn_nh.ngayCapBang ? new Date(gcn_nh.ngayCapBang).toLocaleDateString("vi-VN") : "—"}</div>
-                                </td>
-                                <td className="p-2 text-table text-xs">
-                                    <div>CB: {gcn_nh.ngayCongBo ? new Date(gcn_nh.ngayCongBo).toLocaleDateString("vi-VN") : "—"}</div>
-                                    {gcn_nh.hanPhanDoi && (
-                                        <div className="text-amber-700 font-medium">
-                                            Hạn PĐ: {new Date(gcn_nh.hanPhanDoi).toLocaleDateString("vi-VN")}
-                                        </div>
-                                    )}
                                 </td>
                                 <td className="p-2 text-table">
                                     <span className={`inline-block px-2 py-0.5 text-xs font-medium rounded-full border ${getTrangThaiHieuLucKHBadgeClass(gcn_nh.trangThaiHieuLucKH)}`}>
@@ -948,12 +887,12 @@ function GCN_NH_CAMList() {
             <ECertPreviewModal_KH
                 open={scanModalOpen}
                 onClose={() => setScanModalOpen(false)}
-                title={`Văn bằng điện tử / Scan GCN - ${scanTarget?.soBang || `#${scanTarget?.id || ""}`}`}
+                title={`${Boolean(scanTarget?.laVanBangDienTu) ? "Văn bằng điện tử" : "Văn bằng giấy"} - ${scanTarget?.soBang || `#${scanTarget?.id || ""}`}`}
                 fileSrc={scanImageSrc}
                 rawFileName={scanRawFileName}
                 loading={loadingScan}
-                fileName={`GCN_KH_${scanTarget?.soBang || scanTarget?.id || "ecert"}`}
-                laVanBangDienTu={scanTarget?.laVanBangDienTu !== undefined ? Boolean(scanTarget.laVanBangDienTu) : true}
+                fileName={`GCN_KH_${scanTarget?.soBang || scanTarget?.id || "cert"}`}
+                laVanBangDienTu={Boolean(scanTarget?.laVanBangDienTu)}
                 maXacThucDienTu={scanTarget?.maXacThucDienTu}
                 thongTinChuKySo={scanTarget?.thongTinChuKySo}
             />
