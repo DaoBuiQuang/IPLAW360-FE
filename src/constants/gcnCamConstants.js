@@ -32,16 +32,15 @@ export const LOAI_DAU_HIEU_KH_OPTIONS = [
 ];
 
 export const TRANG_THAI_HO_SO_KH_OPTIONS = [
-    { value: "KHOI_TAO_TRA_CUU", label: "Khởi tạo / Tra cứu sơ bộ" },
     { value: "DA_NOP_DON", label: "Đã nộp đơn" },
-    { value: "DANG_THAM_DINH", label: "Đang thẩm định (Hình thức & Nội dung)" },
-    { value: "THONG_BAO_TU_CHOI_TAM_THOI", label: "Thông báo từ chối tạm thời / Yêu cầu sửa đổi" },
+    { value: "DANG_THAM_DINH", label: "Đang thẩm định (HT + ND)" },
+    { value: "THONG_BAO_TU_CHOI_TAM_THOI", label: "Thông báo dự định từ chối" },
+    { value: "DA_CAP_VAN_BANG_DIEN_TU", label: "Đã cấp văn bằng" },
     { value: "HET_HIEU_LUC_TU_BO", label: "Hết hiệu lực / Từ bỏ đơn" },
-    { value: "DA_CAP_VAN_BANG_DIEN_TU", label: "Đã cấp văn bằng điện tử" },
 ];
 
 export const TRANG_THAI_HIEU_LUC_KH_OPTIONS = [
-    { value: "DA_CAP_CHO_CONG_BO", label: "Đã cấp văn bằng điện tử – Chờ công bố" },
+    { value: "DA_CAP_CHO_CONG_BO", label: "Đã cấp văn bằng – Chờ công bố" },
     { value: "DA_CONG_BO_CHO_PHAN_DOI", label: "Đã công bố – Trong thời hạn phản đối (90 ngày)" },
     { value: "DANG_GIAI_QUYET_PHAN_DOI", label: "Đang giải quyết phản đối" },
     { value: "DANG_CO_HIEU_LUC_ON_DINH", label: "Đang có hiệu lực ổn định" },
@@ -52,7 +51,7 @@ export const TRANG_THAI_HIEU_LUC_KH_OPTIONS = [
 
 const TRANG_THAI_HIEU_LUC_KH_MAP = {
     DA_CAP_CHO_CONG_BO: {
-        label: "Đã cấp VB điện tử – Chờ công bố",
+        label: "Đã cấp văn bằng – Chờ công bố",
         badgeClass: "bg-sky-50 text-sky-700 border-sky-200",
     },
     DA_CONG_BO_CHO_PHAN_DOI: {
@@ -154,7 +153,6 @@ export const PHAM_VI_LI_XANG_OPTIONS = [
 ];
 
 export const GCN_CAM_DEADLINE_FILTER_OPTIONS = [
-    { value: "TRONG_HAN_PHAN_DOI", label: "⚖️ Đang trong thời hạn phản đối (90 ngày)" },
     { value: "TRONG_HAN_AFFIDAVIT", label: "📝 Trong hạn nộp Affidavit (Năm 5–6)" },
     { value: "QUA_HAN_AFFIDAVIT", label: "🚨 Quá hạn nộp Affidavit" },
     { value: "TRONG_HAN_GIA_HAN", label: "🔔 Trong hạn gia hạn (Trước hết hạn ≤ 6 tháng)" },
@@ -176,12 +174,13 @@ export const getAffidavitTypeLabel = (value) => {
 
 export const getTrangThaiHoSoKHLabel = (value) => {
     if (!value) return "";
+    if (value === "KHOI_TAO_TRA_CUU") return "Nộp đơn";
     const found = TRANG_THAI_HO_SO_KH_OPTIONS.find((opt) => opt.value === value);
     return found ? found.label : value;
 };
 
 export const getTrangThaiHieuLucKHLabel = (value) => {
-    if (!value) return "Đã cấp VB điện tử – Chờ công bố";
+    if (!value) return "Đã cấp văn bằng – Chờ công bố";
     return TRANG_THAI_HIEU_LUC_KH_MAP[value]?.label || value;
 };
 
@@ -266,7 +265,15 @@ export const validatePriority6Months = (ngayUuTien, ngayNopDon) => {
     return { valid: true, maxNgayNopDon: maxDate.format("YYYY-MM-DD") };
 };
 
-/** 3. Phản hồi từ chối tạm thời (+60 ngày nội dung / +45 ngày hình thức) & gia hạn 1 lần */
+export const CAMBODIA_ECERT_MANDATORY_DATE = "2025-09-30";
+
+export const suggestIsECertKH = (ngayCapBang) => {
+    const p = parseValidDate(ngayCapBang);
+    if (!p) return false;
+    return !p.isBefore(dayjs(CAMBODIA_ECERT_MANDATORY_DATE), "day");
+};
+
+/** 3. Phản hồi từ chối tạm thời (+60 ngày nội dung / +45 ngày hình thức) & gia hạn không giới hạn số lần */
 export const calcHanTraLoiTuChoiKH = (ngayNhanTB, loaiThongBao = "NOI_DUNG_60_NGAY") => {
     const p = parseValidDate(ngayNhanTB);
     if (!p) return null;
@@ -274,6 +281,7 @@ export const calcHanTraLoiTuChoiKH = (ngayNhanTB, loaiThongBao = "NOI_DUNG_60_NG
     return p.add(days, "day").format("YYYY-MM-DD");
 };
 
+/** Tính hạn sau một lần gia hạn trả lời TB từ chối (cộng nối tiếp từ hạn hiện tại) */
 export const calcHanGiaHanTuChoiKH = (hanTraLoiHienTai, soNgayGiaHan = 60) => {
     const p = parseValidDate(hanTraLoiHienTai);
     if (!p) return null;

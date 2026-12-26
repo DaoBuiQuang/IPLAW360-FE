@@ -23,6 +23,8 @@ import {
 } from "../autoFillConstants";
 import { ImportPageHeader, TraineeImportGuard } from "../components/ImportBatchStepper";
 
+const SERVER_PARSED_EXTS = ["xlsx", "xls", "csv"];
+
 function ImportUploadPage() {
   const { typeCode } = useParams();
   const navigate = useNavigate();
@@ -128,15 +130,19 @@ function ImportUploadPage() {
       if (soCongBaoInput.trim()) formData.append("soCongBao", soCongBaoInput.trim());
       if (ghiChuLo.trim()) formData.append("ghiChu", ghiChuLo.trim());
       if (fileSha256) formData.append("checksumSha256", fileSha256);
-      formData.append("headerValidationJson", JSON.stringify(parsedPreview.headerValidation));
-      const payloadItems = parsedPreview.items.map((it) => ({
-        ...it,
-        hanhDongDuKien: it.rowErrors?.length > 0 ? "BO_QUA" : undefined,
-      }));
-      formData.append("items", JSON.stringify(payloadItems));
+      // Tệp bảng tính do máy chủ tự đọc → không gửi kèm JSON dòng dữ liệu (nhẹ hơn ~20 lần)
+      const fileExt = selectedFile.name.split(".").pop()?.toLowerCase();
+      if (!SERVER_PARSED_EXTS.includes(fileExt)) {
+        formData.append("headerValidationJson", JSON.stringify(parsedPreview.headerValidation));
+        const payloadItems = parsedPreview.items.map((it) => ({
+          ...it,
+          hanhDongDuKien: it.rowErrors?.length > 0 ? "BO_QUA" : undefined,
+        }));
+        formData.append("items", JSON.stringify(payloadItems));
+      }
 
       const response = await axios.post(`${getApiBaseUrl()}/autofill/batches`, formData, {
-        timeout: 60000,
+        timeout: 180000,
         headers: {
           "Content-Type": "multipart/form-data",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),

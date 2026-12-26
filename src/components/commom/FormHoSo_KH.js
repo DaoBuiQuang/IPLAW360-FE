@@ -4,12 +4,7 @@ import Select from "react-select";
 import { DatePicker } from "antd";
 import dayjs from "dayjs";
 import "dayjs/locale/vi";
-import {
-  KENH_NOP_DON_KH_OPTIONS,
-  TRANG_THAI_HO_SO_KH_OPTIONS,
-  calcHanNopBanGocUuTien,
-  validatePriority6Months,
-} from "../../constants/gcnCamConstants";
+import { validatePriority6Months } from "../../constants/gcnCamConstants";
 
 function FormHoSo_KH({
   soDon,
@@ -38,21 +33,6 @@ function FormHoSo_KH({
   setLoaiDon,
   daiDienSHTT,
   setDaiDienSHTT,
-  diaChiGiaoDichDaiDienKH,
-  setDiaChiGiaoDichDaiDienKH,
-  kenhNopDon,
-  setKenhNopDon,
-  soDangKyQuocTe,
-  setSoDangKyQuocTe,
-  trangThaiHoSoKH,
-  setTrangThaiHoSoKH,
-  yeuCauThamDinhNhanh,
-  setYeuCauThamDinhNhanh,
-  lyDoThamDinhNhanh,
-  setLyDoThamDinhNhanh,
-  lePhiTronGoi,
-  setLePhiTronGoi,
-  soLuongNhomNice = 0,
   coQuyenUuTien,
   setCoQuyenUuTien,
   soDonUuTien,
@@ -66,7 +46,6 @@ function FormHoSo_KH({
   nguoiXuLyPhu,
   setNguoiXuLyPhu,
   laDonTiepNhan = false,
-  onForeignOwnerChange,
 }) {
   const [customers, setCustomers] = useState([]);
   const [partners, setPartners] = useState([]);
@@ -95,21 +74,9 @@ function FormHoSo_KH({
     { value: 4, label: "Đơn chuyển quyền sở hữu" },
   ];
 
-  const selectedCustomer = customers.find((c) => Number(c.id) === Number(idKhachHang));
-  const isForeignOwner = Boolean(
-    selectedCustomer &&
-      (!selectedCustomer.maQuocGia ||
-        String(selectedCustomer.maQuocGia).trim().toUpperCase() !== "KH")
-  );
-
-  useEffect(() => {
-    onForeignOwnerChange?.(isForeignOwner);
-  }, [isForeignOwner, onForeignOwnerChange]);
-
   const priorityValidation = coQuyenUuTien
     ? validatePriority6Months(ngayUuTien, ngayNopDon)
     : { valid: true };
-  const hanNopBanGocUuTien = coQuyenUuTien ? calcHanNopBanGocUuTien(ngayNopDon) : null;
 
   const validateField = (field, value) => {
     let error = "";
@@ -120,9 +87,6 @@ function FormHoSo_KH({
       }
       if (field === "soDon" && laDonTiepNhan) {
         error = "Số đơn không được để trống";
-      }
-      if (field === "diaChiGiaoDichDaiDienKH" && !laDonTiepNhan && isForeignOwner) {
-        error = "Chủ đơn nước ngoài bắt buộc có địa chỉ giao dịch đại diện tại Campuchia";
       }
     }
     setErrors((prev) => ({ ...prev, [field]: error }));
@@ -135,7 +99,6 @@ function FormHoSo_KH({
         maHoSoVuViec: "",
         maKhachHang: "",
         idKhachHang: "",
-        diaChiGiaoDichDaiDienKH: "",
       }));
     } else {
       setErrors((prev) => ({
@@ -370,48 +333,6 @@ function FormHoSo_KH({
         </div>
 
         <div>
-          <label className="block text-gray-700 text-left">Kênh nộp đơn tại Campuchia</label>
-          <Select
-            options={KENH_NOP_DON_KH_OPTIONS}
-            value={
-              KENH_NOP_DON_KH_OPTIONS.find((o) => o.value === (kenhNopDon || "QUOC_GIA")) ||
-              KENH_NOP_DON_KH_OPTIONS[0]
-            }
-            onChange={(opt) => setKenhNopDon?.(opt ? opt.value : "QUOC_GIA")}
-            className="w-full mt-1 rounded-lg text-left"
-          />
-        </div>
-
-        {kenhNopDon === "MADRID" ? (
-          <div>
-            <label className="block text-gray-700 text-left">
-              Số đăng ký quốc tế Madrid <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              value={soDangKyQuocTe || ""}
-              onChange={(e) => setSoDangKyQuocTe?.(e.target.value)}
-              placeholder="Nhập số ĐK quốc tế (IR No.)"
-              className="w-full p-2 mt-1 border rounded-lg text-input h-10"
-            />
-          </div>
-        ) : (
-          <div>
-            <label className="block text-gray-700 text-left">Trạng thái nghiệp vụ KH</label>
-            <Select
-              options={TRANG_THAI_HO_SO_KH_OPTIONS}
-              value={
-                TRANG_THAI_HO_SO_KH_OPTIONS.find((o) => o.value === trangThaiHoSoKH) || null
-              }
-              onChange={(opt) => setTrangThaiHoSoKH?.(opt ? opt.value : "KHOI_TAO_TRA_CUU")}
-              placeholder="Chọn trạng thái hồ sơ KH"
-              isClearable
-              className="w-full mt-1 rounded-lg text-left"
-            />
-          </div>
-        )}
-
-        <div>
           <label className="block text-gray-700 text-left">Client's Ref</label>
           <input
             type="text"
@@ -429,7 +350,7 @@ function FormHoSo_KH({
           <input
             type="text"
             value={soDon || ""}
-            placeholder="Nhập số đơn do Cục Campuchia cấp"
+            placeholder="VD: KH/T/2023/109588"
             onChange={(e) => {
               setSoDon(e.target.value);
               validateField("soDon", e.target.value);
@@ -459,12 +380,6 @@ function FormHoSo_KH({
             className="w-full mt-1 rounded-lg h-10 text-left"
             isClearable
           />
-          {selectedCustomer && (
-            <p className="text-xs text-gray-500 mt-1 text-left">
-              Quốc tịch / Quốc gia chủ đơn:{" "}
-              <b>{selectedCustomer.maQuocGia || "Chưa khai báo (coi như nước ngoài)"}</b>
-            </p>
-          )}
           {errors.idKhachHang && (
             <p className="text-red-500 text-xs mt-1 text-left">{errors.idKhachHang}</p>
           )}
@@ -486,49 +401,24 @@ function FormHoSo_KH({
         </div>
 
         <div>
-          <label className="block text-gray-700 text-left">
-            Đại diện SHTT tại Campuchia{" "}
-            {isForeignOwner && !laDonTiepNhan && <span className="text-red-500">*</span>}
-          </label>
+          <label className="block text-gray-700 text-left">Đại diện SHTT</label>
           <input
             type="text"
             value={daiDienSHTT || ""}
             onChange={(e) => setDaiDienSHTT(e.target.value)}
-            placeholder="Tên tổ chức đại diện SHTT tại Campuchia"
+            placeholder="Nhập đại diện SHTT"
             className="w-full p-2 mt-1 border rounded-lg text-input h-10"
           />
         </div>
 
         <div>
-          <label className="block text-gray-700 text-left">
-            Địa chỉ giao dịch đại diện tại Campuchia{" "}
-            {isForeignOwner && !laDonTiepNhan && <span className="text-red-500">*</span>}
-          </label>
-          <input
-            type="text"
-            value={diaChiGiaoDichDaiDienKH || ""}
-            onChange={(e) => {
-              setDiaChiGiaoDichDaiDienKH?.(e.target.value);
-              validateField("diaChiGiaoDichDaiDienKH", e.target.value);
-            }}
-            placeholder="Nhập địa chỉ giao dịch tại Campuchia..."
-            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
-          />
-          {errors.diaChiGiaoDichDaiDienKH && (
-            <p className="text-red-500 text-xs mt-1 text-left">
-              {errors.diaChiGiaoDichDaiDienKH}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label className="block text-gray-700 text-left">Đối tác</label>
+          <label className="block text-gray-700 text-left">Đối tác (Đại diện tại Campuchia)</label>
           <Select
             options={formatOptions(partners, "id", "maDoiTac", "tenDoiTac")}
             value={
               idDoiTac
                 ? formatOptions(partners, "id", "maDoiTac", "tenDoiTac").find(
-                    (opt) => opt.id == idDoiTac
+                    (opt) => String(opt.id) === String(idDoiTac)
                   ) || null
                 : null
             }
@@ -556,6 +446,25 @@ function FormHoSo_KH({
         </div>
 
         <div>
+          <label className="block text-gray-700 text-left">
+            Trạng thái vụ việc {!laDonTiepNhan && <span className="text-red-500">*</span>}
+          </label>
+          <Select
+            options={statusOptions}
+            value={statusOptions.find((opt) => opt.value === String(trangThaiVuViec)) || null}
+            onChange={(option) => setTrangThaiVuViec(option?.value || "1")}
+            placeholder="Chọn trạng thái"
+            isClearable
+            className="w-full mt-1 rounded-lg text-left"
+            formatOptionLabel={(option) => (
+              <span style={{ color: option.value === "5" ? "red" : "inherit" }}>
+                {option.label}
+              </span>
+            )}
+          />
+        </div>
+
+        <div>
           <label className="block text-gray-700 text-left">Người xử lý chính</label>
           <Select
             options={staffOptions}
@@ -578,71 +487,9 @@ function FormHoSo_KH({
             isClearable
           />
         </div>
-
-        <div>
-          <label className="block text-gray-700 text-left">
-            Trạng thái vụ việc {!laDonTiepNhan && <span className="text-red-500">*</span>}
-          </label>
-          <Select
-            options={statusOptions}
-            value={statusOptions.find((opt) => opt.value === String(trangThaiVuViec)) || null}
-            onChange={(option) => setTrangThaiVuViec(option?.value || "1")}
-            placeholder="Chọn trạng thái"
-            isClearable
-            className="w-full mt-1 rounded-lg text-left"
-            formatOptionLabel={(option) => (
-              <span style={{ color: option.value === "5" ? "red" : "inherit" }}>
-                {option.label}
-              </span>
-            )}
-          />
-        </div>
-
-        <div>
-          <label className="block text-gray-700 text-left">
-            Lệ phí nhà nước trọn gói 1 lần ({soLuongNhomNice || 0} nhóm Nice)
-          </label>
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={lePhiTronGoi ?? ""}
-            onChange={(e) => setLePhiTronGoi?.(e.target.value)}
-            placeholder="Thu trọn gói gồm nộp đơn, công bố, cấp bằng"
-            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
-          />
-        </div>
       </div>
 
-      {isForeignOwner && !laDonTiepNhan && !diaChiGiaoDichDaiDienKH && (
-        <div className="p-2.5 rounded border border-amber-300 bg-amber-50 text-amber-800 text-xs text-left">
-          ⚠️ Chủ đơn không cư trú / không có cơ sở kinh doanh tại Campuchia bắt buộc phải khai báo thông tin đại diện và địa chỉ giao dịch tại Campuchia.
-        </div>
-      )}
-
-      {/* Thẩm định nhanh */}
-      <div className="p-3 rounded-lg border border-gray-200 bg-gray-50/70 space-y-2">
-        <label className="flex items-center gap-2 text-sm font-medium text-gray-800 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={Boolean(yeuCauThamDinhNhanh)}
-            onChange={(e) => setYeuCauThamDinhNhanh?.(e.target.checked)}
-            className="h-4 w-4 accent-[#009999]"
-          />
-          Yêu cầu thẩm định nhanh (nếu có lý do chính đáng; thông thường thẩm định 9–12 tháng)
-        </label>
-        {yeuCauThamDinhNhanh && (
-          <input
-            type="text"
-            value={lyDoThamDinhNhanh || ""}
-            onChange={(e) => setLyDoThamDinhNhanh?.(e.target.value)}
-            placeholder="Nhập lý do yêu cầu thẩm định nhanh..."
-            className="w-full p-2 border rounded-lg text-input h-10 bg-white"
-          />
-        )}
-      </div>
-
-      {/* Quyền ưu tiên (Công ước Paris 6 tháng) */}
+      {/* Quyền ưu tiên (tùy chọn) */}
       <div className="p-3 rounded-lg border border-gray-200 bg-gray-50/70 space-y-3">
         <label className="flex items-center gap-2 text-sm font-medium text-gray-800 cursor-pointer">
           <input
@@ -651,11 +498,11 @@ function FormHoSo_KH({
             onChange={(e) => setCoQuyenUuTien?.(e.target.checked)}
             className="h-4 w-4 accent-[#009999]"
           />
-          Yêu cầu hưởng quyền ưu tiên (Công ước Paris — hợp lệ trong vòng 6 tháng)
+          Yêu cầu hưởng quyền ưu tiên
         </label>
 
         {coQuyenUuTien && (
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-1">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
             <div>
               <label className="block text-gray-700 text-left text-xs font-medium">
                 Số đơn gốc ưu tiên
@@ -700,21 +547,8 @@ function FormHoSo_KH({
               />
             </div>
 
-            <div>
-              <label className="block text-gray-700 text-left text-xs font-medium">
-                Hạn bổ sung bản gốc ưu tiên
-              </label>
-              <DatePicker
-                value={hanNopBanGocUuTien ? dayjs(hanNopBanGocUuTien) : null}
-                format="DD/MM/YYYY"
-                disabled
-                placeholder="Ngày nộp đơn + 1 tháng"
-                className="mt-1 w-full"
-              />
-            </div>
-
             {!priorityValidation.valid && (
-              <div className="md:col-span-4 p-2 rounded border border-red-300 bg-red-50 text-red-700 text-xs text-left">
+              <div className="md:col-span-3 p-2 rounded border border-red-300 bg-red-50 text-red-700 text-xs text-left">
                 🚨 {priorityValidation.reason}
               </div>
             )}

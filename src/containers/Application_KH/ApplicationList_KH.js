@@ -13,7 +13,6 @@ import { useTranslation } from "react-i18next";
 import SearchCreatableSelect from "../../components/commom/SearchCreatableSelect";
 import {
   TRANG_THAI_HO_SO_KH_OPTIONS,
-  KENH_NOP_DON_KH_OPTIONS,
 } from "../../constants/gcnCamConstants";
 
 const FILTER_STORAGE_KEY_KH = "applicationListKHFilters";
@@ -376,6 +375,7 @@ function ApplicationList_KH() {
     { label: "Ngày nhận bằng", labelEn: "Certificate Receipt", key: "ngayNhanBang" },
     { label: "Số bằng", key: "soBang" },
     { label: "Ngày cấp bằng", key: "ngayCapBang" },
+    { label: "Hạn nộp Affidavit", labelEn: "Affidavit Deadline", key: "hanNopTuyenThe" },
     { label: "Ngày hết hạn bằng", key: "ngayHetHanBang" },
     { label: "Ngày gửi bằng cho khách hàng", key: "ngayGuiBangChoKhachHang" },
     { label: "Loại đơn", labelEn: "Application Type", key: "loaiDon" },
@@ -391,6 +391,7 @@ function ApplicationList_KH() {
     "soBang",
     "ngayCapBang",
     "ngayHetHanBang",
+    "hanNopTuyenThe",
     "ngayGuiBangChoKhachHang",
     "ngayNhanBang",
     "ngayTraLoiKQThamDinhND",
@@ -978,21 +979,6 @@ function ApplicationList_KH() {
                 isClearable
               />
             </div>
-            <div className="w-full md:w-1/6">
-              <label className="block text-sm font-medium text-gray-700 mb-1 text-left">
-                Kênh nộp đơn
-              </label>
-              <Select
-                options={KENH_NOP_DON_KH_OPTIONS}
-                value={KENH_NOP_DON_KH_OPTIONS.find((opt) => opt.value === selectedKenhNopDon) || null}
-                onChange={(selectedOption) =>
-                  setSelectedKenhNopDon(selectedOption ? selectedOption.value : null)
-                }
-                placeholder="Quốc gia / Madrid"
-                className="text-left"
-                isClearable
-              />
-            </div>
             <div>
               <label className="block text-gray-700 text-left">Người xử lý</label>
               <Select
@@ -1357,58 +1343,45 @@ function ApplicationList_KH() {
                         );
                       }
 
-                      if (col.key === "dsSPDV") {
-                        return (
-                          <td key={col.key} className={commonClass}>
-                            {getTenSPDVChuoi(app.dsSPDV)}
-                          </td>
-                        );
-                      }
-
-                      if (col.key === "hanXuLy") {
-                        if (app.trangThaiVuViec === "5") {
-                          return (
-                            <td key={col.key} className="p-2 font-semibold"></td>
-                          );
+                      if (col.key === "hanNopTuyenThe") {
+                        const affDeadline = app.hanChotNopTuyenThe || app.hanNopTuyenThe;
+                        if (!affDeadline) {
+                          return <td key={col.key} className="p-2 text-table text-gray-400">—</td>;
                         }
-                        let text = "";
-                        let textColor = "";
-
-                        if (app.hanXuLy) {
-                          const today = new Date();
-                          const hanXuLyDate = new Date(app.hanXuLy);
-
-                          if (!isNaN(hanXuLyDate.getTime())) {
-                            const diffTime =
-                              hanXuLyDate.setHours(0, 0, 0, 0) -
-                              today.setHours(0, 0, 0, 0);
-                            const diffDays = Math.ceil(
-                              diffTime / (1000 * 60 * 60 * 24)
-                            );
-
-                            if (diffDays < 0) {
-                              text = `Quá hạn ${Math.abs(diffDays)} ngày`;
-                              textColor = "text-red-600";
-                            } else if (diffDays <= 7) {
-                              text = `Còn ${diffDays} ngày`;
-                              textColor = "text-orange-500";
-                            } else {
-                              text = `Còn ${diffDays} ngày`;
-                              textColor = "text-emerald-600";
-                            }
+                        const formattedDate = dayjs(affDeadline).isValid()
+                          ? dayjs(affDeadline).format("DD/MM/YYYY")
+                          : "";
+                        const today = new Date();
+                        const d = new Date(affDeadline);
+                        let subText = "";
+                        let textColor = "text-emerald-600";
+                        if (!isNaN(d.getTime())) {
+                          const diffTime = d.setHours(0, 0, 0, 0) - today.setHours(0, 0, 0, 0);
+                          const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                          if (diffDays < 0) {
+                            subText = `Quá hạn ${Math.abs(diffDays)} ngày`;
+                            textColor = "text-red-600";
+                          } else if (diffDays === 0) {
+                            subText = "Hạn hôm nay";
+                            textColor = "text-red-600";
+                          } else if (diffDays <= 30) {
+                            subText = `Còn ${diffDays} ngày`;
+                            textColor = "text-orange-500";
+                          } else {
+                            subText = `Còn ${diffDays} ngày`;
+                            textColor = "text-emerald-600";
                           }
                         }
-
                         return (
-                          <td
-                            key={col.key}
-                            className={`p-2 font-semibold ${textColor} ${colIndex < columns.length - 1 ? "" : ""
-                              }`}
-                          >
-                            {text}
+                          <td key={col.key} className="p-2 text-table">
+                            <div className="text-xs text-gray-700">{formattedDate}</div>
+                            {subText && (
+                              <div className={`text-xs font-semibold ${textColor}`}>{subText}</div>
+                            )}
                           </td>
                         );
                       }
+
                       if (col.key === "hanXuLy") {
                         if (app.trangThaiVuViec === "5") {
                           return <td key={col.key} className="p-2 font-semibold"></td>;
@@ -1444,8 +1417,7 @@ function ApplicationList_KH() {
                         return (
                           <td
                             key={col.key}
-                            className={`p-2 font-semibold ${textColor} ${colIndex < columns.length - 1 ? "" : ""
-                              }`}
+                            className={`p-2 font-semibold ${textColor}`}
                           >
                             {text}
                           </td>
@@ -1456,6 +1428,7 @@ function ApplicationList_KH() {
                         if (app.trangThaiVuViec === "5") {
                           return <td key={col.key} className="p-2 font-semibold"></td>;
                         }
+                        let formattedDate = "";
                         let text = "";
                         let textColor = "";
 
@@ -1464,6 +1437,7 @@ function ApplicationList_KH() {
                           const hanTraLoiDate = new Date(app.hanTraLoi);
 
                           if (!isNaN(hanTraLoiDate.getTime())) {
+                            formattedDate = dayjs(app.hanTraLoi).format("DD/MM/YYYY");
                             const diffTime =
                               hanTraLoiDate.setHours(0, 0, 0, 0) -
                               today.setHours(0, 0, 0, 0);
@@ -1473,6 +1447,9 @@ function ApplicationList_KH() {
 
                             if (diffDays < 0) {
                               text = `Quá hạn ${Math.abs(diffDays)} ngày`;
+                              textColor = "text-red-600";
+                            } else if (diffDays === 0) {
+                              text = "Hạn hôm nay";
                               textColor = "text-red-600";
                             } else if (diffDays <= 7) {
                               text = `Còn ${diffDays} ngày`;
@@ -1485,41 +1462,15 @@ function ApplicationList_KH() {
                         }
 
                         return (
-                          <td
-                            key={col.key}
-                            className={`p-2 font-semibold ${textColor} ${colIndex < columns.length - 1 ? "" : ""
-                              }`}
-                          >
-                            {text}
-                          </td>
-                        );
-                      }
-
-                      if (col.key === "trangThaiVuViec") {
-                        let text = "";
-                        switch (app.trangThaiVuViec) {
-                          case "1":
-                            text = "Đang giải quyết";
-                            break;
-                          case "2":
-                            text = "Cấp bằng";
-                            break;
-                          case "3":
-                            text = "Từ chối";
-                            break;
-                          case "4":
-                            text = "Rút đơn";
-                            break;
-                          case "5":
-                            text = "Đóng đơn";
-                            break;
-                          default:
-                            text = "Không xác định";
-                            break;
-                        }
-                        return (
-                          <td key={col.key} className="p-2 text-table">
-                            {text}
+                          <td key={col.key} className="p-2">
+                            {formattedDate && (
+                              <div className="text-xs text-gray-700">{formattedDate}</div>
+                            )}
+                            {text && (
+                              <div className={`text-xs font-semibold ${textColor}`}>
+                                {text}
+                              </div>
+                            )}
                           </td>
                         );
                       }
@@ -1610,6 +1561,18 @@ function ApplicationList_KH() {
                             className="hidden group-hover:flex gap-2 absolute right-2 top-1/2 -translate-y-1/2 bg-white p-1 rounded shadow-md z-10"
                             onClick={(e) => e.stopPropagation()}
                           >
+                            <button
+                              className="px-3 py-1 bg-teal-100 text-teal-700 rounded-md hover:bg-teal-200"
+                              title="Sao chép đơn để nhập nhanh"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigate("/applicationadd_kh", {
+                                  state: { cloneFromMaDonDangKy: app.maDonDangKy },
+                                });
+                              }}
+                            >
+                              📋
+                            </button>
                             <button
                               className="px-3 py-1 bg-gray-200 rounded-md hover:bg-gray-300"
                               onClick={(e) => {

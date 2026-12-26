@@ -74,6 +74,12 @@ export const FIELD_LABELS_VI = {
   dichNghia: "Dịch nghĩa",
   maPhanLoaiVienna: "Mã phân loại hình (Vienna)",
   mauNhanHieuNote: "Mẫu nhãn hiệu",
+  linkAnhUrl: "Mẫu nhãn (URL ảnh)",
+  linkAnh: "Mẫu nhãn",
+  linkWebNguon: "Link tra cứu nguồn",
+  trangThaiNguon: "Trạng thái",
+  trangThaiVuViec: "Trạng thái vụ việc",
+  trangThaiDon: "Trạng thái đơn",
   tenChuDonTrenDon: "Người nộp đơn / Chủ đơn",
   diaChiTrenDon: "Địa chỉ chủ đơn",
   maQuocGia: "Mã quốc gia",
@@ -263,6 +269,14 @@ const HEADER_ALIASES = {
   maphanloaivienna: "maPhanLoaiVienna",
   ma_phan_loai_vienna: "maPhanLoaiVienna",
   mau_nhan_hieu: "mauNhanHieuNote",
+  mau_nhan: "linkAnhUrl",
+  maunhan: "linkAnhUrl",
+  link_web: "linkWebNguon",
+  linkweb: "linkWebNguon",
+  trang_thai: "trangThaiNguon",
+  trangthai: "trangThaiNguon",
+  ngay_het_han: "ngayHetHanBang",
+  ngayhethan: "ngayHetHanBang",
 
   tenchudontrendon: "tenChuDonTrenDon",
   ten_chu_don_tren_don: "tenChuDonTrenDon",
@@ -314,6 +328,8 @@ const HEADER_ALIASES = {
   nhom: "dsNhomSPDV",
   chitietnhomspdv: "chiTietNhomSPDV",
   chi_tiet_nhom_spdv: "chiTietNhomSPDV",
+  chi_tiet_nhom: "chiTietNhomSPDV",
+  chitietnhom: "chiTietNhomSPDV",
   danh_muc_spdv: "chiTietNhomSPDV",
   danh_muc_hang_hoa_dich_vu: "chiTietNhomSPDV",
   so_hang_hoa_dich_vu_theo_pdf: "soLuongSPDV",
@@ -456,7 +472,7 @@ export const normalizeDateValue = (rawVal) => {
   const s = String(rawVal).trim();
   if (!s) return { ok: true, value: null };
 
-  const isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:T.*)?$/);
+  const isoMatch = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:T.*)?$/);
   if (isoMatch) {
     const [, y, m, d] = isoMatch;
     const probe = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
@@ -485,6 +501,143 @@ export const normalizeDateValue = (rawVal) => {
   }
 
   return { ok: false, value: s };
+};
+
+/**
+ * Định dạng giá trị ngày (YYYY-MM-DD, YYYY.MM.DD, YYYY/MM/DD, DD/MM/YYYY, ISO) sang DD/MM/YYYY để hiển thị.
+ */
+export const formatDateDisplayVi = (rawVal) => {
+  if (rawVal === undefined || rawVal === null) return "";
+  if (typeof rawVal === "string" && !rawVal.trim()) return "";
+  const parsed = normalizeDateValue(rawVal);
+  if (parsed.ok && parsed.value) {
+    const [y, m, d] = parsed.value.split("-");
+    if (y && m && d) return `${d}/${m}/${y}`;
+  }
+  return String(rawVal);
+};
+
+/**
+ * Kiểm tra URL ảnh mẫu nhãn có phải URL giả/placeholder (no_logo) hoặc không hợp lệ hay không.
+ */
+export const isPlaceholderImageUrl = (rawUrl) => {
+  const s = String(rawUrl || "").trim();
+  if (!s) return true;
+  if (!/^https?:\/\//i.test(s)) return true;
+  return /no_logo\./i.test(s);
+};
+
+/**
+ * Tách chuỗi mô tả nhiều nhóm dạng "[35: ...], [41: Dịch vụ [về nghệ thuật]...], [45: ...]"
+ * thành Map<maSPDV, mô tả>, an toàn với ngoặc vuông lồng và chuỗi bị cắt cụt cuối.
+ */
+export const parseGroupedClassDescriptions = (rawText) => {
+  const map = new Map();
+  const text = String(rawText || "").trim();
+  if (!text) return map;
+
+  const markerRegex = /(?:^|[,\n;]\s*)\[\s*(\d{1,2})\s*:\s*/g;
+  const markers = [];
+  let match;
+  while ((match = markerRegex.exec(text)) !== null) {
+    markers.push({
+      code: normalizeNiceClassCode(match[1]),
+      matchStart: match.index,
+      contentStart: match.index + match[0].length,
+    });
+  }
+
+  if (markers.length === 0) return map;
+
+  for (let i = 0; i < markers.length; i++) {
+    const current = markers[i];
+    const endIdx = i + 1 < markers.length ? markers[i + 1].matchStart : text.length;
+    let desc = text.slice(current.contentStart, endIdx).trim();
+    desc = desc.replace(/[\s,;]+$/, "");
+    if (desc.endsWith("]")) {
+      desc = desc.slice(0, -1).trim();
+    }
+    if (current.code && desc) {
+      map.set(current.code, desc);
+    }
+  }
+
+  return map;
+};
+
+/**
+ * Ánh xạ cột "Trạng thái" từ file nguồn vietnamtrademark.net sang mã hệ thống.
+ */
+export const mapSourceStatusToSystem = (rawStatus) => {
+  const s = String(rawStatus || "").trim();
+  if (!s) {
+    return { trangThaiVuViec: null, trangThaiDon: null, tinhTrangPhapLy: null, warning: null };
+  }
+  const lower = s.toLowerCase();
+  if (lower === "đang giải quyết") {
+    return { trangThaiVuViec: "1", trangThaiDon: null, tinhTrangPhapLy: null, warning: null };
+  }
+  if (lower === "cấp bằng") {
+    return {
+      trangThaiVuViec: "2",
+      trangThaiDon: "Hoàn tất nhận bằng",
+      tinhTrangPhapLy: "CON_HIEU_LUC",
+      warning: null,
+    };
+  }
+  if (lower === "từ chối") {
+    return { trangThaiVuViec: "3", trangThaiDon: null, tinhTrangPhapLy: null, warning: null };
+  }
+  if (lower === "rút đơn") {
+    return { trangThaiVuViec: "4", trangThaiDon: null, tinhTrangPhapLy: null, warning: null };
+  }
+  if (lower === "hết hạn") {
+    return {
+      trangThaiVuViec: "5",
+      trangThaiDon: null,
+      tinhTrangPhapLy: "HET_HIEU_LUC",
+      warning: null,
+    };
+  }
+  if (s === "1879" || /^\d+$/.test(s)) {
+    return {
+      trangThaiVuViec: "1",
+      trangThaiDon: "Thẩm định nội dung",
+      tinhTrangPhapLy: null,
+      warning: `Mã trạng thái ${s} (từ chối tạm thời / đang thẩm định nội dung) — cần kiểm tra lại công văn thực tế`,
+    };
+  }
+  return { trangThaiVuViec: null, trangThaiDon: null, tinhTrangPhapLy: null, warning: null };
+};
+
+/**
+ * Chuẩn hóa tên chủ đơn / khách hàng để gom nhóm các dòng cùng chủ đơn trong một lô import.
+ * Bỏ dấu tiếng Việt, bỏ dấu câu và chuẩn hóa viết tắt loại hình doanh nghiệp tương đồng với BE.
+ */
+export const normalizeApplicantGroupKey = (rawName) => {
+  const s = String(rawName || "").trim();
+  if (!s) return "";
+
+  let norm = s
+    .replace(/^\uFEFF/, "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase()
+    .replace(/[.,()[\]"'`~!?/\\_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  norm = norm
+    .replace(/\b(cong ty|cty)\s+cp\b/g, "cong ty co phan")
+    .replace(/\b(cong ty|cty)\s+tnhh\b/g, "cong ty trach nhiem huu han")
+    .replace(/\bdntn\b/g, "doanh nghiep tu nhan")
+    .replace(/\bcty\b/g, "cong ty")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return norm;
 };
 
 export const computeFileSha256 = async (file) => {
@@ -690,9 +843,26 @@ export const detectImportTypeScored = ({
       "maThamChieuToKhai",
       "tongLePhiToKhai",
       "trangThaiBanGocGUQ",
+      "linkAnhUrl",
+      "linkWebNguon",
+      "trangThaiNguon",
     ],
     5
   );
+  if (presentCanonicalSet.has("ngayNopDon")) {
+    const imp04ProfileCols = [
+      "tenChuDonTrenDon",
+      "diaChiTrenDon",
+      "dsNhomSPDV",
+      "chiTietNhomSPDV",
+      "daiDienSHTT",
+      "linkAnhUrl",
+    ];
+    const hitCount = imp04ProfileCols.filter((k) => presentCanonicalSet.has(k)).length;
+    if (hitCount >= 2) {
+      scores["IMP-04"] += 8;
+    }
+  }
   addWeight(
     "IMP-04",
     [
@@ -896,6 +1066,7 @@ export const parseSpreadsheetForAutoFill = async (file, explicitTypeCode = null)
     const rawObj = {};
     const payload = {};
     const rowErrors = [];
+    const rowWarnings = [];
 
     rawHeaders.forEach((rawH, cIdx) => {
       if (rawH) rawObj[rawH] = rowArr[cIdx] ?? "";
@@ -923,9 +1094,39 @@ export const parseSpreadsheetForAutoFill = async (file, explicitTypeCode = null)
       }
     });
 
-    // Chuẩn hóa dữ liệu riêng cho mẫu Đơn 38 cột (IMP-04)
+    // Chuẩn hóa dữ liệu riêng cho mẫu Đơn 38 cột (IMP-04) & VietnamTrademarkNet
     if (payload.phanChuNhanHieu && !payload.tenNhanHieu) {
       payload.tenNhanHieu = payload.phanChuNhanHieu;
+    }
+    if (
+      payload.mauNhanHieuNote &&
+      /^https?:\/\//i.test(payload.mauNhanHieuNote) &&
+      !payload.linkAnhUrl
+    ) {
+      payload.linkAnhUrl = payload.mauNhanHieuNote;
+    }
+    if (payload.linkAnhUrl && isPlaceholderImageUrl(payload.linkAnhUrl)) {
+      delete payload.linkAnhUrl;
+    }
+    if (!payload.tenNhanHieu && payload.linkAnhUrl) {
+      payload.laNhanHinhThuanTuy = true;
+    }
+    if (
+      /^\d{6,8}$/.test(payload.soDon || "") ||
+      (payload.linkAnhUrl && /\/madrid\//i.test(payload.linkAnhUrl))
+    ) {
+      payload.kenhNopDon = "MADRID";
+      if (payload.soDon) payload.soDangKyQuocTe = payload.soDon;
+    }
+    if (payload.trangThaiNguon) {
+      const mappedStatus = mapSourceStatusToSystem(payload.trangThaiNguon);
+      if (mappedStatus.trangThaiVuViec) payload.trangThaiVuViec = mappedStatus.trangThaiVuViec;
+      if (mappedStatus.trangThaiDon) payload.trangThaiDon = mappedStatus.trangThaiDon;
+      if (mappedStatus.tinhTrangPhapLy) payload.tinhTrangPhapLy = mappedStatus.tinhTrangPhapLy;
+      if (mappedStatus.warning) rowWarnings.push(mappedStatus.warning);
+    }
+    if (!presentCanonicalSet.has("trangThaiBanGocGUQ") && effectiveTypeCode === "IMP-04") {
+      payload.autoCreateGUQIfMissing = false;
     }
     if (payload.loaiChuDon) {
       payload.loaiChuDon = normalizeLoaiChuDonText(payload.loaiChuDon);
@@ -992,11 +1193,20 @@ export const parseSpreadsheetForAutoFill = async (file, explicitTypeCode = null)
         payload.dsNhomSPDV = classes.join(", ");
         payload.maSPDVList = classes;
         if (payload.chiTietNhomSPDV || payload.soLuongSPDV) {
-          payload.spdvDetails = classes.map((maSPDV, i) => ({
-            maSPDV,
-            danhMucChiTietSPDV: i === 0 ? (payload.chiTietNhomSPDV || null) : null,
-            soLuongSPDV: i === 0 ? (payload.soLuongSPDV || null) : null,
-          }));
+          const groupedDescMap = parseGroupedClassDescriptions(payload.chiTietNhomSPDV);
+          if (groupedDescMap.size > 0) {
+            payload.spdvDetails = classes.map((maSPDV, i) => ({
+              maSPDV,
+              danhMucChiTietSPDV: groupedDescMap.get(maSPDV) || null,
+              soLuongSPDV: i === 0 ? (payload.soLuongSPDV || null) : null,
+            }));
+          } else {
+            payload.spdvDetails = classes.map((maSPDV, i) => ({
+              maSPDV,
+              danhMucChiTietSPDV: i === 0 ? (payload.chiTietNhomSPDV || null) : null,
+              soLuongSPDV: i === 0 ? (payload.soLuongSPDV || null) : null,
+            }));
+          }
         }
       }
     }
@@ -1012,12 +1222,20 @@ export const parseSpreadsheetForAutoFill = async (file, explicitTypeCode = null)
     }
 
     const primaryDate = payload[typeMeta.primaryDateKey] || "";
-    const dedupKey = soDon ? `${soDon}|${payload.soCongVan || ""}|${primaryDate}` : "";
+    const normSoDon = soDon ? soDon.replace(/[\s-]+/g, "").toUpperCase() : "";
+    const dedupKey =
+      effectiveTypeCode === "IMP-04"
+        ? normSoDon
+        : soDon
+          ? `${soDon}|${payload.soCongVan || ""}|${primaryDate}`
+          : "";
     let isDuplicateInFile = false;
     if (dedupKey && !["IMP-03"].includes(effectiveTypeCode)) {
       if (seenKeys.has(dedupKey)) {
         isDuplicateInFile = true;
-        rowErrors.push("Trùng dòng trong cùng tệp");
+        rowErrors.push(
+          effectiveTypeCode === "IMP-04" ? "Trùng số đơn trong cùng tệp" : "Trùng dòng trong cùng tệp"
+        );
       } else {
         seenKeys.add(dedupKey);
       }
@@ -1031,6 +1249,10 @@ export const parseSpreadsheetForAutoFill = async (file, explicitTypeCode = null)
       }
     }
 
+    const mergedNotes = [payload.luuYTraSoat, ...rowWarnings, ...rowErrors]
+      .filter(Boolean)
+      .join(" | ");
+
     return {
       dongSo: headerRowIdx + idx + 2,
       soDon,
@@ -1042,9 +1264,7 @@ export const parseSpreadsheetForAutoFill = async (file, explicitTypeCode = null)
       primaryDateKey: typeMeta.primaryDateKey,
       isDuplicateInFile,
       rowErrors,
-      luuYTraSoat: payload.luuYTraSoat
-        ? [payload.luuYTraSoat, ...rowErrors].filter(Boolean).join(" | ")
-        : rowErrors.join(" | "),
+      luuYTraSoat: mergedNotes,
       hanhDongDuKien:
         rowErrors.length > 0
           ? "BO_QUA"

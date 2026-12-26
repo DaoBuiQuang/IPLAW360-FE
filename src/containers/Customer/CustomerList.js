@@ -8,6 +8,10 @@ import FieldSelector from "../../components/FieldSelector";
 import { Modal, Spin, Pagination } from "antd";
 import { useTranslation } from "react-i18next";
 import { openTraineeRequestModal } from "../../utils/traineeRequestHelper";
+import { showError, showWarning } from "../../components/commom/Notification";
+
+const EXPORT_BATCH_SIZE = 500;
+const EXPORT_MAX_PAGES = 100;
 
 const FILTER_STORAGE_KEY_CUSTOMER = "customerListFilters";
 const STATE_STORAGE_KEY_CUSTOMER = "customerListState";
@@ -15,6 +19,7 @@ const PAGE_STORAGE_KEY_CUSTOMER = "customerListPage";
 
 function CustomerList() {
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const { t } = useTranslation();
   const role = useSelector((state) => state.auth.role);
 
@@ -281,6 +286,55 @@ function CustomerList() {
     );
   }, [customers, totalItems, pageIndex, pageSize]);
 
+  const handleExportExcel = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const allRows = [];
+      for (let page = 1; page <= EXPORT_MAX_PAGES; page += 1) {
+        let response;
+        try {
+          response = await callAPI({
+            method: "post",
+            endpoint: "/customer/list",
+            data: {
+              tenKhachHang: searchTerm,
+              maDoiTac: selectedPartner || null,
+              maQuocGia: selectedCountry || null,
+              maNganhNghe: selectedIndustry || null,
+              maNhanSu: selectedStaff || null,
+              fields: selectedFields,
+              pageIndex: page,
+              pageSize: EXPORT_BATCH_SIZE,
+            },
+          });
+        } catch (err) {
+          if (err?.response?.status === 404) break;
+          throw err;
+        }
+
+        const batch = Array.isArray(response?.data) ? response.data : [];
+        allRows.push(...batch);
+        const total = Number(response?.pagination?.totalItems || 0);
+        if (batch.length === 0 || batch.length < EXPORT_BATCH_SIZE || (total && allRows.length >= total)) {
+          break;
+        }
+      }
+
+      if (allRows.length === 0) {
+        showWarning("Không có dữ liệu", "Không có khách hàng nào để xuất Excel.");
+        return;
+      }
+
+      await exportToExcel(allRows, columns, "DanhSachKhachHang");
+    } catch (err) {
+      console.error("Lỗi khi xuất Excel khách hàng:", err);
+      showError("Xuất Excel thất bại", "Không thể tải danh sách khách hàng. Vui lòng thử lại.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handleDeleteCustomer = async () => {
     try {
       await callAPI({
@@ -357,10 +411,11 @@ function CustomerList() {
               {t("themMoi")}
             </button>
             <button
-              onClick={() => exportToExcel(customers, columns, "DanhSachKhachHang")}
-              className="bg-[#009999] hover:bg-[#007a7a] text-white px-5 py-3 rounded-lg shadow-md transition"
+              onClick={handleExportExcel}
+              disabled={exporting}
+              className="bg-[#009999] hover:bg-[#007a7a] text-white px-5 py-3 rounded-lg shadow-md transition disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              {t("xuatExcel")}
+              {exporting ? "Đang xuất..." : t("xuatExcel")}
             </button>
             <button
               onClick={() => setShowFieldModal(true)}

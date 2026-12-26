@@ -70,6 +70,8 @@ function GCN_NH_CAM_Info({ data }) {
     data.fileVanBangDienTu || data.anhBang || data.linkScan
   );
 
+  const hasPubInfo = Boolean(data.ngayCongBo || data.hanPhanDoi || data.soCongBao);
+
   const priorityInfoText = (() => {
     if (!data.thongTinQuyenUuTien) return null;
     if (typeof data.thongTinQuyenUuTien === "string") return data.thongTinQuyenUuTien;
@@ -92,12 +94,12 @@ function GCN_NH_CAM_Info({ data }) {
           </div>
         )}
 
-        {(eCertSrc || data.laVanBangDienTu) && (
+        {(eCertSrc || data.laVanBangDienTu || data.soBang) && (
           <div className="text-center flex flex-col items-center p-4 rounded-xl border border-teal-200 bg-teal-50/40">
             <p className="font-semibold text-gray-800 mb-2">
-              {data.laVanBangDienTu !== false
-                ? "📜 Văn bằng điện tử (Bắt buộc từ 30/09/2025)"
-                : "🖼️ Ảnh bằng (Scan)"}
+              {Boolean(data.laVanBangDienTu)
+                ? "📜 Văn bằng điện tử"
+                : "📄 Văn bằng giấy"}
             </p>
             {(data.anhBang || data.linkScan) && (
               <img
@@ -107,33 +109,37 @@ function GCN_NH_CAM_Info({ data }) {
                 className="max-h-48 rounded-lg border shadow-md cursor-pointer hover:opacity-90 transition mb-2"
               />
             )}
-            <div className="text-xs text-gray-700 space-y-1 mb-2">
-              <div>
-                <b>Mã xác thực điện tử:</b> {data.maXacThucDienTu || "—"}
+            {(Boolean(data.laVanBangDienTu) || data.maXacThucDienTu || data.thongTinChuKySo) && (
+              <div className="text-xs text-gray-700 space-y-1 mb-2">
+                <div>
+                  <b>Mã xác thực điện tử:</b> {data.maXacThucDienTu || "—"}
+                </div>
+                <div>
+                  <b>Chữ ký số:</b> {data.thongTinChuKySo || "—"}
+                </div>
               </div>
-              <div>
-                <b>Chữ ký số:</b> {data.thongTinChuKySo || "—"}
-              </div>
-            </div>
+            )}
             {eCertSrc ? (
               <button
                 type="button"
                 onClick={() => setECertOpen(true)}
                 className="px-4 py-1.5 rounded-lg bg-[#009999] hover:bg-[#007a7a] text-white text-xs font-semibold shadow-sm"
               >
-                🔍 Mở xem Văn bằng điện tử / PDF gốc
+                {Boolean(data.laVanBangDienTu)
+                  ? "🔍 Mở xem văn bằng điện tử"
+                  : "🔍 Mở xem bản scan văn bằng"}
               </button>
             ) : (
-              <span className="text-xs italic text-gray-500">Chưa tải lên tệp văn bằng điện tử</span>
+              <span className="text-xs italic text-gray-500">Chưa tải lên tệp văn bằng</span>
             )}
             <ECertPreviewModal_KH
               open={eCertOpen}
               onClose={() => setECertOpen(false)}
-              title={`Văn bằng điện tử Campuchia - ${data.soBang || ""}`}
+              title={`${Boolean(data.laVanBangDienTu) ? "Văn bằng điện tử" : "Văn bằng giấy"} Campuchia - ${data.soBang || ""}`}
               fileSrc={data.fileVanBangDienTu || data.anhBang || data.linkScan}
               rawFileName={data.fileVanBangDienTu || ""}
               fileName={`GCN_KH_${data.soBang || data.id}`}
-              laVanBangDienTu={data.laVanBangDienTu !== false}
+              laVanBangDienTu={Boolean(data.laVanBangDienTu)}
               maXacThucDienTu={data.maXacThucDienTu}
               thongTinChuKySo={data.thongTinChuKySo}
             />
@@ -173,13 +179,14 @@ function GCN_NH_CAM_Info({ data }) {
         {renderRow("Chủ sở hữu hiện tại", data.tenKhachHang)}
         {renderRow("Địa chỉ chủ sở hữu", data.diaChiKhachHang)}
         {renderRow("Đại diện SHTT tại KH", data.daiDienSHTT || data.tenDoiTac)}
-        {renderRow("Địa chỉ giao dịch tại KH", data.diaChiGiaoDichDaiDienKH)}
+        {data.diaChiGiaoDichDaiDienKH &&
+          renderRow("Địa chỉ giao dịch tại KH", data.diaChiGiaoDichDaiDienKH)}
         {renderRow("Tên nhãn hiệu", data.tenNhanHieu)}
         {renderRow("Nhóm SP/DV được cấp", data.dsNhomSPDV)}
         {renderRow("Chi tiết nhóm SP/DV", data.chiTietNhomSPDV)}
         {renderRow("Màu sắc bảo hộ", data.mauSacNH)}
         {renderRow("Loại trừ phạm vi bảo hộ", data.tuyenBoLoaiTruBaoHo)}
-        {renderRow("Thông tin quyền ưu tiên", priorityInfoText)}
+        {priorityInfoText && renderRow("Thông tin quyền ưu tiên", priorityInfoText)}
         {renderRow("Ngày nộp đơn", data.ngayNopDon)}
         {renderRow("Ngày cấp bằng (Ngày ĐK)", data.ngayCapBang)}
         {renderRow(
@@ -208,34 +215,36 @@ function GCN_NH_CAM_Info({ data }) {
         {renderRow("Ghi chú", data.ghiChu)}
       </div>
 
-      {/* Khối Công bố & Phản đối sau cấp bằng + Chu kỳ Affidavit & Gia hạn */}
-      <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4 text-left">
-        <div className="p-4 rounded-lg border border-amber-200 bg-amber-50/50 space-y-1.5 text-sm">
-          <div className="font-semibold text-amber-900 border-b border-amber-200 pb-1">
-            📢 Công bố & Phản đối
+      {/* Chu kỳ Affidavit & Gia hạn (+ Công bố & Phản đối nếu có) */}
+      <div className={`mt-6 grid grid-cols-1 ${hasPubInfo ? "md:grid-cols-3" : "md:grid-cols-2"} gap-4 text-left`}>
+        {hasPubInfo && (
+          <div className="p-4 rounded-lg border border-amber-200 bg-amber-50/50 space-y-1.5 text-sm">
+            <div className="font-semibold text-amber-900 border-b border-amber-200 pb-1">
+              📢 Công bố & Phản đối
+            </div>
+            <div>
+              <b>Ngày công bố:</b> {data.ngayCongBo || "—"}
+            </div>
+            <div>
+              <b>Số công báo:</b> {data.soCongBao || "—"}
+            </div>
+            <div>
+              <b>Hạn phản đối:</b>{" "}
+              <span className="font-semibold">{displayHanPhanDoi || "—"}</span>
+              {daysLeftPhanDoi !== null && (
+                <span
+                  className={`ml-1 text-xs ${
+                    daysLeftPhanDoi >= 0 ? "text-amber-700" : "text-emerald-700"
+                  }`}
+                >
+                  {daysLeftPhanDoi >= 0
+                    ? `(Còn ${daysLeftPhanDoi} ngày)`
+                    : "(Đã qua 90 ngày)"}
+                </span>
+              )}
+            </div>
           </div>
-          <div>
-            <b>Ngày công bố:</b> {data.ngayCongBo || "—"}
-          </div>
-          <div>
-            <b>Số công báo:</b> {data.soCongBao || "—"}
-          </div>
-          <div>
-            <b>Hạn phản đối:</b>{" "}
-            <span className="font-semibold">{displayHanPhanDoi || "—"}</span>
-            {daysLeftPhanDoi !== null && (
-              <span
-                className={`ml-1 text-xs ${
-                  daysLeftPhanDoi >= 0 ? "text-amber-700" : "text-emerald-700"
-                }`}
-              >
-                {daysLeftPhanDoi >= 0
-                  ? `(Còn ${daysLeftPhanDoi} ngày)`
-                  : "(Đã qua 90 ngày)"}
-              </span>
-            )}
-          </div>
-        </div>
+        )}
 
         <div className="p-4 rounded-lg border border-teal-200 bg-teal-50/50 space-y-1.5 text-sm">
           <div className="font-semibold text-[#007a7a] border-b border-teal-200 pb-1 flex items-center justify-between gap-2">

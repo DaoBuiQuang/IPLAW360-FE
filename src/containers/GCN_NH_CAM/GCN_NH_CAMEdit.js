@@ -1,10 +1,10 @@
 //Chưa đẩy lên 29/09
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import callAPI from "../../utils/api";
 import { showSuccess, showError } from "../../components/commom/Notification";
 import Select from "react-select";
-import { Upload, Button, DatePicker, Checkbox } from "antd";
+import { Upload, Button, DatePicker, Radio } from "antd";
 import { UploadOutlined } from "@ant-design/icons";
 import dayjs from 'dayjs';
 import {
@@ -18,6 +18,7 @@ import {
     calcRenewalWindowKH,
     calcGracePeriodKH,
     calcHanPhanDoiSauCapBang,
+    suggestIsECertKH,
 } from "../../constants/gcnCamConstants";
 function GCN_NH_CAMEdit() {
     const { id } = useParams();
@@ -33,8 +34,6 @@ function GCN_NH_CAMEdit() {
     const [dsNhomSPDV, setDsNhomSPDV] = useState(null);
     const [maHoSo, setMaHoSo] = useState("");
     const [ghiChu, setGhiChu] = useState("");
-    const [quyetDinhSo, setQuyetDinhSo] = useState("");
-    const [maUyQuyen, setMaUyQuyen] = useState("");
     const [anhBang, setAnhBang] = useState(null);
     const [anhBangBase64, setAnhBangBase64] = useState(null);
     const [ngayNopDon, setNgayNopDon] = useState(null);
@@ -63,7 +62,8 @@ function GCN_NH_CAMEdit() {
     const [ngayCongBo, setNgayCongBo] = useState(null);
     const [soCongBao, setSoCongBao] = useState("");
     const [hanPhanDoi, setHanPhanDoi] = useState(null);
-    const [laVanBangDienTu, setLaVanBangDienTu] = useState(true);
+    const [laVanBangDienTu, setLaVanBangDienTu] = useState(false);
+    const userPickedVanBangTypeRef = useRef(false);
     const [fileVanBangDienTu, setFileVanBangDienTu] = useState("");
     const [uploadingECert, setUploadingECert] = useState(false);
     const [maXacThucDienTu, setMaXacThucDienTu] = useState("");
@@ -72,15 +72,14 @@ function GCN_NH_CAMEdit() {
     const [tinhTrangAffidavit, setTinhTrangAffidavit] = useState("CHUA_DEN_HAN");
     const [lyDoChamDutHuyBo, setLyDoChamDutHuyBo] = useState(null);
     const [ngayChamDutHuyBo, setNgayChamDutHuyBo] = useState(null);
-    const [diaChiGiaoDichDaiDienKH, setDiaChiGiaoDichDaiDienKH] = useState("");
     const [tuyenBoLoaiTruBaoHo, setTuyenBoLoaiTruBaoHo] = useState("");
-    const [thongTinQuyenUuTien, setThongTinQuyenUuTien] = useState("");
     const [ngayGiaHanGanNhat, setNgayGiaHanGanNhat] = useState(null);
     const [chuKyHienTai, setChuKyHienTai] = useState(0);
     const [ngayMoNopTuyenThe, setNgayMoNopTuyenThe] = useState(null);
     const [hanChotNopTuyenThe, setHanChotNopTuyenThe] = useState(null);
     const [ngayMoGiaHan, setNgayMoGiaHan] = useState(null);
     const [hanAnHanGiaHan, setHanAnHanGiaHan] = useState(null);
+    const [showAdvanced, setShowAdvanced] = useState(false);
 
     const selectedStatus = GCN_CAM_STATUS_OPTIONS.find(option => option.value === trangThaiBang) ?? null;
     const isFormValid = Boolean(soBang.trim()) && (selectedStatus !== null || Boolean(trangThaiHieuLucKH));
@@ -130,8 +129,6 @@ function GCN_NH_CAMEdit() {
                 setMaNhanHieu(item.maNhanHieu || null);
                 setTenNhanHieu(item.tenNhanHieu || "");
                 setMaHoSo(item.maHoSo || "");
-                setQuyetDinhSo(item.quyetDinhSo || "");
-                setMaUyQuyen(item.maUyQuyen || "");
                 setGhiChu(item.ghiChu || "");
                 setNgayNopDon(item.ngayNopDon || null);
                 setNgayCapBang(item.ngayCapBang || null);
@@ -151,7 +148,14 @@ function GCN_NH_CAMEdit() {
                 setNgayCongBo(item.ngayCongBo || null);
                 setSoCongBao(item.soCongBao || "");
                 setHanPhanDoi(item.hanPhanDoi || null);
-                setLaVanBangDienTu(item.laVanBangDienTu !== undefined ? Boolean(item.laVanBangDienTu) : true);
+                const hasExplicitECert =
+                    item.laVanBangDienTu !== undefined && item.laVanBangDienTu !== null;
+                setLaVanBangDienTu(
+                    hasExplicitECert
+                        ? Boolean(item.laVanBangDienTu)
+                        : suggestIsECertKH(item.ngayCapBang)
+                );
+                userPickedVanBangTypeRef.current = hasExplicitECert;
                 setFileVanBangDienTu(item.fileVanBangDienTu || "");
                 setMaXacThucDienTu(item.maXacThucDienTu || "");
                 setThongTinChuKySo(item.thongTinChuKySo || "");
@@ -159,9 +163,7 @@ function GCN_NH_CAMEdit() {
                 setTinhTrangAffidavit(item.tinhTrangAffidavit || "CHUA_DEN_HAN");
                 setLyDoChamDutHuyBo(item.lyDoChamDutHuyBo || null);
                 setNgayChamDutHuyBo(item.ngayChamDutHuyBo || null);
-                setDiaChiGiaoDichDaiDienKH(item.diaChiGiaoDichDaiDienKH || "");
                 setTuyenBoLoaiTruBaoHo(item.tuyenBoLoaiTruBaoHo || "");
-                setThongTinQuyenUuTien(item.thongTinQuyenUuTien || "");
                 setNgayGiaHanGanNhat(item.ngayGiaHanGanNhat || null);
                 setChuKyHienTai(item.chuKyHienTai ?? 0);
                 setNgayMoNopTuyenThe(item.ngayMoNopTuyenThe || null);
@@ -234,10 +236,8 @@ function GCN_NH_CAMEdit() {
                 idKhachHang: idKhachHang || null,
                 idDoiTac: idDoiTac || null,
                 maHoSo: maHoSo || null,
-                quyetDinhSo: quyetDinhSo || null,
                 ghiChu: ghiChu || null,
                 dsNhomSPDV: dsNhomSPDV || null,
-                maUyQuyen: maUyQuyen || null,
                 ngayNopDon: ngayNopDon || null,
                 ngayCapBang: ngayCapBang || null,
                 ngayHetHanBang: ngayHetHanBang || null,
@@ -267,9 +267,7 @@ function GCN_NH_CAMEdit() {
                 fileVanBangDienTu: fileVanBangDienTu || null,
                 maXacThucDienTu: maXacThucDienTu?.trim() || null,
                 thongTinChuKySo: thongTinChuKySo?.trim() || null,
-                diaChiGiaoDichDaiDienKH: diaChiGiaoDichDaiDienKH?.trim() || null,
                 tuyenBoLoaiTruBaoHo: tuyenBoLoaiTruBaoHo?.trim() || null,
-                thongTinQuyenUuTien: thongTinQuyenUuTien?.trim() || null,
                 ngayGiaHanGanNhat: ngayGiaHanGanNhat || null,
                 chuKyHienTai: Number(chuKyHienTai) || 0,
                 anhBang: anhBang ? anhBangBase64 : undefined,
@@ -463,6 +461,9 @@ function GCN_NH_CAMEdit() {
                                 setNgayMoNopTuyenThe(win.ngayMoNopTuyenThe);
                                 setHanChotNopTuyenThe(win.hanChotNopTuyenThe);
                                 setHanNopTuyenThe(win.hanChotNopTuyenThe);
+                                if (!userPickedVanBangTypeRef.current) {
+                                    setLaVanBangDienTu(suggestIsECertKH(val));
+                                }
                             }}
                             format="DD/MM/YYYY"
                             placeholder="Chọn ngày cấp bằng"
@@ -549,7 +550,7 @@ function GCN_NH_CAMEdit() {
                             type="text"
                             value={dsNhomSPDV ?? ""}
                             onChange={(e) => setDsNhomSPDV(e.target.value)}
-                            placeholder="Nhập mã hồ sơ"
+                            placeholder="Nhập danh sách nhóm SPDV"
                             className="w-full p-2 mt-1 border rounded-lg text-input h-10"
                         />
                     </div>
@@ -565,33 +566,22 @@ function GCN_NH_CAMEdit() {
                     </div>
 
                     <div>
-                        <label className="block text-gray-700 text-left">Quyết định số</label>
-                        <input
-                            type="text"
-                            value={quyetDinhSo}
-                            onChange={(e) => setQuyetDinhSo(e.target.value)}
-                            placeholder="Nhập quyết định số"
-                            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-gray-700 text-left">Mã ủy quyền</label>
-                        <input
-                            type="text"
-                            value={maUyQuyen}
-                            onChange={(e) => setMaUyQuyen(e.target.value)}
-                            placeholder="Nhập mã ủy quyền"
-                            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
-                        />
-                    </div>
-                    <div>
                         <label className="block text-gray-700 text-left">Màu sắc nhãn hiệu</label>
                         <input
                             type="text"
                             value={mauSac}
                             onChange={(e) => setMauSac(e.target.value)}
                             placeholder="Nhập màu sắc nhãn hiệu"
+                            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Tuyên bố loại trừ phạm vi bảo hộ (Disclaimer)</label>
+                        <input
+                            type="text"
+                            value={tuyenBoLoaiTruBaoHo}
+                            onChange={(e) => setTuyenBoLoaiTruBaoHo(e.target.value)}
+                            placeholder="Thành phần không được bảo hộ riêng..."
                             className="w-full p-2 mt-1 border rounded-lg text-input h-10"
                         />
                     </div>
@@ -610,13 +600,23 @@ function GCN_NH_CAMEdit() {
                         />
                     </div>
                     <div>
-                        <label className="block text-gray-700 text-left">Hạn nộp tuyên thệ</label>
+                        <label className="block text-gray-700 text-left">Mở nộp Affidavit (+5 năm)</label>
+                        <DatePicker
+                            value={ngayMoNopTuyenThe ? dayjs(ngayMoNopTuyenThe) : null}
+                            format="DD/MM/YYYY"
+                            placeholder="Tự tính từ ngày cấp bằng"
+                            disabled
+                            className="mt-1 w-full"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-gray-700 text-left">Hạn nộp tuyên thệ (+6 năm)</label>
                         <DatePicker
                             value={hanNopTuyenThe ? dayjs(hanNopTuyenThe) : null}
                             onChange={(date) => {
-                                setHanNopTuyenThe(
-                                    date && date.isValid() ? date.format("YYYY-MM-DD") : null
-                                );
+                                const val = date && date.isValid() ? date.format("YYYY-MM-DD") : null;
+                                setHanNopTuyenThe(val);
+                                setHanChotNopTuyenThe(val);
                             }}
                             format="DD/MM/YYYY"
                             placeholder="Chọn hạn nộp tuyên thệ"
@@ -689,16 +689,6 @@ function GCN_NH_CAMEdit() {
                         />
                     </div>
                     <div>
-                        <label className="block text-gray-700 text-left">Trạng thái hiệu lực văn bằng (KH)</label>
-                        <Select
-                            options={TRANG_THAI_HIEU_LUC_KH_OPTIONS}
-                            value={TRANG_THAI_HIEU_LUC_KH_OPTIONS.find((o) => o.value === trangThaiHieuLucKH) || null}
-                            onChange={(opt) => setTrangThaiHieuLucKH(opt?.value || "DA_CAP_CHO_CONG_BO")}
-                            placeholder="Chọn trạng thái hiệu lực"
-                            className="w-full mt-1 rounded-lg text-left"
-                        />
-                    </div>
-                    <div>
                         <label className="block text-gray-700 text-left">Tình trạng Affidavit</label>
                         <Select
                             options={AFFIDAVIT_STATUS_OPTIONS}
@@ -708,124 +698,134 @@ function GCN_NH_CAMEdit() {
                             className="w-full mt-1 rounded-lg text-left"
                         />
                     </div>
-                    {(trangThaiHieuLucKH === "CHAM_DUT_HIEU_LUC" || trangThaiHieuLucKH === "BI_HUY_BO") && (
+                    <div className="md:col-span-2">
+                        <button
+                            type="button"
+                            onClick={() => setShowAdvanced((prev) => !prev)}
+                            className="text-sm font-medium text-[#009999] hover:text-[#007a7a] flex items-center gap-1 bg-transparent border-0 p-0 cursor-pointer"
+                        >
+                            <span>{showAdvanced ? "▾" : "▸"}</span>
+                            <span>Thông tin mở rộng (Công bố, phản đối, chấm dứt...)</span>
+                        </button>
+                    </div>
+                    {showAdvanced && (
                         <>
                             <div>
-                                <label className="block text-gray-700 text-left">Lý do chấm dứt / hủy bỏ (7 nhóm KH)</label>
+                                <label className="block text-gray-700 text-left">Trạng thái hiệu lực văn bằng (KH)</label>
                                 <Select
-                                    options={LY_DO_CHAM_DUT_HUY_BO_KH_OPTIONS}
-                                    value={LY_DO_CHAM_DUT_HUY_BO_KH_OPTIONS.find((o) => o.value === lyDoChamDutHuyBo) || null}
-                                    onChange={(opt) => setLyDoChamDutHuyBo(opt?.value || null)}
-                                    placeholder="Chọn lý do chấm dứt / hủy bỏ"
-                                    isClearable
+                                    options={TRANG_THAI_HIEU_LUC_KH_OPTIONS}
+                                    value={TRANG_THAI_HIEU_LUC_KH_OPTIONS.find((o) => o.value === trangThaiHieuLucKH) || null}
+                                    onChange={(opt) => setTrangThaiHieuLucKH(opt?.value || "DA_CAP_CHO_CONG_BO")}
+                                    placeholder="Chọn trạng thái hiệu lực"
                                     className="w-full mt-1 rounded-lg text-left"
                                 />
                             </div>
+                            {(trangThaiHieuLucKH === "CHAM_DUT_HIEU_LUC" || trangThaiHieuLucKH === "BI_HUY_BO") && (
+                                <>
+                                    <div>
+                                        <label className="block text-gray-700 text-left">Lý do chấm dứt / hủy bỏ (7 nhóm KH)</label>
+                                        <Select
+                                            options={LY_DO_CHAM_DUT_HUY_BO_KH_OPTIONS}
+                                            value={LY_DO_CHAM_DUT_HUY_BO_KH_OPTIONS.find((o) => o.value === lyDoChamDutHuyBo) || null}
+                                            onChange={(opt) => setLyDoChamDutHuyBo(opt?.value || null)}
+                                            placeholder="Chọn lý do chấm dứt / hủy bỏ"
+                                            isClearable
+                                            className="w-full mt-1 rounded-lg text-left"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-gray-700 text-left">Ngày chấm dứt / hủy bỏ</label>
+                                        <DatePicker
+                                            value={ngayChamDutHuyBo ? dayjs(ngayChamDutHuyBo) : null}
+                                            onChange={(d) => setNgayChamDutHuyBo(d && d.isValid() ? d.format("YYYY-MM-DD") : null)}
+                                            format="DD/MM/YYYY"
+                                            className="mt-1 w-full"
+                                        />
+                                    </div>
+                                </>
+                            )}
                             <div>
-                                <label className="block text-gray-700 text-left">Ngày chấm dứt / hủy bỏ</label>
+                                <label className="block text-gray-700 text-left">Ngày công bố (Công báo KH)</label>
                                 <DatePicker
-                                    value={ngayChamDutHuyBo ? dayjs(ngayChamDutHuyBo) : null}
-                                    onChange={(d) => setNgayChamDutHuyBo(d && d.isValid() ? d.format("YYYY-MM-DD") : null)}
+                                    value={ngayCongBo ? dayjs(ngayCongBo) : null}
+                                    onChange={(d) => {
+                                        const val = d && d.isValid() ? d.format("YYYY-MM-DD") : null;
+                                        setNgayCongBo(val);
+                                        setHanPhanDoi(val ? calcHanPhanDoiSauCapBang(val) : null);
+                                    }}
                                     format="DD/MM/YYYY"
                                     className="mt-1 w-full"
                                 />
                             </div>
+                            <div>
+                                <label className="block text-gray-700 text-left">Số công báo</label>
+                                <input
+                                    type="text"
+                                    value={soCongBao}
+                                    onChange={(e) => setSoCongBao(e.target.value)}
+                                    placeholder="Số công báo"
+                                    className="w-full p-2 mt-1 border rounded-lg text-input h-10"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-gray-700 text-left">Hạn phản đối (+90 ngày)</label>
+                                <DatePicker
+                                    value={hanPhanDoi ? dayjs(hanPhanDoi) : null}
+                                    onChange={(d) => setHanPhanDoi(d && d.isValid() ? d.format("YYYY-MM-DD") : null)}
+                                    format="DD/MM/YYYY"
+                                    className="mt-1 w-full"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-gray-700 text-left">Ngày gia hạn gần nhất &amp; Chu kỳ</label>
+                                <div className="flex gap-2 mt-1">
+                                    <DatePicker
+                                        value={ngayGiaHanGanNhat ? dayjs(ngayGiaHanGanNhat) : null}
+                                        onChange={(d) => {
+                                            const val = d && d.isValid() ? d.format("YYYY-MM-DD") : null;
+                                            setNgayGiaHanGanNhat(val);
+                                            const win = calcAffidavitWindow({ ngayCapBang, ngayGiaHanGanNhat: val });
+                                            setNgayMoNopTuyenThe(win.ngayMoNopTuyenThe);
+                                            setHanChotNopTuyenThe(win.hanChotNopTuyenThe);
+                                            setHanNopTuyenThe(win.hanChotNopTuyenThe);
+                                        }}
+                                        format="DD/MM/YYYY"
+                                        placeholder="Ngày gia hạn gần nhất"
+                                        className="flex-1"
+                                    />
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        value={chuKyHienTai}
+                                        onChange={(e) => setChuKyHienTai(e.target.value)}
+                                        placeholder="Chu kỳ"
+                                        title="Chu kỳ hiện tại"
+                                        className="w-20 p-2 border rounded-lg text-input h-10"
+                                    />
+                                </div>
+                            </div>
                         </>
                     )}
-                    <div>
-                        <label className="block text-gray-700 text-left">Ngày công bố (Công báo KH)</label>
-                        <DatePicker
-                            value={ngayCongBo ? dayjs(ngayCongBo) : null}
-                            onChange={(d) => {
-                                const val = d && d.isValid() ? d.format("YYYY-MM-DD") : null;
-                                setNgayCongBo(val);
-                                setHanPhanDoi(val ? calcHanPhanDoiSauCapBang(val) : null);
-                            }}
-                            format="DD/MM/YYYY"
-                            className="mt-1 w-full"
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-gray-700 text-left">Số công báo</label>
-                        <input
-                            type="text"
-                            value={soCongBao}
-                            onChange={(e) => setSoCongBao(e.target.value)}
-                            placeholder="Số công báo"
-                            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-gray-700 text-left">Hạn phản đối (+90 ngày)</label>
-                        <DatePicker
-                            value={hanPhanDoi ? dayjs(hanPhanDoi) : null}
-                            onChange={(d) => setHanPhanDoi(d && d.isValid() ? d.format("YYYY-MM-DD") : null)}
-                            format="DD/MM/YYYY"
-                            className="mt-1 w-full"
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-gray-700 text-left">Ngày gia hạn gần nhất &amp; Chu kỳ</label>
-                        <div className="flex gap-2 mt-1">
-                            <DatePicker
-                                value={ngayGiaHanGanNhat ? dayjs(ngayGiaHanGanNhat) : null}
-                                onChange={(d) => {
-                                    const val = d && d.isValid() ? d.format("YYYY-MM-DD") : null;
-                                    setNgayGiaHanGanNhat(val);
-                                    const win = calcAffidavitWindow({ ngayCapBang, ngayGiaHanGanNhat: val });
-                                    setNgayMoNopTuyenThe(win.ngayMoNopTuyenThe);
-                                    setHanChotNopTuyenThe(win.hanChotNopTuyenThe);
-                                    setHanNopTuyenThe(win.hanChotNopTuyenThe);
-                                }}
-                                format="DD/MM/YYYY"
-                                placeholder="Ngày gia hạn gần nhất"
-                                className="flex-1"
-                            />
-                            <input
-                                type="number"
-                                min={0}
-                                value={chuKyHienTai}
-                                onChange={(e) => setChuKyHienTai(e.target.value)}
-                                placeholder="Chu kỳ"
-                                title="Chu kỳ hiện tại"
-                                className="w-20 p-2 border rounded-lg text-input h-10"
-                            />
-                        </div>
-                    </div>
-                    <div>
-                        <label className="block text-gray-700 text-left">Địa chỉ giao dịch đại diện tại Campuchia</label>
-                        <input
-                            type="text"
-                            value={diaChiGiaoDichDaiDienKH}
-                            onChange={(e) => setDiaChiGiaoDichDaiDienKH(e.target.value)}
-                            placeholder="Địa chỉ giao dịch tại Campuchia"
-                            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-gray-700 text-left">Thông tin quyền ưu tiên</label>
-                        <input
-                            type="text"
-                            value={thongTinQuyenUuTien}
-                            onChange={(e) => setThongTinQuyenUuTien(e.target.value)}
-                            placeholder="Số đơn, ngày, nước ưu tiên"
-                            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
-                        />
-                    </div>
                     <div className="md:col-span-2 p-3 rounded-lg border border-teal-200 bg-teal-50/40 grid grid-cols-1 md:grid-cols-2 gap-3 text-left">
-                        <div className="md:col-span-2 flex items-center justify-between flex-wrap gap-2">
+                        <div className="md:col-span-2 flex items-center flex-wrap gap-3">
                             <span className="font-semibold text-sm text-[#009999]">
-                                Văn bằng điện tử (bắt buộc từ 30/09/2025)
+                                Hình thức văn bằng:
                             </span>
-                            <Checkbox
-                                checked={laVanBangDienTu}
-                                onChange={(e) => setLaVanBangDienTu(e.target.checked)}
+                            <Radio.Group
+                                value={Boolean(laVanBangDienTu)}
+                                onChange={(e) => {
+                                    userPickedVanBangTypeRef.current = true;
+                                    setLaVanBangDienTu(Boolean(e.target.value));
+                                }}
                             >
-                                Là văn bằng điện tử
-                            </Checkbox>
+                                <Radio value={false}>Văn bằng giấy</Radio>
+                                <Radio value={true}>Văn bằng điện tử</Radio>
+                            </Radio.Group>
                         </div>
-                        <div>
-                            <label className="block text-xs text-gray-700 mb-1">Tệp văn bằng điện tử gốc (PDF / Ảnh)</label>
+                        <div className={laVanBangDienTu ? "" : "md:col-span-2"}>
+                            <label className="block text-xs text-gray-700 mb-1">
+                                {laVanBangDienTu ? "Tệp văn bằng điện tử (PDF / Ảnh)" : "Bản scan văn bằng (PDF / Ảnh)"}
+                            </label>
                             <Upload
                                 beforeUpload={handleUploadECert}
                                 maxCount={1}
@@ -833,7 +833,7 @@ function GCN_NH_CAMEdit() {
                                 showUploadList={false}
                             >
                                 <Button icon={<UploadOutlined />} loading={uploadingECert} className="w-full">
-                                    Tải tệp văn bằng điện tử
+                                    Tải tệp PDF/Ảnh
                                 </Button>
                             </Upload>
                             {fileVanBangDienTu && (
@@ -842,36 +842,30 @@ function GCN_NH_CAMEdit() {
                                 </p>
                             )}
                         </div>
-                        <div>
-                            <label className="block text-xs text-gray-700 mb-1">Mã xác thực điện tử</label>
-                            <input
-                                type="text"
-                                value={maXacThucDienTu}
-                                onChange={(e) => setMaXacThucDienTu(e.target.value)}
-                                placeholder="Mã xác thực / QR Code"
-                                className="w-full p-2 border rounded-lg text-input h-9"
-                            />
-                        </div>
-                        <div className="md:col-span-2">
-                            <label className="block text-xs text-gray-700 mb-1">Thông tin chữ ký số</label>
-                            <input
-                                type="text"
-                                value={thongTinChuKySo}
-                                onChange={(e) => setThongTinChuKySo(e.target.value)}
-                                placeholder="Thông tin chữ ký số DIP Campuchia"
-                                className="w-full p-2 border rounded-lg text-input h-9"
-                            />
-                        </div>
-                    </div>
-                    <div className="md:col-span-2">
-                        <label className="block text-gray-700 text-left">Tuyên bố loại trừ phạm vi bảo hộ (Disclaimer)</label>
-                        <input
-                            type="text"
-                            value={tuyenBoLoaiTruBaoHo}
-                            onChange={(e) => setTuyenBoLoaiTruBaoHo(e.target.value)}
-                            placeholder="Thành phần không được bảo hộ riêng..."
-                            className="w-full p-2 mt-1 border rounded-lg text-input h-10"
-                        />
+                        {laVanBangDienTu && (
+                            <>
+                                <div>
+                                    <label className="block text-xs text-gray-700 mb-1">Mã xác thực điện tử</label>
+                                    <input
+                                        type="text"
+                                        value={maXacThucDienTu}
+                                        onChange={(e) => setMaXacThucDienTu(e.target.value)}
+                                        placeholder="Mã xác thực / QR Code"
+                                        className="w-full p-2 border rounded-lg text-input h-9"
+                                    />
+                                </div>
+                                <div className="md:col-span-2">
+                                    <label className="block text-xs text-gray-700 mb-1">Thông tin chữ ký số</label>
+                                    <input
+                                        type="text"
+                                        value={thongTinChuKySo}
+                                        onChange={(e) => setThongTinChuKySo(e.target.value)}
+                                        placeholder="Thông tin chữ ký số DIP Campuchia"
+                                        className="w-full p-2 border rounded-lg text-input h-9"
+                                    />
+                                </div>
+                            </>
+                        )}
                     </div>
                     <div>
                         <label className="block text-gray-700 text-left">Ảnh bằng</label>

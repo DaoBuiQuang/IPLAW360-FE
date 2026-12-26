@@ -16,6 +16,7 @@ import {
   resolveBatchNextRoute,
 } from "../autoFillConstants";
 import { ImportPageHeader, TraineeImportGuard } from "../components/ImportBatchStepper";
+import DeleteBatchButton from "../components/DeleteBatchButton";
 
 function ImportOverviewPage() {
   const navigate = useNavigate();
@@ -174,6 +175,7 @@ function ImportOverviewPage() {
                           {b.createdAt ? dayjs(b.createdAt).format("DD/MM/YYYY HH:mm") : "—"}
                         </td>
                         <td className="p-2.5 text-center">
+                          <div className="flex items-center justify-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => navigate(resolveBatchNextRoute(b))}
@@ -181,6 +183,8 @@ function ImportOverviewPage() {
                           >
                             Mở
                           </button>
+                          <DeleteBatchButton batch={b} onDeleted={fetchBatches} />
+                          </div>
                         </td>
                       </tr>
                     ))
