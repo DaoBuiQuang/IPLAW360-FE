@@ -1,6 +1,7 @@
 import { useNavigate, useNavigationType, useLocation } from "react-router-dom";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import callAPI from "../../utils/api";
+import { getCachedReference } from "../../utils/referenceCache";
 import { isDisplayableImage, resolveFileUrl } from "../../utils/fileUrlHelper";
 import Select from "react-select";
 import { exportToExcel } from "../../components/ExportFile/ExportExcel";
@@ -18,6 +19,19 @@ import {
 const FILTER_STORAGE_KEY_KH = "applicationListKHFilters";
 const STATE_STORAGE_KEY_KH = "applicationListKHState";
 const PAGE_STORAGE_KEY_KH = "applicationListPage_KH";
+const PAGE_SIZE_MIN = 5;
+const PAGE_SIZE_MAX = 50;
+const REFERENCE_TTL_MS = 5 * 60 * 1000;
+
+const clampPageIndex = (val) => {
+  const n = parseInt(val, 10);
+  return Number.isFinite(n) && n >= 1 ? n : 1;
+};
+
+const clampPageSize = (val) => {
+  const n = parseInt(val, 10);
+  return Number.isFinite(n) ? Math.min(Math.max(n, PAGE_SIZE_MIN), PAGE_SIZE_MAX) : 10;
+};
 function ApplicationList_KH() {
   const role = useSelector((state) => state.auth.role);
   const { t } = useTranslation();
@@ -131,6 +145,7 @@ function ApplicationList_KH() {
     localStorage.removeItem(FILTER_STORAGE_KEY_KH);
     localStorage.removeItem(STATE_STORAGE_KEY_KH);
     localStorage.setItem(PAGE_STORAGE_KEY_KH, "1");
+    hasInitializedFiltersRef.current = true;
 
     const goSearch = (overrides = {}, customFilterCondition = null) => {
       // đồng bộ UI filter state
@@ -288,6 +303,27 @@ function ApplicationList_KH() {
   const [partnerOptions, setPartnerOptions] = useState([]);
   const [brandOptions, setBrandOptions] = useState([]);
 
+  const listAbortRef = useRef(null);
+  const listReqSeqRef = useRef(0);
+  const customerAbortRef = useRef(null);
+  const brandAbortRef = useRef(null);
+  const customerDebounceRef = useRef(null);
+  const brandDebounceRef = useRef(null);
+  const customerDefaultLoadedRef = useRef(false);
+  const brandDefaultLoadedRef = useRef(false);
+  const partnerLoadedRef = useRef(false);
+  const hasInitializedFiltersRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      listAbortRef.current?.abort();
+      customerAbortRef.current?.abort();
+      brandAbortRef.current?.abort();
+      if (customerDebounceRef.current) clearTimeout(customerDebounceRef.current);
+      if (brandDebounceRef.current) clearTimeout(brandDebounceRef.current);
+    };
+  }, []);
+
   const applicationSearchOptions = React.useMemo(() => {
     const list = [];
     const seen = new Set();
@@ -427,110 +463,293 @@ function ApplicationList_KH() {
     customFilterCondition,
     overrides = {}
   ) => {
+    const safePage = clampPageIndex(page);
+    const safeSize = clampPageSize(size);
+    const pick = (key, fallback) =>
+      Object.prototype.hasOwnProperty.call(overrides, key) && overrides[key] !== undefined
+        ? overrides[key]
+        : fallback;
+
+    if (listAbortRef.current) {
+      listAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    listAbortRef.current = controller;
+    const reqId = ++listReqSeqRef.current;
+
     setLoading(true);
     try {
-      localStorage.setItem(PAGE_STORAGE_KEY_KH, page.toString());
+      localStorage.setItem(PAGE_STORAGE_KEY_KH, safePage.toString());
 
       const payload = {
         searchText: searchValue,
 
-        customerName: overrides.customerName ?? customerName,
-        partnerName: overrides.partnerName ?? partnerName,
-        brandName: overrides.brandName ?? brandName,
+        customerName: pick("customerName", customerName),
+        partnerName: pick("partnerName", partnerName),
+        brandName: pick("brandName", brandName),
 
-        maNguoiXuLy1: overrides.selectedNhanSu ?? selectedNhanSu,
-        maSPDVList: overrides.selectedProductAndService ?? selectedProductAndService,
-        trangThaiDon: overrides.selectedTrangThaiDon ?? selectedTrangThaiDon,
-        trangThaiHoSoKH: overrides.selectedTrangThaiHoSoKH ?? selectedTrangThaiHoSoKH,
-        kenhNopDon: overrides.selectedKenhNopDon ?? selectedKenhNopDon,
-        trangThaiVuViec: overrides.selectedTrangThaiVV ?? selectedTrangThaiVV,
-        loaiDon: overrides.selectedLoaiDon ?? selectedLoaiDon,
+        maNguoiXuLy1: pick("selectedNhanSu", selectedNhanSu),
+        maSPDVList: pick("selectedProductAndService", selectedProductAndService),
+        trangThaiDon: pick("selectedTrangThaiDon", selectedTrangThaiDon),
+        trangThaiHoSoKH: pick("selectedTrangThaiHoSoKH", selectedTrangThaiHoSoKH),
+        kenhNopDon: pick("selectedKenhNopDon", selectedKenhNopDon),
+        trangThaiVuViec: pick("selectedTrangThaiVV", selectedTrangThaiVV),
+        loaiDon: pick("selectedLoaiDon", selectedLoaiDon),
 
         // ✅ CÁI BẠN CẦN: nhận ngay giá trị 1 khi bấm dashboard
-        trangThaiTaiLieu: overrides.selectedTrangThaiHTTL ?? selectedTrangThaiHTTL,
+        trangThaiTaiLieu: pick("selectedTrangThaiHTTL", selectedTrangThaiHTTL),
 
-        fields: overrides.selectedFields ?? selectedFields,
+        fields: (() => {
+          const rawFields = pick("selectedFields", selectedFields);
+          return Array.isArray(rawFields) && rawFields.length > 0 ? rawFields : selectedFields;
+        })(),
 
         filterCondition: customFilterCondition || filterCondition,
-        pageIndex: page,
-        pageSize: size,
+        pageIndex: safePage,
+        pageSize: safeSize,
       };
 
       const response = await callAPI({
         method: "post",
         endpoint: "/application_kh/list",
         data: payload,
+        signal: controller.signal,
+        timeout: 30000,
+        silentStatusCodes: [404],
       });
+
+      if (reqId !== listReqSeqRef.current) return;
 
       setApplications(response.data || []);
       setTotalItems(response.pagination?.totalItems || 0);
-      setPageIndex(response.pagination?.pageIndex || 1);
-      setPageSize(response.pagination?.pageSize || 10);
+      setPageIndex(clampPageIndex(response.pagination?.pageIndex || safePage));
+      setPageSize(clampPageSize(response.pagination?.pageSize || safeSize));
     } catch (error) {
+      if (error?.isCanceled || reqId !== listReqSeqRef.current) return;
       console.error("Lỗi khi lấy danh sách đơn đăng ký (KH):", error);
       setApplications([]);
       setTotalItems(0);
     } finally {
-      setLoading(false);
+      if (reqId === listReqSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
 
   const fetchItems = async () => {
     try {
-      const response = await callAPI({
-        method: "post",
-        endpoint: "/productsandservices/list",
-        data: {},
-      });
-      setProductAndService(response);
+      const response = await getCachedReference(
+        "productsandservices:list",
+        () =>
+          callAPI({
+            method: "post",
+            endpoint: "/productsandservices/list",
+            data: {},
+            silent: true,
+          }),
+        REFERENCE_TTL_MS
+      );
+      setProductAndService(Array.isArray(response) ? response : response?.data || []);
     } catch (error) {
       console.error("Lỗi khi lấy danh sách sản phẩm/dịch vụ:", error);
     }
   };
   const fetchStaffs = async () => {
     try {
-      const response = await callAPI({ method: "post", endpoint: "/staff/basiclist", data: {} });
-      setStaffs(response);
-    } catch (error) { console.error(error); }
+      const response = await getCachedReference(
+        "staff:basiclist",
+        () =>
+          callAPI({
+            method: "post",
+            endpoint: "/staff/basiclist",
+            data: {},
+            silent: true,
+          }),
+        REFERENCE_TTL_MS
+      );
+      setStaffs(Array.isArray(response) ? response : response?.data || []);
+    } catch (error) {
+      console.error("Lỗi khi lấy danh sách nhân sự:", error);
+    }
   };
-  const fetchFilterOptions = async () => {
+  const loadPartnerOptions = useCallback(async () => {
+    if (partnerLoadedRef.current) return;
     try {
-      const [custRes, partnerRes, brandRes] = await Promise.allSettled([
-        callAPI({ method: "post", endpoint: "/customers/by-name", data: {} }),
-        callAPI({ method: "post", endpoint: "/partner/all", data: {} }),
-        callAPI({ method: "post", endpoint: "/brand/shortlist", data: {} }),
-      ]);
-      if (custRes.status === "fulfilled") {
-        const raw = Array.isArray(custRes.value) ? custRes.value : custRes.value?.data || [];
-        setCustomerOptions(
-          raw.map((c) => ({
-            value: c.tenKhachHang,
-            label: `${c.tenKhachHang}${c.maKhachHang ? ` (${c.maKhachHang})` : ""}`,
-          }))
-        );
-      }
-      if (partnerRes.status === "fulfilled") {
-        const raw = Array.isArray(partnerRes.value) ? partnerRes.value : partnerRes.value?.data || [];
-        setPartnerOptions(
-          raw.map((p) => ({
-            value: p.tenDoiTac,
-            label: `${p.tenDoiTac}${p.maDoiTac ? ` (${p.maDoiTac})` : ""}`,
-          }))
-        );
-      }
-      if (brandRes.status === "fulfilled") {
-        const raw = Array.isArray(brandRes.value) ? brandRes.value : brandRes.value?.data || [];
-        setBrandOptions(
-          raw.map((b) => ({
-            value: b.tenNhanHieu,
-            label: `${b.tenNhanHieu}${b.maNhanHieu ? ` (${b.maNhanHieu})` : ""}`,
-          }))
-        );
+      const response = await getCachedReference(
+        "partner:all",
+        () =>
+          callAPI({
+            method: "post",
+            endpoint: "/partner/all",
+            data: {},
+            silent: true,
+          }),
+        REFERENCE_TTL_MS
+      );
+      const raw = Array.isArray(response) ? response : response?.data || [];
+      setPartnerOptions(
+        raw.map((p) => ({
+          value: p.tenDoiTac,
+          label: `${p.tenDoiTac}${p.maDoiTac ? ` (${p.maDoiTac})` : ""}`,
+        }))
+      );
+      partnerLoadedRef.current = true;
+    } catch (error) {
+      console.error("Lỗi khi tải danh sách đối tác:", error);
+    }
+  }, []);
+
+  const loadCustomerOptions = useCallback(async (keyword = "") => {
+    const trimmed = String(keyword || "").trim();
+    if (!trimmed && customerDefaultLoadedRef.current) return;
+
+    if (customerAbortRef.current) {
+      customerAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    customerAbortRef.current = controller;
+
+    try {
+      const response = await callAPI({
+        method: "post",
+        endpoint: "/customers/by-name",
+        data: trimmed ? { search: trimmed, limit: 50 } : { limit: 50 },
+        signal: controller.signal,
+        timeout: 15000,
+        silent: true,
+      });
+      const raw = Array.isArray(response) ? response : response?.data || [];
+      setCustomerOptions(
+        raw.map((c) => ({
+          value: c.tenKhachHang,
+          label: `${c.tenKhachHang}${c.maKhachHang ? ` (${c.maKhachHang})` : ""}`,
+        }))
+      );
+      if (!trimmed) {
+        customerDefaultLoadedRef.current = true;
       }
     } catch (error) {
-      console.error("Lỗi khi tải filter options:", error);
+      if (error?.isCanceled) return;
+      console.error("Lỗi khi tải gợi ý khách hàng:", error);
     }
+  }, []);
+
+  const loadBrandOptions = useCallback(async (keyword = "") => {
+    const trimmed = String(keyword || "").trim();
+    if (!trimmed && brandDefaultLoadedRef.current) return;
+
+    if (brandAbortRef.current) {
+      brandAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    brandAbortRef.current = controller;
+
+    try {
+      const response = await callAPI({
+        method: "post",
+        endpoint: "/brand/shortlist",
+        data: trimmed ? { search: trimmed, limit: 50 } : { limit: 50 },
+        signal: controller.signal,
+        timeout: 15000,
+        silent: true,
+      });
+      const raw = Array.isArray(response) ? response : response?.data || [];
+      setBrandOptions(
+        raw.map((b) => ({
+          value: b.tenNhanHieu,
+          label: `${b.tenNhanHieu}${b.maNhanHieu ? ` (${b.maNhanHieu})` : ""}`,
+        }))
+      );
+      if (!trimmed) {
+        brandDefaultLoadedRef.current = true;
+      }
+    } catch (error) {
+      if (error?.isCanceled) return;
+      console.error("Lỗi khi tải gợi ý nhãn hiệu:", error);
+    }
+  }, []);
+
+  const handleCustomerInputChange = (val) => {
+    setCustomerName(val);
+    if (customerDebounceRef.current) clearTimeout(customerDebounceRef.current);
+    customerDebounceRef.current = setTimeout(() => {
+      loadCustomerOptions(val);
+    }, 300);
+  };
+
+  const handleBrandInputChange = (val) => {
+    setBrandName(val);
+    if (brandDebounceRef.current) clearTimeout(brandDebounceRef.current);
+    brandDebounceRef.current = setTimeout(() => {
+      loadBrandOptions(val);
+    }, 300);
+  };
+
+  const restoreFiltersFromStorage = (savedFilters = {}) => {
+    setSearchTerm(savedFilters.searchTerm || "");
+    setCustomerName(savedFilters.customerName || "");
+    setPartnerName(savedFilters.partnerName || "");
+    setBrandName(savedFilters.brandName || "");
+    setSelectedBrand(savedFilters.selectedBrand || null);
+    setSelectedProductAndService(
+      Array.isArray(savedFilters.selectedProductAndService)
+        ? savedFilters.selectedProductAndService
+        : []
+    );
+    setSelectedTrangThaiDon(savedFilters.selectedTrangThaiDon || null);
+    setSelectedTrangThaiHoSoKH(savedFilters.selectedTrangThaiHoSoKH || null);
+    setSelectedKenhNopDon(savedFilters.selectedKenhNopDon || null);
+    setSelectedTrangThaiVV(savedFilters.selectedTrangThaiVV || null);
+    setSelectedTrangThaiHTTL(
+      savedFilters.selectedTrangThaiHTTL !== undefined
+        ? savedFilters.selectedTrangThaiHTTL
+        : null
+    );
+    setSelectedNhanSu(savedFilters.selectedNhanSu || null);
+    setSelectedLoaiDon(
+      savedFilters.selectedLoaiDon !== undefined
+        ? savedFilters.selectedLoaiDon
+        : null
+    );
+    setSelectedField(savedFilters.selectedField || null);
+    setFromDate(savedFilters.fromDate || "");
+    setToDate(savedFilters.toDate || "");
+    setSelectedHanXuLy(savedFilters.selectedHanXuLy || null);
+    setSortByHanXuLy(Boolean(savedFilters.sortByHanXuLy));
+    setSelectedHanTraLoi(savedFilters.selectedHanTraLoi || null);
+    setSortByHanTraLoi(
+      typeof savedFilters.sortByHanTraLoi === "boolean"
+        ? savedFilters.sortByHanTraLoi
+        : true
+    );
+    setSortByUpdatedAt(
+      typeof savedFilters.sortByUpdatedAt === "boolean"
+        ? savedFilters.sortByUpdatedAt
+        : true
+    );
+    setSortByCreatedAt(Boolean(savedFilters.sortByCreatedAt));
+    if (Array.isArray(savedFilters.selectedFields) && savedFilters.selectedFields.length > 0) {
+      setSelectedFields(savedFilters.selectedFields);
+    }
+
+    return {
+      selectedField: savedFilters.selectedField?.value || "",
+      fromDate: savedFilters.fromDate || "",
+      toDate: savedFilters.toDate || "",
+      hanXuLyFilter: savedFilters.selectedHanXuLy?.value || "",
+      hanTraLoiFilter: savedFilters.selectedHanTraLoi?.value || "",
+      sortByHanXuLy: Boolean(savedFilters.sortByHanXuLy),
+      sortByHanTraLoi:
+        typeof savedFilters.sortByHanTraLoi === "boolean"
+          ? savedFilters.sortByHanTraLoi
+          : true,
+      sortByUpdatedAt:
+        typeof savedFilters.sortByUpdatedAt === "boolean"
+          ? savedFilters.sortByUpdatedAt
+          : true,
+      sortByCreatedAt: Boolean(savedFilters.sortByCreatedAt),
+    };
   };
   const formatOptions = (data, valueKey, labelKey) => {
     return data.map((item) => ({
@@ -539,162 +758,60 @@ function ApplicationList_KH() {
     }));
   };
 
-  // ✅ Khởi tạo: phân biệt vào mới vs back
+  // ✅ Khởi tạo: hợp nhất luồng Dashboard, vào mới và quay lại (Back)
   useEffect(() => {
-    const savedPage = parseInt(localStorage.getItem(PAGE_STORAGE_KEY_KH) || "1", 10);
-    const savedFiltersString = localStorage.getItem(FILTER_STORAGE_KEY_KH);
-    const savedStateString = localStorage.getItem(STATE_STORAGE_KEY_KH);
+    if (!location.state?._fromDashboard) {
+      const savedPage = clampPageIndex(localStorage.getItem(PAGE_STORAGE_KEY_KH) || "1");
+      const savedFiltersString = localStorage.getItem(FILTER_STORAGE_KEY_KH);
+      const savedStateString = localStorage.getItem(STATE_STORAGE_KEY_KH);
 
-    if (navigationType === "POP" && savedStateString) {
-      // 👉 Trường hợp back: dùng cache, không gọi API
-      try {
-        const savedFilters = savedFiltersString ? JSON.parse(savedFiltersString) : {};
-        const savedState = JSON.parse(savedStateString);
-
-        // Filters
-        setSearchTerm(savedFilters.searchTerm || "");
-        setCustomerName(savedFilters.customerName || "");
-        setPartnerName(savedFilters.partnerName || "");
-        setBrandName(savedFilters.brandName || "");
-        setSelectedBrand(savedFilters.selectedBrand || null);
-        setSelectedProductAndService(savedFilters.selectedProductAndService || []);
-        setSelectedTrangThaiDon(savedFilters.selectedTrangThaiDon || null);
-        setSelectedTrangThaiHoSoKH(savedFilters.selectedTrangThaiHoSoKH || null);
-        setSelectedKenhNopDon(savedFilters.selectedKenhNopDon || null);
-        setSelectedTrangThaiHTTL(savedFilters.selectedTrangThaiHTTL || null);
-        setSelectedField(savedFilters.selectedField || null);
-        setFromDate(savedFilters.fromDate || "");
-        setToDate(savedFilters.toDate || "");
-        setSelectedHanXuLy(savedFilters.selectedHanXuLy || null);
-        setSortByHanXuLy(savedFilters.sortByHanXuLy || false);
-        setSelectedHanTraLoi(savedFilters.selectedHanTraLoi || null);
-        setSortByHanTraLoi(
-          typeof savedFilters.sortByHanTraLoi === "boolean"
-            ? savedFilters.sortByHanTraLoi
-            : true
-        );
-        setSortByUpdatedAt(
-          typeof savedFilters.sortByUpdatedAt === "boolean"
-            ? savedFilters.sortByUpdatedAt
-            : true
-        );
-        setSortByCreatedAt(savedFilters.sortByCreatedAt || false);
-        setSelectedFields(savedFilters.selectedFields || selectedFields);
-
-        // List
-        setTotalItems(savedState.totalItems || 0);
-        setPageIndex(savedState.pageIndex || savedPage || 1);
-        setPageSize(savedState.pageSize || 10);
-        const restoredFilterCondition = {
-          selectedField: savedFilters.selectedField?.value || "",
-          fromDate: savedFilters.fromDate || "",
-          toDate: savedFilters.toDate || "",
-          hanXuLyFilter: savedFilters.selectedHanXuLy?.value || "",
-          hanTraLoiFilter: savedFilters.selectedHanTraLoi?.value || "",
-          sortByHanXuLy: savedFilters.sortByHanXuLy || false,
-          sortByHanTraLoi:
-            typeof savedFilters.sortByHanTraLoi === "boolean"
-              ? savedFilters.sortByHanTraLoi
-              : true,
-          sortByUpdatedAt:
-            typeof savedFilters.sortByUpdatedAt === "boolean"
-              ? savedFilters.sortByUpdatedAt
-              : true,
-          sortByCreatedAt: savedFilters.sortByCreatedAt || false,
-        };
-        fetchApplications(
-          savedFilters.searchTerm || "",
-          savedPage,
-          savedState?.pageSize || pageSize,       // dùng pageSize đã lưu nếu có
-          restoredFilterCondition,
-          savedFilters                           // ✅ overrides
-        );
-      } catch (e) {
-        console.error("Error parsing saved state or filters (KH)", e);
-        fetchApplications("", savedPage, pageSize);
-      }
-    } else {
-      // 👉 Vào mới / push link: gọi API
-      if (savedFiltersString) {
+      if (savedFiltersString || (navigationType === "POP" && savedStateString)) {
         try {
-          const savedFilters = JSON.parse(savedFiltersString);
-          const savedState = JSON.parse(savedStateString);
+          const savedFilters = savedFiltersString ? JSON.parse(savedFiltersString) : {};
+          const savedState = savedStateString ? JSON.parse(savedStateString) : null;
+          const restoredPageSize = clampPageSize(savedState?.pageSize ?? pageSize);
+          const restoredPageIndex =
+            navigationType === "POP"
+              ? clampPageIndex(savedState?.pageIndex || savedPage)
+              : savedPage;
 
-          setSearchTerm(savedFilters.searchTerm || "");
-          setCustomerName(savedFilters.customerName || "");
-          setPartnerName(savedFilters.partnerName || "");
-          setBrandName(savedFilters.brandName || "");
-          setSelectedBrand(savedFilters.selectedBrand || null);
-          setSelectedProductAndService(savedFilters.selectedProductAndService || []);
-          setSelectedTrangThaiDon(savedFilters.selectedTrangThaiDon || null);
-          setSelectedTrangThaiHoSoKH(savedFilters.selectedTrangThaiHoSoKH || null);
-          setSelectedKenhNopDon(savedFilters.selectedKenhNopDon || null);
-          setSelectedTrangThaiHTTL(savedFilters.selectedTrangThaiHTTL || null);
-          setSelectedField(savedFilters.selectedField || null);
-          setFromDate(savedFilters.fromDate || "");
-          setToDate(savedFilters.toDate || "");
-          setSelectedHanXuLy(savedFilters.selectedHanXuLy || null);
-          setSortByHanXuLy(savedFilters.sortByHanXuLy || false);
-          setSelectedHanTraLoi(savedFilters.selectedHanTraLoi || null);
-          setSortByHanTraLoi(
-            typeof savedFilters.sortByHanTraLoi === "boolean"
-              ? savedFilters.sortByHanTraLoi
-              : true
-          );
-          setSortByUpdatedAt(
-            typeof savedFilters.sortByUpdatedAt === "boolean"
-              ? savedFilters.sortByUpdatedAt
-              : true
-          );
-          setSortByCreatedAt(savedFilters.sortByCreatedAt || false);
-          setSelectedFields(savedFilters.selectedFields || selectedFields);
+          if (savedState) {
+            setTotalItems(savedState.totalItems || 0);
+            setPageIndex(restoredPageIndex);
+            setPageSize(restoredPageSize);
+          }
 
-          const restoredFilterCondition = {
-            selectedField: savedFilters.selectedField?.value || "",
-            fromDate: savedFilters.fromDate || "",
-            toDate: savedFilters.toDate || "",
-            hanXuLyFilter: savedFilters.selectedHanXuLy?.value || "",
-            hanTraLoiFilter: savedFilters.selectedHanTraLoi?.value || "",
-            sortByHanXuLy: savedFilters.sortByHanXuLy || false,
-            sortByHanTraLoi:
-              typeof savedFilters.sortByHanTraLoi === "boolean"
-                ? savedFilters.sortByHanTraLoi
-                : true,
-            sortByUpdatedAt:
-              typeof savedFilters.sortByUpdatedAt === "boolean"
-                ? savedFilters.sortByUpdatedAt
-                : true,
-            sortByCreatedAt: savedFilters.sortByCreatedAt || false,
-          };
-
+          const restoredFilterCondition = restoreFiltersFromStorage(savedFilters);
           fetchApplications(
             savedFilters.searchTerm || "",
-            savedPage,
-            savedState?.pageSize || pageSize,       // dùng pageSize đã lưu nếu có
+            restoredPageIndex,
+            restoredPageSize,
             restoredFilterCondition,
-            savedFilters                           // ✅ overrides
+            savedFilters
           );
         } catch (e) {
-          console.error("Error parsing saved filters (KH)", e);
-          fetchApplications("", savedPage, pageSize);
+          console.error("Error parsing saved state or filters (KH)", e);
+          fetchApplications("", savedPage, clampPageSize(pageSize));
         }
       } else {
-        fetchApplications("", savedPage, pageSize);
+        fetchApplications("", savedPage, clampPageSize(pageSize));
       }
+
+      if (!localStorage.getItem(PAGE_STORAGE_KEY_KH)) {
+        localStorage.setItem(PAGE_STORAGE_KEY_KH, "1");
+      }
+      hasInitializedFiltersRef.current = true;
     }
 
-    if (!localStorage.getItem(PAGE_STORAGE_KEY_KH)) {
-      localStorage.setItem(PAGE_STORAGE_KEY_KH, "1");
-    }
-
+    // Chỉ tải danh mục nhỏ có cache; Khách hàng/Nhãn hiệu/Đối tác tải theo nhu cầu
     fetchItems();
     fetchStaffs();
-    fetchFilterOptions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigationType]);
 
-  // ✅ Lưu filter
+  // ✅ Lưu filter (chỉ sau khi đã khôi phục xong để không ghi đè rỗng localStorage)
   useEffect(() => {
+    if (!hasInitializedFiltersRef.current) return;
     const filtersToSave = {
       searchTerm,
       customerName,
@@ -704,10 +821,10 @@ function ApplicationList_KH() {
       selectedTrangThaiDon,
       selectedTrangThaiHoSoKH,
       selectedKenhNopDon,
-      selectedTrangThaiVV,     // ✅ thêm
+      selectedTrangThaiVV,
       selectedTrangThaiHTTL,
-      selectedNhanSu,          // ✅ thêm
-      selectedLoaiDon,         // ✅ thêm
+      selectedNhanSu,
+      selectedLoaiDon,
       selectedField,
       fromDate,
       toDate,
@@ -720,19 +837,20 @@ function ApplicationList_KH() {
       selectedFields,
     };
 
-
     localStorage.setItem(FILTER_STORAGE_KEY_KH, JSON.stringify(filtersToSave));
   }, [
     searchTerm,
     customerName,
     partnerName,
     brandName,
-    selectedBrand,
     selectedProductAndService,
     selectedTrangThaiDon,
     selectedTrangThaiHoSoKH,
     selectedKenhNopDon,
+    selectedTrangThaiVV,
     selectedTrangThaiHTTL,
+    selectedNhanSu,
+    selectedLoaiDon,
     selectedField,
     fromDate,
     toDate,
@@ -793,6 +911,10 @@ function ApplicationList_KH() {
     setSelectedTrangThaiDon(null);
     setSelectedTrangThaiHoSoKH(null);
     setSelectedKenhNopDon(null);
+    setSelectedTrangThaiVV(null);
+    setSelectedTrangThaiHTTL(null);
+    setSelectedNhanSu(null);
+    setSelectedLoaiDon(null);
     setSelectedField(null);
     setFromDate("");
     setToDate("");
@@ -867,8 +989,13 @@ function ApplicationList_KH() {
               </label>
               <SearchCreatableSelect
                 value={customerName || ""}
-                onChange={(val) => setCustomerName(val)}
-                onSearch={() => fetchApplications(searchTerm, 1, pageSize)}
+                onChange={handleCustomerInputChange}
+                onFocus={() => loadCustomerOptions(customerName || "")}
+                onSearch={(keyword) => {
+                  if (customerDebounceRef.current) clearTimeout(customerDebounceRef.current);
+                  const nextCustomer = keyword !== undefined ? keyword : customerName;
+                  fetchApplications(searchTerm, 1, pageSize, null, { customerName: nextCustomer });
+                }}
                 options={customerOptions}
                 placeholder="Nhập tên khách hàng"
               />
@@ -880,7 +1007,11 @@ function ApplicationList_KH() {
               <SearchCreatableSelect
                 value={partnerName || ""}
                 onChange={(val) => setPartnerName(val)}
-                onSearch={() => fetchApplications(searchTerm, 1, pageSize)}
+                onFocus={loadPartnerOptions}
+                onSearch={(keyword) => {
+                  const nextPartner = keyword !== undefined ? keyword : partnerName;
+                  fetchApplications(searchTerm, 1, pageSize, null, { partnerName: nextPartner });
+                }}
                 options={partnerOptions}
                 placeholder="Nhập tên đối tác"
               />
@@ -891,8 +1022,13 @@ function ApplicationList_KH() {
               </label>
               <SearchCreatableSelect
                 value={brandName || ""}
-                onChange={(val) => setBrandName(val)}
-                onSearch={() => fetchApplications(searchTerm, 1, pageSize)}
+                onChange={handleBrandInputChange}
+                onFocus={() => loadBrandOptions(brandName || "")}
+                onSearch={(keyword) => {
+                  if (brandDebounceRef.current) clearTimeout(brandDebounceRef.current);
+                  const nextBrand = keyword !== undefined ? keyword : brandName;
+                  fetchApplications(searchTerm, 1, pageSize, null, { brandName: nextBrand });
+                }}
                 options={brandOptions}
                 placeholder="Nhập tên nhãn hiệu"
               />
@@ -1537,6 +1673,8 @@ function ApplicationList_KH() {
                               <img
                                 src={resolveFileUrl(content)}
                                 alt="Ảnh"
+                                loading="lazy"
+                                decoding="async"
                                 className="mx-auto max-h-20 rounded shadow-sm object-contain"
                               />
                             ) : (

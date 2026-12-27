@@ -15,9 +15,9 @@ import { DatePicker, Modal, Spin, Pagination } from "antd";
 import { useTranslation } from "react-i18next";
 import ExcelJS from "exceljs";
 import { FileExcelOutlined } from "@ant-design/icons";
-const FILTER_STORAGE_KEY_KH = "applicationListKHFilters";
-const STATE_STORAGE_KEY_KH = "applicationListKHState";
-const PAGE_STORAGE_KEY_KH = "applicationListPage_KH";
+const FILTER_STORAGE_KEY_KH = "applicationReportKHFilters";
+const STATE_STORAGE_KEY_KH = "applicationReportKHState";
+const PAGE_STORAGE_KEY_KH = "applicationReportPage_KH";
 
 function Application_KHListReport() {
   const role = useSelector((state) => state.auth.role);
@@ -187,6 +187,8 @@ function Application_KHListReport() {
           pageIndex: page,
           pageSize: size,
         },
+        timeout: 30000,
+        silentStatusCodes: [404],
       });
       setApplications(response.data || []);
       setTotalItems(response.pagination?.totalItems || 0);
@@ -1230,6 +1232,8 @@ function Application_KHListReport() {
                               <img
                                 src={resolveFileUrl(content)}
                                 alt="Ảnh"
+                                loading="lazy"
+                                decoding="async"
                                 className="mx-auto max-h-20 rounded shadow-sm object-contain"
                               />
                             ) : (
