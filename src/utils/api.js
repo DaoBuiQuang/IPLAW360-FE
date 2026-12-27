@@ -60,7 +60,16 @@ const isDeleteApiCall = (method, endpoint) => {
     return /\/delete(\/|$|\?)/.test(ep);
 };
 
-const callAPI = async ({ method = "post", endpoint, data = null, params = null }) => {
+const callAPI = async ({
+    method = "post",
+    endpoint,
+    data = null,
+    params = null,
+    signal = undefined,
+    timeout = undefined,
+    silent = false,
+    silentStatusCodes = [],
+}) => {
     // Chặn & chuyển sang luồng gửi yêu cầu lên Admin nếu tài khoản Thực tập sinh gọi API xóa ngoài Timesheet
     if (
         isTraineeRestrictedHere() &&
@@ -97,6 +106,8 @@ const callAPI = async ({ method = "post", endpoint, data = null, params = null }
             url: endpoint,
             data: { ...data, maNhanSuCapNhap: maNhanSu, },
             params,
+            ...(signal ? { signal } : {}),
+            ...(timeout ? { timeout } : {}),
         });
         if (
             method.toLowerCase() === "post" &&
@@ -107,7 +118,20 @@ const callAPI = async ({ method = "post", endpoint, data = null, params = null }
         }
         return response.data;
     } catch (error) {
-        let errorMessage = error.response?.data?.message || "Lỗi kết nối đến server!";
+        if (
+            axios.isCancel(error) ||
+            error?.code === "ERR_CANCELED" ||
+            error?.name === "CanceledError"
+        ) {
+            const cancelErr = new Error("REQUEST_CANCELED");
+            cancelErr.isCanceled = true;
+            throw cancelErr;
+        }
+        const statusCode = error?.response?.status;
+        let errorMessage =
+            error?.code === "ECONNABORTED"
+                ? "Hệ thống phản hồi chậm, vui lòng thử lại."
+                : error.response?.data?.message || "Lỗi kết nối đến server!";
         if (
             typeof errorMessage === "string" &&
             (errorMessage.toLowerCase() === "validation error" ||
@@ -115,8 +139,10 @@ const callAPI = async ({ method = "post", endpoint, data = null, params = null }
         ) {
             errorMessage = "Dữ liệu không hợp lệ hoặc mã công việc đã tồn tại trong hệ thống. Vui lòng kiểm tra lại!";
         }
-        toast.error(`🚨 ${errorMessage}`, { position: "top-right", autoClose: 3500 });
-        console.error("Lỗi API:", errorMessage);
+        if (!silent && !silentStatusCodes.includes(statusCode)) {
+            toast.error(`🚨 ${errorMessage}`, { position: "top-right", autoClose: 3500 });
+            console.error("Lỗi API:", errorMessage);
+        }
         throw errorMessage;
     }
 };

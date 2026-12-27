@@ -14,6 +14,7 @@ function SearchCreatableSelect({
   value,
   onChange,
   onSearch,
+  onFocus,
   options = [],
   placeholder = "Chọn hoặc nhập tìm kiếm...",
   className = "",
@@ -170,6 +171,7 @@ function SearchCreatableSelect({
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
           onFocus={() => {
+            if (onFocus) onFocus();
             if (inputValue) setShowDropdown(true);
           }}
           placeholder={placeholder}
