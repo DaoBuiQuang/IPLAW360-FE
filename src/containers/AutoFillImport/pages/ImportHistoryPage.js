@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import { Button, Input, Modal, Select, Spin } from "antd";
@@ -21,6 +22,9 @@ import DeleteBatchButton from "../components/DeleteBatchButton";
 
 function ImportHistoryPage() {
   const navigate = useNavigate();
+  const requireApproval = useSelector((state) =>
+    Boolean(state.ui?.autoFillSettings?.requireApproval)
+  );
   const [loading, setLoading] = useState(false);
   const [batches, setBatches] = useState([]);
   const [searchText, setSearchText] = useState("");
@@ -138,7 +142,7 @@ function ImportHistoryPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-xs border-collapse">
                 <thead>
-                  <tr className="bg-slate-100 border-b text-slate-700">
+                  <tr className="bg-[#009999] text-white border-b">
                     <th className="p-2.5 text-left">Mã lô</th>
                     <th className="p-2.5 text-left">Nguồn</th>
                     <th className="p-2.5 text-left">Tên tệp</th>
@@ -174,7 +178,10 @@ function ImportHistoryPage() {
                         </td>
                         <td className="p-2.5 text-center">
                           <div className="flex justify-center gap-1.5">
-                            <Button size="small" onClick={() => navigate(resolveBatchNextRoute(b))}>
+                            <Button
+                              size="small"
+                              onClick={() => navigate(resolveBatchNextRoute(b, requireApproval))}
+                            >
                               Mở
                             </Button>
                             <Button
@@ -238,7 +245,7 @@ function ImportHistoryPage() {
           ) : (
             <table className="w-full text-xs border-collapse">
               <thead>
-                <tr className="bg-slate-100 border-b">
+                <tr className="bg-[#009999] text-white border-b">
                   <th className="p-2 text-left">Thời gian</th>
                   <th className="p-2 text-left">Nhân sự</th>
                   <th className="p-2 text-left">Hành động</th>

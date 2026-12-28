@@ -210,7 +210,11 @@ function ImportUploadPage() {
   return (
     <TraineeImportGuard>
       <div className="p-4 md:p-6 bg-slate-50 min-h-screen text-slate-800 text-left">
-        <ImportPageHeader title={pageTitle} activeStep={subStep} />
+        <ImportPageHeader
+          title={pageTitle}
+          activeStep={subStep}
+          activeStepKey={subStep === 1 ? "upload" : "validate"}
+        />
 
         <Spin spinning={loading} tip="Đang đọc & nhận diện tệp dữ liệu...">
           {subStep === 1 && (
@@ -251,7 +255,7 @@ function ImportUploadPage() {
                     Ghi chú
                   </label>
                   <Input
-                    placeholder="Ghi chú cho người duyệt (nếu có)"
+                    placeholder="Ghi chú (nếu có)"
                     value={ghiChuLo}
                     onChange={(e) => setGhiChuLo(e.target.value)}
                   />

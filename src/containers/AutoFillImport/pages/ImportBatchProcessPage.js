@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import dayjs from "dayjs";
+import Swal from "sweetalert2";
 import { Alert, Button, Checkbox, Input, Modal, Pagination, Select, Spin, Tag, Tooltip } from "antd";
-import { FileDown, Search, Send, ShieldCheck } from "lucide-react";
+import { CheckCircle2, FileDown, RotateCcw, Search, Send, ShieldCheck } from "lucide-react";
 import callAPI from "../../../utils/api";
 import { getApiBaseUrl, isDisplayableImage, resolveFileUrl } from "../../../utils/fileUrlHelper";
 import { isAdminRole } from "../../../features/accountRoles";
@@ -38,6 +39,7 @@ import {
   isBatchLockedStatus,
   renderStatusTag,
 } from "../autoFillConstants";
+import { fetchAutoFillSettings } from "../autoFillSettingsService";
 import { ImportPageHeader, TraineeImportGuard } from "../components/ImportBatchStepper";
 import DeleteBatchButton from "../components/DeleteBatchButton";
 import CustomerApprovalHub from "../components/CustomerApprovalHub";
@@ -48,10 +50,10 @@ import {
 } from "../customerGroupingHelper";
 
 const STAGE_META = {
-  match: { stepNum: 3, title: "Đối chiếu dữ liệu hồ sơ" },
-  review: { stepNum: 4, title: "Kiểm tra & Hiệu chỉnh dữ liệu" },
-  approve: { stepNum: 6, title: "Phê duyệt cập nhật" },
-  result: { stepNum: 7, title: "Kết quả cập nhật dữ liệu" },
+  match: { stepNum: 3, stepKey: "match", title: "Đối chiếu dữ liệu hồ sơ" },
+  review: { stepNum: 4, stepKey: "review", title: "Kiểm tra & Hiệu chỉnh dữ liệu" },
+  approve: { stepNum: 6, stepKey: "approve", title: "Phê duyệt cập nhật" },
+  result: { stepNum: 7, stepKey: "result", title: "Kết quả cập nhật dữ liệu" },
 };
 
 const getAuthHeaders = () => {
@@ -130,10 +132,13 @@ function BrandThumbnail({ src, alt }) {
 function ImportBatchProcessPage() {
   const { batchId, stage } = useParams();
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const activeStage = STAGE_META[stage] ? stage : "match";
   const stageMeta = STAGE_META[activeStage];
 
   const auth = useSelector((state) => state.auth || {});
+  const autoFillSettings = useSelector((state) => state.ui?.autoFillSettings || {});
+  const requireApproval = Boolean(autoFillSettings.requireApproval);
   const isApprover =
     isAdminRole(auth.role) || String(auth.role || "").trim().toLowerCase() === "manager";
 
@@ -213,10 +218,23 @@ function ImportBatchProcessPage() {
     setLoading(true);
     setNotFoundMsg("");
     try {
-      const detail = await callAPI({
-        method: "get",
-        endpoint: `/autofill/batches/${batchId}`,
-      });
+      const fetchOnce = () =>
+        axios.get(`${getApiBaseUrl()}/autofill/batches/${batchId}`, {
+          timeout: 60000,
+          headers: getAuthHeaders(),
+        });
+      let response;
+      try {
+        response = await fetchOnce();
+      } catch (firstErr) {
+        if (!firstErr?.response) {
+          await new Promise((resolve) => setTimeout(resolve, 700));
+          response = await fetchOnce();
+        } else {
+          throw firstErr;
+        }
+      }
+      const detail = response?.data;
       setBatch(detail);
       const inferred =
         detail?.loaiImportCode || SOURCE_TO_IMPORT_CODE[detail?.nguonDuLieu] || "IMP-01";
@@ -261,9 +279,26 @@ function ImportBatchProcessPage() {
     loadBatchDetail();
   }, [loadBatchDetail]);
 
+  useEffect(() => {
+    if (!autoFillSettings.loaded) {
+      fetchAutoFillSettings(dispatch);
+    }
+  }, [dispatch, autoFillSettings.loaded]);
+
   const items = useMemo(() => batch?.items || [], [batch]);
   const locked = isBatchLockedStatus(batch);
   const alreadyApplied = batch && APPLIED_BATCH_STATUSES.includes(batch.trangThaiBatch);
+
+  useEffect(() => {
+    if (activeStage === "approve" && autoFillSettings.loaded && !requireApproval && batch?.id) {
+      navigate(
+        alreadyApplied
+          ? `/vn/import/batch/${batch.id}/result`
+          : `/vn/import/batch/${batch.id}/review`,
+        { replace: true }
+      );
+    }
+  }, [activeStage, autoFillSettings.loaded, requireApproval, batch?.id, alreadyApplied, navigate]);
 
   const { categoryCounts, customerCounts, applicantGroupMap, editableSiblingCountMap } = useMemo(() => {
     const catCounts = { all: items.length, new: 0, diff: 0, unchanged: 0, review: 0, imageError: 0 };
@@ -749,7 +784,130 @@ function ImportBatchProcessPage() {
       }
       navigate(isApprover ? `/vn/import/batch/${batch.id}/approve` : "/vn/import/queue/pending");
     } catch (err) {
-      showError("Không gửi duyệt được", formatFriendlyImportError(err));
+      if (err?.response?.data?.code === "APPROVAL_DISABLED") {
+        await fetchAutoFillSettings(dispatch);
+        showInfo("Chế độ phê duyệt đang tạm tắt", formatFriendlyImportError(err));
+      } else {
+        showError("Không gửi duyệt được", formatFriendlyImportError(err));
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReviseBatch = async () => {
+    if (!batch) return;
+    setLoading(true);
+    try {
+      await axios.post(
+        `${getApiBaseUrl()}/autofill/batches/${batch.id}/revise`,
+        {},
+        { timeout: 60000, headers: getAuthHeaders() }
+      );
+      showInfo("Đã mở lại lô để hiệu chỉnh");
+      await loadBatchDetail();
+    } catch (err) {
+      showError("Không mở hiệu chỉnh được", formatFriendlyImportError(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDirectApply = async ({ skipPersist = false } = {}) => {
+    if (!batch) return;
+    const selectedItems = items.filter((it) => {
+      const ed = editedItems[it.id];
+      return (
+        ed?.selectedForApply &&
+        ed?.hanhDongDuKien !== "BO_QUA" &&
+        it.trangThaiDoiSoat !== "DA_AP_DUNG"
+      );
+    });
+    if (selectedItems.length === 0) {
+      showWarning("Chưa chọn dòng nào", "Vui lòng chọn ít nhất 1 dòng hợp lệ.");
+      return;
+    }
+
+    const blockingItems = selectedItems.filter((it) => {
+      const ed = editedItems[it.id] || {};
+      return (
+        it.matchStatus === "ROW_ERROR" ||
+        it.trangThaiDoiSoat === "LOI" ||
+        ed.hanhDongDuKien === "CHUA_XAC_DINH"
+      );
+    });
+    if (blockingItems.length > 0) {
+      showWarning(
+        "Còn dòng dữ liệu lỗi",
+        `Vẫn còn ${blockingItems.length} dòng đang chọn bị lỗi hoặc chưa chọn hướng xử lý.`
+      );
+      return;
+    }
+
+    if (isImp04) {
+      const unresolvedKeys = new Set();
+      let unresolvedItemsCount = 0;
+      selectedItems.forEach((it) => {
+        const ed = editedItems[it.id];
+        if (ed?.hanhDongDuKien !== "TAO_MOI") return;
+        const st = getEffectiveItemCustomerState(it, ed);
+        if (st === "fuzzy_or_conflict" || st === "pending_new") {
+          unresolvedItemsCount += 1;
+          const appKey = normalizeApplicantGroupKey(getApplicantDisplayName(it)) || String(it.id);
+          unresolvedKeys.add(appKey);
+        }
+      });
+      if (unresolvedItemsCount > 0) {
+        setReviewTab("customers");
+        showWarning(
+          "Còn chủ đơn chưa duyệt khách hàng",
+          `Còn ${unresolvedKeys.size} chủ đơn (${unresolvedItemsCount} đơn) đang chọn tạo mới nhưng chưa xác nhận khách hàng. Vui lòng xử lý tại tab "Duyệt Khách hàng" hoặc bấm bỏ qua để nhập sau.`
+        );
+        return;
+      }
+    }
+
+    const confirmRes = await Swal.fire({
+      icon: "question",
+      title: "Xác nhận nhập liệu vào hệ thống?",
+      text: `Hệ thống sẽ cập nhật ${selectedItems.length} dòng đang chọn.`,
+      showCancelButton: true,
+      confirmButtonText: "Nhập liệu ngay",
+      cancelButtonText: "Hủy",
+      confirmButtonColor: "#009999",
+    });
+    if (!confirmRes.isConfirmed) return;
+
+    setLoading(true);
+    try {
+      const headers = getAuthHeaders();
+      if (!skipPersist) {
+        await persistDirtyItems();
+      }
+      const response = await axios.post(
+        `${getApiBaseUrl()}/autofill/batches/${batch.id}/apply`,
+        { itemIds: selectedItems.map((it) => it.id) },
+        { timeout: 300000, headers }
+      );
+      const resData = response?.data || {};
+      setApplySummary(resData);
+      showSuccess("Đã nhập liệu vào hệ thống", resData?.message || "");
+      await loadBatchDetail();
+      navigate(`/vn/import/batch/${batch.id}/result`);
+    } catch (err) {
+      const status = err?.response?.status;
+      const code = err?.response?.data?.code;
+      const msg = formatFriendlyImportError(err);
+      if (code === "APPROVAL_REQUIRED_CHANGED") {
+        await fetchAutoFillSettings(dispatch);
+        showWarning("Đã bật lại chế độ phê duyệt", msg);
+      } else if (status === 409) {
+        showError("Phát hiện xung đột dữ liệu", msg);
+      } else if (status === 403) {
+        showError("Không đủ quyền thực hiện", msg);
+      } else {
+        showError("Nhập liệu thất bại", msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -1199,6 +1357,7 @@ function ImportBatchProcessPage() {
           title={stageMeta.title}
           batch={batch}
           activeStep={stageMeta.stepNum}
+          activeStepKey={stageMeta.stepKey}
           rightExtra={
             <DeleteBatchButton batch={batch} onDeleted={() => navigate("/vn/import/overview")} />
           }
@@ -1208,7 +1367,14 @@ function ImportBatchProcessPage() {
           {notFoundMsg ? (
             <div className="bg-white rounded-xl border p-6 space-y-3">
               <Alert type="error" showIcon message={notFoundMsg} />
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="primary"
+                  style={{ backgroundColor: "#009999" }}
+                  onClick={loadBatchDetail}
+                >
+                  Thử lại
+                </Button>
                 <Button onClick={() => navigate("/vn/import/overview")}>Về Tổng quan</Button>
                 <DeleteBatchButton
                   size="middle"
@@ -1363,6 +1529,49 @@ function ImportBatchProcessPage() {
 
               {activeStage === "review" && (
                 <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+                  {!requireApproval && batch.trangThaiBatch === "CHO_PHE_DUYET" && (
+                    <Alert
+                      type="info"
+                      showIcon
+                      message="Lô này đang khóa từ đợt trình duyệt trước."
+                      action={
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            size="small"
+                            icon={<RotateCcw size={13} />}
+                            onClick={handleReviseBatch}
+                          >
+                            Mở khóa hiệu chỉnh
+                          </Button>
+                          <Button
+                            size="small"
+                            type="primary"
+                            style={{ backgroundColor: "#009999" }}
+                            icon={<CheckCircle2 size={13} />}
+                            onClick={() => handleDirectApply({ skipPersist: true })}
+                          >
+                            Nhập liệu ngay
+                          </Button>
+                        </div>
+                      }
+                    />
+                  )}
+                  {!requireApproval && batch.trangThaiBatch === "BI_TU_CHOI" && (
+                    <Alert
+                      type="error"
+                      showIcon
+                      message={`Lý do từ chối trước đó: ${batch.lyDoTuChoi || "Chưa ghi rõ"}`}
+                      action={
+                        <Button
+                          size="small"
+                          icon={<RotateCcw size={13} />}
+                          onClick={handleReviseBatch}
+                        >
+                          Mở lại hiệu chỉnh
+                        </Button>
+                      }
+                    />
+                  )}
                   {isImp04 && (
                     <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-100">
                       <Button
@@ -1659,15 +1868,27 @@ function ImportBatchProcessPage() {
                       <Button disabled={locked} onClick={handleSaveDraft}>
                         Lưu nháp
                       </Button>
-                      <Button
-                        type="primary"
-                        icon={<Send size={14} />}
-                        style={{ backgroundColor: "#009999" }}
-                        disabled={locked}
-                        onClick={handleSubmitForApproval}
-                      >
-                        Trình phê duyệt
-                      </Button>
+                      {requireApproval ? (
+                        <Button
+                          type="primary"
+                          icon={<Send size={14} />}
+                          style={{ backgroundColor: "#009999" }}
+                          disabled={locked}
+                          onClick={handleSubmitForApproval}
+                        >
+                          Trình phê duyệt
+                        </Button>
+                      ) : (
+                        <Button
+                          type="primary"
+                          icon={<CheckCircle2 size={14} />}
+                          style={{ backgroundColor: "#009999" }}
+                          disabled={locked || batch.trangThaiBatch === "BI_TU_CHOI"}
+                          onClick={() => handleDirectApply({ skipPersist: false })}
+                        >
+                          Nhập liệu vào hệ thống
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </div>

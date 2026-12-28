@@ -10,6 +10,14 @@ const initialState = {
     settings: null,
     timesheet: null, // submenu của TIMESHEET (MYTIME có thể mở ROUTINES)
   },
+  autoFillSettings: {
+    requireApproval: false,
+    loaded: false,
+    supported: true,
+    pendingApprovalCount: 0,
+    updatedAt: null,
+    updatedBy: null,
+  },
 };
 
 const uiSlice = createSlice({
@@ -27,8 +35,14 @@ const uiSlice = createSlice({
     resetMenuOpen: (state) => {
       state.openMenu = { ...initialState.openMenu };
     },
+    setAutoFillSettings: (state, { payload }) => {
+      state.autoFillSettings = {
+        ...state.autoFillSettings,
+        ...(payload || {}),
+      };
+    },
   },
 });
 
-export const { setOpenAtLevel, openPath, resetMenuOpen } = uiSlice.actions;
+export const { setOpenAtLevel, openPath, resetMenuOpen, setAutoFillSettings } = uiSlice.actions;
 export default uiSlice.reducer;
