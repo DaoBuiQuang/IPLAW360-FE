@@ -43,6 +43,13 @@ import { fetchAutoFillSettings } from "../autoFillSettingsService";
 import { ImportPageHeader, TraineeImportGuard } from "../components/ImportBatchStepper";
 import DeleteBatchButton from "../components/DeleteBatchButton";
 import CustomerApprovalHub from "../components/CustomerApprovalHub";
+import NiceClassMultiSelect from "../components/NiceClassMultiSelect";
+import {
+  extractItemNiceClassState,
+  formatGoodsSummarySingleLine,
+  formatNiceClassHorizontal,
+  syncSpdvDetailsWithClasses,
+} from "../niceClassHelper";
 import {
   buildApplicantApprovalGroups,
   exportCustomerReviewWorkbook,
@@ -115,6 +122,80 @@ const getCustomerFilterBucket = (it) => {
   return "other";
 };
 
+const resolveSmartActionPatch = (
+  it,
+  curEd = {},
+  patch = {},
+  { isPrimaryDateField = false, primaryDateKey = "" } = {}
+) => {
+  // Giữ nguyên nếu người dùng chọn hướng xử lý tường minh trên dropdown
+  if (patch.hanhDongDuKien !== undefined) return patch;
+
+  const curAction = curEd.hanhDongDuKien;
+  const isSkippedOrUnset =
+    !curAction || curAction === "BO_QUA" || curAction === "CHUA_XAC_DINH";
+  const hasMatchedDon = Boolean(it?.maDonDangKyMatched);
+
+  // Trường hợp A: tick chọn checkbox trên dòng đang Bỏ qua / Chưa xác định
+  if (patch.selectedForApply === true && isSkippedOrUnset) {
+    return {
+      ...patch,
+      hanhDongDuKien: hasMatchedDon ? "CAP_NHAT_BO_SUNG" : "TAO_MOI",
+    };
+  }
+
+  // Trường hợp B: chủ động sửa ngày nộp đơn hoặc nhóm SP/DV
+  const isEditingPrimary = patch.proposedPrimaryVal !== undefined;
+  const isEditingSpdv = patch.maSPDVList !== undefined || patch.spdvEdited === true;
+  if (!isEditingPrimary && !isEditingSpdv) return patch;
+
+  const snapshot = it?.currentDbSnapshotJson || {};
+  let needsOverride = false;
+
+  if (hasMatchedDon) {
+    if (isEditingPrimary && isPrimaryDateField && primaryDateKey) {
+      const dbRaw = snapshot[primaryDateKey];
+      if (dbRaw) {
+        const dbParsed = normalizeDateValue(dbRaw);
+        const incTrimmed = String(patch.proposedPrimaryVal ?? "").trim();
+        const incParsed = incTrimmed ? normalizeDateValue(incTrimmed) : { ok: false, value: null };
+        if (dbParsed.ok && dbParsed.value && incParsed.ok && incParsed.value && dbParsed.value !== incParsed.value) {
+          needsOverride = true;
+        }
+      }
+    }
+    if (isEditingSpdv && Array.isArray(patch.maSPDVList)) {
+      const dbCodes = extractItemNiceClassState(snapshot).validCodes;
+      const nextSet = new Set(patch.maSPDVList.map((c) => String(c)));
+      if (dbCodes.some((c) => !nextSet.has(String(c)))) {
+        needsOverride = true;
+      }
+    }
+  }
+
+  if (isSkippedOrUnset) {
+    return {
+      ...patch,
+      selectedForApply: true,
+      hanhDongDuKien: !hasMatchedDon
+        ? "TAO_MOI"
+        : needsOverride
+          ? "GHI_DE_CO_CHON_LOC"
+          : "CAP_NHAT_BO_SUNG",
+    };
+  }
+
+  if (hasMatchedDon && curAction === "CAP_NHAT_BO_SUNG" && needsOverride) {
+    return {
+      ...patch,
+      selectedForApply: true,
+      hanhDongDuKien: "GHI_DE_CO_CHON_LOC",
+    };
+  }
+
+  return patch;
+};
+
 function BrandThumbnail({ src, alt }) {
   const [broken, setBroken] = useState(false);
   if (!src || broken) return null;
@@ -158,8 +239,21 @@ function ImportBatchProcessPage() {
   const [pageSize, setPageSize] = useState(20);
   const [reviewTab, setReviewTab] = useState("items");
   const [hubBusy, setHubBusy] = useState(false);
+  const [autoSaveState, setAutoSaveState] = useState("idle"); // idle | saving | saved | error
   const customerSearchTimerRef = useRef(null);
   const initialTabBatchRef = useRef(null);
+  const autoSaveTimerRef = useRef(null);
+  const saveInFlightRef = useRef(null);
+  const editedItemsRef = useRef(editedItems);
+  const itemsRef = useRef([]);
+  editedItemsRef.current = editedItems;
+
+  const clearAutoSaveTimer = useCallback(() => {
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+  }, []);
 
   const resolvedTypeCode =
     batch?.loaiImportCode || SOURCE_TO_IMPORT_CODE[batch?.nguonDuLieu] || "IMP-01";
@@ -249,6 +343,7 @@ function ImportBatchProcessPage() {
           dateKeyIsDate && payload[dateKey]
             ? formatDateVi(payload[dateKey])
             : rawPrimary;
+        const spdvState = extractItemNiceClassState(payload);
         map[it.id] = {
           selectedForApply:
             it.selectedForApply !== undefined
@@ -263,13 +358,21 @@ function ImportBatchProcessPage() {
           createNewCustomerIfMissing: payload.createNewCustomerIfMissing !== false,
           autoCreateGUQIfMissing: payload.autoCreateGUQIfMissing !== false,
           ignoreRefPrefixForCustomer: Boolean(payload.ignoreRefPrefixForCustomer),
+          maSPDVList: spdvState.validCodes,
+          spdvInvalidTokens: spdvState.invalidTokens,
+          spdvDirtyLegacyTokens: spdvState.dirtyLegacyTokens,
+          spdvEdited: false,
           dirty: false,
         };
       });
       setEditedItems(map);
+      editedItemsRef.current = map;
+      setAutoSaveState("idle");
+      return detail;
     } catch (err) {
       setBatch(null);
       setNotFoundMsg(formatFriendlyImportError(err, "Không tìm thấy lô nhập liệu này."));
+      return null;
     } finally {
       setLoading(false);
     }
@@ -286,8 +389,13 @@ function ImportBatchProcessPage() {
   }, [dispatch, autoFillSettings.loaded]);
 
   const items = useMemo(() => batch?.items || [], [batch]);
+  itemsRef.current = items;
   const locked = isBatchLockedStatus(batch);
   const alreadyApplied = batch && APPLIED_BATCH_STATUSES.includes(batch.trangThaiBatch);
+  const dirtyCount = useMemo(
+    () => Object.values(editedItems).filter((ed) => ed?.dirty).length,
+    [editedItems]
+  );
 
   useEffect(() => {
     if (activeStage === "approve" && autoFillSettings.loaded && !requireApproval && batch?.id) {
@@ -398,10 +506,51 @@ function ImportBatchProcessPage() {
   }, [filteredItems, currentPage, pageSize]);
 
   const updateEditedField = (itemId, patch) => {
-    setEditedItems((prev) => ({
-      ...prev,
-      [itemId]: { ...(prev[itemId] || {}), ...patch, dirty: true },
-    }));
+    setAutoSaveState((prev) => (prev === "saved" || prev === "error" ? "idle" : prev));
+    const matchedItem = itemsRef.current.find((x) => String(x.id) === String(itemId));
+    setEditedItems((prev) => {
+      const curEd = prev[itemId] || {};
+      const resolvedPatch = resolveSmartActionPatch(matchedItem, curEd, patch, {
+        isPrimaryDateField,
+        primaryDateKey: typeMeta.primaryDateKey,
+      });
+      return {
+        ...prev,
+        [itemId]: { ...curEd, ...resolvedPatch, dirty: true },
+      };
+    });
+  };
+
+  const handleBulkChangeActionForSelected = (targetAction) => {
+    if (locked || !targetAction) return;
+    setAutoSaveState((prev) => (prev === "saved" || prev === "error" ? "idle" : prev));
+    setEditedItems((prev) => {
+      const next = { ...prev };
+      let changedCount = 0;
+      itemsRef.current.forEach((it) => {
+        if (it.trangThaiDoiSoat === "DA_AP_DUNG") return;
+        const cur = next[it.id] || {};
+        if (!cur.selectedForApply) return;
+        if (targetAction === "BO_QUA") {
+          next[it.id] = { ...cur, hanhDongDuKien: "BO_QUA", selectedForApply: false, dirty: true };
+          changedCount += 1;
+        } else if (targetAction === "TAO_MOI") {
+          if (!it.maDonDangKyMatched) {
+            next[it.id] = { ...cur, hanhDongDuKien: "TAO_MOI", selectedForApply: true, dirty: true };
+            changedCount += 1;
+          }
+        } else if (it.maDonDangKyMatched) {
+          next[it.id] = { ...cur, hanhDongDuKien: targetAction, selectedForApply: true, dirty: true };
+          changedCount += 1;
+        }
+      });
+      if (changedCount > 0) {
+        showInfo(`Đã đổi hướng xử lý cho ${changedCount} dòng đang chọn.`);
+      } else {
+        showInfo("Không có dòng đang chọn nào phù hợp với hướng xử lý này.");
+      }
+      return next;
+    });
   };
 
   const handleApplyCustomerToSameApplicant = (sourceItem) => {
@@ -504,53 +653,64 @@ function ImportBatchProcessPage() {
     });
   };
 
-  const sendReviewEntries = async (reviewEntries) => {
-    if (!batch || !Array.isArray(reviewEntries) || reviewEntries.length === 0) return;
-    const headers = getAuthHeaders();
-    try {
-      await axios.put(
-        `${getApiBaseUrl()}/autofill/batches/${batch.id}/items/bulk-review`,
-        { items: reviewEntries },
-        { timeout: 120000, headers }
-      );
-    } catch (bulkErr) {
-      if (bulkErr?.response?.status !== 404) {
-        throw bulkErr;
+  const currentBatchId = batch?.id ?? null;
+
+  const sendReviewEntries = useCallback(
+    async (reviewEntries) => {
+      if (!currentBatchId || !Array.isArray(reviewEntries) || reviewEntries.length === 0) {
+        return { items: [], batch: null };
       }
-      // Fallback nếu BE chưa hỗ trợ bulk-review: gửi song song theo nhóm 5 request
-      const chunkSize = 5;
-      for (let i = 0; i < reviewEntries.length; i += chunkSize) {
-        const chunk = reviewEntries.slice(i, i + chunkSize);
-        await Promise.all(
-          chunk.map(({ id, ...body }) =>
-            axios.put(`${getApiBaseUrl()}/autofill/items/${id}/review`, body, {
-              timeout: 60000,
-              headers,
-            })
-          )
+      const headers = getAuthHeaders();
+      try {
+        const res = await axios.put(
+          `${getApiBaseUrl()}/autofill/batches/${currentBatchId}/items/bulk-review`,
+          { items: reviewEntries },
+          { timeout: 120000, headers }
         );
+        return {
+          items: Array.isArray(res?.data?.items) ? res.data.items : [],
+          batch: res?.data?.batch || null,
+        };
+      } catch (bulkErr) {
+        if (bulkErr?.response?.status !== 404) {
+          throw bulkErr;
+        }
+        // Fallback nếu BE chưa hỗ trợ bulk-review: gửi song song theo nhóm 5 request
+        const collectedItems = [];
+        const chunkSize = 5;
+        for (let i = 0; i < reviewEntries.length; i += chunkSize) {
+          const chunk = reviewEntries.slice(i, i + chunkSize);
+          const responses = await Promise.all(
+            chunk.map(({ id, ...body }) =>
+              axios.put(`${getApiBaseUrl()}/autofill/items/${id}/review`, body, {
+                timeout: 60000,
+                headers,
+              })
+            )
+          );
+          responses.forEach((r) => {
+            if (r?.data?.data) collectedItems.push(r.data.data);
+          });
+        }
+        return { items: collectedItems, batch: null };
       }
-    }
-  };
+    },
+    [currentBatchId]
+  );
 
-  const persistDirtyItems = async () => {
-    if (!batch) return;
-    const dirtyIds = Object.keys(editedItems).filter((id) => editedItems[id]?.dirty);
-    if (dirtyIds.length === 0) return;
-
-    const reviewEntries = [];
-    for (const id of dirtyIds) {
-      const it = items.find((x) => String(x.id) === String(id));
-      if (!it || it.trangThaiDoiSoat === "DA_AP_DUNG") continue;
-      const ed = editedItems[id];
+  const buildMergedPayloadForItem = useCallback(
+    (it, ed, { skipInvalid = false } = {}) => {
       const payload = { ...(it.normalizedPayloadJson || {}) };
 
-      if (ed.proposedPrimaryVal !== undefined && typeMeta.primaryDateKey) {
+      if (ed?.proposedPrimaryVal !== undefined && typeMeta.primaryDateKey) {
         if (isPrimaryDateField) {
           const trimmed = String(ed.proposedPrimaryVal ?? "").trim();
           if (trimmed) {
             const parsed = normalizeDateValue(trimmed);
             if (!parsed.ok || !parsed.value) {
+              if (skipInvalid) {
+                return { skip: true, payload };
+              }
               throw new Error(
                 `Dòng ${it.dongSo}: "${typeMeta.primaryDateLabel}" không hợp lệ (nhập dạng DD/MM/YYYY).`
               );
@@ -564,7 +724,13 @@ function ImportBatchProcessPage() {
         }
       }
 
-      if (isImp04) {
+      if (isImp04 && ed) {
+        const hasInvalidSpdv =
+          (Array.isArray(ed.spdvInvalidTokens) && ed.spdvInvalidTokens.length > 0) ||
+          (Array.isArray(ed.spdvDirtyLegacyTokens) && ed.spdvDirtyLegacyTokens.length > 0);
+        if (skipInvalid && hasInvalidSpdv) {
+          return { skip: true, payload };
+        }
         payload.idKhachHang = ed.idKhachHang || null;
         payload.approveCreateNewCustomer = ed.idKhachHang
           ? false
@@ -574,49 +740,232 @@ function ImportBatchProcessPage() {
           : Boolean(ed.approveCreateNewCustomer || ed.createNewCustomerIfMissing);
         payload.autoCreateGUQIfMissing = Boolean(ed.autoCreateGUQIfMissing);
         payload.ignoreRefPrefixForCustomer = Boolean(ed.ignoreRefPrefixForCustomer);
+        if (ed.spdvEdited) {
+          const nextClasses = Array.isArray(ed.maSPDVList) ? ed.maSPDVList : [];
+          payload.maSPDVList = nextClasses;
+          payload.dsNhomSPDV = nextClasses.join(", ");
+          payload.spdvDetails = syncSpdvDetailsWithClasses(
+            payload.spdvDetails,
+            nextClasses,
+            payload.chiTietNhomSPDV || payload.danhMucChiTietSPDV
+          );
+          delete payload.invalidSPDVTokens;
+        }
       }
 
-      let nextStatus = it.trangThaiDoiSoat;
-      if (ed.hanhDongDuKien === "BO_QUA" || !ed.selectedForApply) {
-        nextStatus = "TU_CHOI";
-      } else if (nextStatus === "TU_CHOI" || nextStatus === "CAN_TRA_SOAT") {
-        nextStatus = "DA_DUYET";
+      return { skip: false, payload };
+    },
+    [isImp04, isPrimaryDateField, typeMeta.primaryDateKey, typeMeta.primaryDateLabel]
+  );
+
+  const persistDirtyItems = useCallback(
+    async ({ silent = false, skipInvalid = false } = {}) => {
+      if (!currentBatchId || locked) return { savedCount: 0, skippedCount: 0 };
+
+      if (saveInFlightRef.current) {
+        try {
+          await saveInFlightRef.current;
+        } catch {
+          // Lượt trước lỗi (VD auto-save), lượt này sẽ thử lại với dữ liệu hiện tại
+        }
       }
 
-      reviewEntries.push({
-        id: it.id,
-        normalizedPayloadJson: payload,
-        hanhDongDuKien: ed.selectedForApply ? ed.hanhDongDuKien : "BO_QUA",
-        trangThaiDoiSoat: nextStatus,
-        selectedForApply: Boolean(ed.selectedForApply),
-        lyDoHieuChinh: ed.lyDoHieuChinh,
-        luuYTraSoat: ed.luuYTraSoat,
-      });
+      const currentEdited = editedItemsRef.current || {};
+      const currentItems = itemsRef.current || [];
+      const dirtyIds = Object.keys(currentEdited).filter((id) => currentEdited[id]?.dirty);
+      if (dirtyIds.length === 0) return { savedCount: 0, skippedCount: 0 };
+
+      const reviewEntries = [];
+      const persistedSnapshots = new Map();
+      let skippedCount = 0;
+
+      for (const id of dirtyIds) {
+        const it = currentItems.find((x) => String(x.id) === String(id));
+        if (!it || it.trangThaiDoiSoat === "DA_AP_DUNG") continue;
+        const ed = currentEdited[id];
+        const merged = buildMergedPayloadForItem(it, ed, { skipInvalid });
+        if (merged.skip) {
+          skippedCount += 1;
+          continue;
+        }
+
+        let nextStatus = it.trangThaiDoiSoat;
+        if (ed.hanhDongDuKien === "BO_QUA" || !ed.selectedForApply) {
+          nextStatus = "TU_CHOI";
+        } else if (nextStatus === "TU_CHOI" || nextStatus === "CAN_TRA_SOAT") {
+          nextStatus = "DA_DUYET";
+        }
+
+        const effectiveReason =
+          String(ed.lyDoHieuChinh || "").trim() ||
+          (ed.spdvEdited ? "Hiệu chỉnh nhóm SP/DV" : ed.lyDoHieuChinh);
+
+        const entry = {
+          id: it.id,
+          normalizedPayloadJson: merged.payload,
+          hanhDongDuKien: ed.selectedForApply ? ed.hanhDongDuKien : "BO_QUA",
+          trangThaiDoiSoat: nextStatus,
+          selectedForApply: Boolean(ed.selectedForApply),
+          lyDoHieuChinh: effectiveReason,
+          luuYTraSoat: ed.luuYTraSoat,
+        };
+        reviewEntries.push(entry);
+        persistedSnapshots.set(String(it.id), { edSnapshot: ed, entry });
+      }
+
+      if (reviewEntries.length === 0) {
+        return { savedCount: 0, skippedCount };
+      }
+
+      const task = (async () => {
+        const serverResult = await sendReviewEntries(reviewEntries);
+        const serverItemById = new Map(
+          (Array.isArray(serverResult?.items) ? serverResult.items : []).map((row) => [
+            String(row.id),
+            row,
+          ])
+        );
+
+        // Đồng bộ kết quả đối chiếu mới từ BE (không reload toàn trang) và giữ dirty=true nếu user sửa tiếp lúc request đang bay
+        setEditedItems((prev) => {
+          const next = { ...prev };
+          persistedSnapshots.forEach(({ edSnapshot }, idKey) => {
+            if (prev[idKey] === edSnapshot) {
+              const serverRow = serverItemById.get(idKey);
+              next[idKey] = {
+                ...prev[idKey],
+                dirty: false,
+                spdvEdited: false,
+                ...(serverRow
+                  ? {
+                      luuYTraSoat: serverRow.luuYTraSoat || "",
+                      hanhDongDuKien: serverRow.hanhDongDuKien ?? prev[idKey].hanhDongDuKien,
+                      selectedForApply:
+                        serverRow.selectedForApply !== undefined
+                          ? Boolean(serverRow.selectedForApply)
+                          : prev[idKey].selectedForApply,
+                    }
+                  : {}),
+              };
+            }
+          });
+          editedItemsRef.current = next;
+          return next;
+        });
+
+        setBatch((prevBatch) => {
+          if (!prevBatch || !Array.isArray(prevBatch.items)) return prevBatch;
+          const nextItems = prevBatch.items.map((it) => {
+            const idKey = String(it.id);
+            const snap = persistedSnapshots.get(idKey);
+            if (!snap) return it;
+            const serverRow = serverItemById.get(idKey);
+            if (serverRow) {
+              return { ...it, ...serverRow };
+            }
+            const { entry } = snap;
+            return {
+              ...it,
+              normalizedPayloadJson: entry.normalizedPayloadJson,
+              hanhDongDuKien: entry.hanhDongDuKien,
+              trangThaiDoiSoat: entry.trangThaiDoiSoat,
+              selectedForApply: entry.selectedForApply,
+              lyDoHieuChinh: entry.lyDoHieuChinh,
+              luuYTraSoat: entry.luuYTraSoat,
+            };
+          });
+          itemsRef.current = nextItems;
+          return {
+            ...prevBatch,
+            ...(serverResult?.batch || {}),
+            items: nextItems,
+          };
+        });
+      })();
+
+      saveInFlightRef.current = task;
+      try {
+        await task;
+        const stillDirty = Object.values(editedItemsRef.current || {}).some((ed) => ed?.dirty);
+        setAutoSaveState(stillDirty ? "idle" : "saved");
+        return { savedCount: reviewEntries.length, skippedCount };
+      } catch (err) {
+        setAutoSaveState("error");
+        if (!silent) throw err;
+        return { savedCount: 0, skippedCount, error: err };
+      } finally {
+        if (saveInFlightRef.current === task) {
+          saveInFlightRef.current = null;
+        }
+      }
+    },
+    [currentBatchId, locked, buildMergedPayloadForItem, sendReviewEntries]
+  );
+
+  // Tầng 2: Tự động lưu ngầm sau 1.5s ngừng thao tác ở Bước 4
+  useEffect(() => {
+    clearAutoSaveTimer();
+    if (
+      activeStage !== "review" ||
+      locked ||
+      loading ||
+      hubBusy ||
+      !batch?.id ||
+      dirtyCount === 0
+    ) {
+      return undefined;
     }
 
-    await sendReviewEntries(reviewEntries);
-  };
+    autoSaveTimerRef.current = setTimeout(async () => {
+      autoSaveTimerRef.current = null;
+      setAutoSaveState("saving");
+      const res = await persistDirtyItems({ silent: true, skipInvalid: true });
+      if (res && res.savedCount === 0 && !res.error) {
+        setAutoSaveState("idle");
+      }
+    }, 1500);
+
+    return () => clearAutoSaveTimer();
+  }, [editedItems, dirtyCount, activeStage, locked, loading, hubBusy, batch?.id, persistDirtyItems, clearAutoSaveTimer]);
+
+  // Cảnh báo nếu người dùng đóng/tải lại tab khi vẫn còn thay đổi chưa kịp lưu
+  useEffect(() => {
+    if (dirtyCount === 0 || locked) return undefined;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [dirtyCount, locked]);
 
   const handleSelectCustomerForGroup = async (group, customerId) => {
     if (!batch || locked || !group || !customerId) return;
-    const entries = group.items
-      .filter((it) => it.trangThaiDoiSoat !== "DA_AP_DUNG")
-      .map((it) => ({
-        id: it.id,
-        normalizedPayloadJson: {
-          ...(it.normalizedPayloadJson || {}),
-          idKhachHang: customerId,
-          approveCreateNewCustomer: false,
-          createNewCustomerIfMissing: false,
-        },
-        hanhDongDuKien: "TAO_MOI",
-        trangThaiDoiSoat: "DA_DUYET",
-        selectedForApply: true,
-      }));
-    if (entries.length === 0) return;
-
     setHubBusy(true);
     try {
+      clearAutoSaveTimer();
+      await persistDirtyItems({ silent: false, skipInvalid: true });
+      const entries = group.items
+        .filter((it) => it.trangThaiDoiSoat !== "DA_AP_DUNG")
+        .map((it) => {
+          const freshIt = itemsRef.current.find((x) => x.id === it.id) || it;
+          const ed = editedItemsRef.current[it.id];
+          const merged = buildMergedPayloadForItem(freshIt, ed, { skipInvalid: true });
+          return {
+            id: it.id,
+            normalizedPayloadJson: {
+              ...merged.payload,
+              idKhachHang: customerId,
+              approveCreateNewCustomer: false,
+              createNewCustomerIfMissing: false,
+            },
+            hanhDongDuKien: "TAO_MOI",
+            trangThaiDoiSoat: "DA_DUYET",
+            selectedForApply: true,
+          };
+        });
+      if (entries.length === 0) return;
+
       await sendReviewEntries(entries);
       showSuccess("Đã gán khách hàng", `Áp dụng cho ${entries.length} đơn của "${group.applicantName}".`);
       await loadBatchDetail();
@@ -629,28 +978,33 @@ function ImportBatchProcessPage() {
 
   const handleApproveNewGroups = async (targetGroups = []) => {
     if (!batch || locked || !Array.isArray(targetGroups) || targetGroups.length === 0) return;
-    const entries = [];
-    targetGroups.forEach((group) => {
-      (group.items || []).forEach((it) => {
-        if (it.trangThaiDoiSoat === "DA_AP_DUNG") return;
-        entries.push({
-          id: it.id,
-          normalizedPayloadJson: {
-            ...(it.normalizedPayloadJson || {}),
-            idKhachHang: null,
-            approveCreateNewCustomer: true,
-            createNewCustomerIfMissing: true,
-          },
-          hanhDongDuKien: "TAO_MOI",
-          trangThaiDoiSoat: "DA_DUYET",
-          selectedForApply: true,
-        });
-      });
-    });
-    if (entries.length === 0) return;
-
     setHubBusy(true);
     try {
+      clearAutoSaveTimer();
+      await persistDirtyItems({ silent: false, skipInvalid: true });
+      const entries = [];
+      targetGroups.forEach((group) => {
+        (group.items || []).forEach((it) => {
+          if (it.trangThaiDoiSoat === "DA_AP_DUNG") return;
+          const freshIt = itemsRef.current.find((x) => x.id === it.id) || it;
+          const ed = editedItemsRef.current[it.id];
+          const merged = buildMergedPayloadForItem(freshIt, ed, { skipInvalid: true });
+          entries.push({
+            id: it.id,
+            normalizedPayloadJson: {
+              ...merged.payload,
+              idKhachHang: null,
+              approveCreateNewCustomer: true,
+              createNewCustomerIfMissing: true,
+            },
+            hanhDongDuKien: "TAO_MOI",
+            trangThaiDoiSoat: "DA_DUYET",
+            selectedForApply: true,
+          });
+        });
+      });
+      if (entries.length === 0) return;
+
       await sendReviewEntries(entries);
       showSuccess(
         "Đã duyệt tạo khách hàng mới",
@@ -682,6 +1036,8 @@ function ImportBatchProcessPage() {
 
     setHubBusy(true);
     try {
+      clearAutoSaveTimer();
+      await persistDirtyItems({ silent: false, skipInvalid: true });
       await sendReviewEntries(entries);
       showInfo(`Đã tạm bỏ qua ${targetGroups.length} chủ đơn (${entries.length} đơn) để nhập sau.`);
       await loadBatchDetail();
@@ -701,11 +1057,28 @@ function ImportBatchProcessPage() {
     });
   };
 
-  const handleSaveDraft = async () => {
-    if (!batch) return;
+  const handleBeforeStepChange = async () => {
+    if (locked || !batch || dirtyCount === 0) return true;
+    clearAutoSaveTimer();
     setLoading(true);
     try {
-      await persistDirtyItems();
+      await persistDirtyItems({ silent: false, skipInvalid: false });
+      await loadBatchDetail();
+      return true;
+    } catch (err) {
+      showError("Chưa lưu được thay đổi", formatFriendlyImportError(err));
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSaveDraft = async () => {
+    if (!batch) return;
+    clearAutoSaveTimer();
+    setLoading(true);
+    try {
+      await persistDirtyItems({ silent: false, skipInvalid: false });
       showSuccess("Đã lưu hiệu chỉnh");
       await loadBatchDetail();
     } catch (err) {
@@ -723,6 +1096,24 @@ function ImportBatchProcessPage() {
       return;
     }
     if (isImp04) {
+      const badSpdvItems = items.filter((it) => {
+        const ed = editedItems[it.id];
+        if (!ed?.selectedForApply || ed?.hanhDongDuKien === "BO_QUA" || it.trangThaiDoiSoat === "DA_AP_DUNG") {
+          return false;
+        }
+        return (
+          (Array.isArray(ed.spdvInvalidTokens) && ed.spdvInvalidTokens.length > 0) ||
+          (Array.isArray(ed.spdvDirtyLegacyTokens) && ed.spdvDirtyLegacyTokens.length > 0)
+        );
+      });
+      if (badSpdvItems.length > 0) {
+        setReviewTab("items");
+        showWarning(
+          "Còn dòng sai định dạng nhóm SP/DV",
+          `Còn ${badSpdvItems.length} dòng có mã nhóm hàng hóa/dịch vụ chưa hợp lệ hoặc chưa tách dấu phẩy (VD: dòng ${badSpdvItems.slice(0, 3).map((x) => x.dongSo).join(", ")}). Vui lòng chỉnh lại ở tab "Chi tiết từng đơn".`
+        );
+        return;
+      }
       const unresolvedKeys = new Set();
       let unresolvedItemsCount = 0;
       items.forEach((it) => {
@@ -746,7 +1137,8 @@ function ImportBatchProcessPage() {
     }
     setLoading(true);
     try {
-      await persistDirtyItems();
+      clearAutoSaveTimer();
+      await persistDirtyItems({ silent: false, skipInvalid: false });
       try {
         await axios.post(
           `${getApiBaseUrl()}/autofill/batches/${batch.id}/submit`,
@@ -760,9 +1152,9 @@ function ImportBatchProcessPage() {
         }
       } catch (subErr) {
         if (subErr?.response?.status === 404) {
-          const toApprove = items.filter(
+          const toApprove = itemsRef.current.filter(
             (it) =>
-              editedItems[it.id]?.selectedForApply &&
+              editedItemsRef.current[it.id]?.selectedForApply &&
               !["DA_DUYET", "DA_AP_DUNG"].includes(it.trangThaiDoiSoat)
           );
           const chunkSize = 5;
@@ -782,6 +1174,7 @@ function ImportBatchProcessPage() {
           throw subErr;
         }
       }
+      await loadBatchDetail();
       navigate(isApprover ? `/vn/import/batch/${batch.id}/approve` : "/vn/import/queue/pending");
     } catch (err) {
       if (err?.response?.data?.code === "APPROVAL_DISABLED") {
@@ -830,11 +1223,9 @@ function ImportBatchProcessPage() {
 
     const blockingItems = selectedItems.filter((it) => {
       const ed = editedItems[it.id] || {};
-      return (
-        it.matchStatus === "ROW_ERROR" ||
-        it.trangThaiDoiSoat === "LOI" ||
-        ed.hanhDongDuKien === "CHUA_XAC_DINH"
-      );
+      const hasUneditedRowError =
+        !ed.dirty && (it.matchStatus === "ROW_ERROR" || it.trangThaiDoiSoat === "LOI");
+      return hasUneditedRowError || ed.hanhDongDuKien === "CHUA_XAC_DINH";
     });
     if (blockingItems.length > 0) {
       showWarning(
@@ -843,8 +1234,27 @@ function ImportBatchProcessPage() {
       );
       return;
     }
+    const hadEditedErrorItems = selectedItems.some((it) => {
+      const ed = editedItems[it.id];
+      return Boolean(ed?.dirty) && (it.matchStatus === "ROW_ERROR" || it.trangThaiDoiSoat === "LOI");
+    });
 
     if (isImp04) {
+      const badSpdvItems = selectedItems.filter((it) => {
+        const ed = editedItems[it.id];
+        return (
+          (Array.isArray(ed?.spdvInvalidTokens) && ed.spdvInvalidTokens.length > 0) ||
+          (Array.isArray(ed?.spdvDirtyLegacyTokens) && ed.spdvDirtyLegacyTokens.length > 0)
+        );
+      });
+      if (badSpdvItems.length > 0) {
+        setReviewTab("items");
+        showWarning(
+          "Còn dòng sai định dạng nhóm SP/DV",
+          `Còn ${badSpdvItems.length} dòng có mã nhóm hàng hóa/dịch vụ chưa hợp lệ hoặc chưa tách dấu phẩy (VD: dòng ${badSpdvItems.slice(0, 3).map((x) => x.dongSo).join(", ")}). Vui lòng chỉnh lại ở tab "Chi tiết từng đơn".`
+        );
+        return;
+      }
       const unresolvedKeys = new Set();
       let unresolvedItemsCount = 0;
       selectedItems.forEach((it) => {
@@ -882,7 +1292,25 @@ function ImportBatchProcessPage() {
     try {
       const headers = getAuthHeaders();
       if (!skipPersist) {
-        await persistDirtyItems();
+        clearAutoSaveTimer();
+        await persistDirtyItems({ silent: false, skipInvalid: false });
+      }
+      if (hadEditedErrorItems) {
+        const refreshedDetail = await loadBatchDetail();
+        const refreshedItems = Array.isArray(refreshedDetail?.items) ? refreshedDetail.items : [];
+        const selectedIdSet = new Set(selectedItems.map((it) => it.id));
+        const stillInvalid = refreshedItems.filter(
+          (it) =>
+            selectedIdSet.has(it.id) &&
+            (it.matchStatus === "ROW_ERROR" || it.trangThaiDoiSoat === "LOI")
+        );
+        if (stillInvalid.length > 0) {
+          showWarning(
+            "Vẫn còn dòng lỗi sau khi lưu",
+            `Còn ${stillInvalid.length} dòng vẫn bị lỗi dữ liệu (VD: dòng ${stillInvalid.slice(0, 3).map((x) => x.dongSo).join(", ")}). Vui lòng kiểm tra lại trước khi nhập liệu.`
+          );
+          return;
+        }
       }
       const response = await axios.post(
         `${getApiBaseUrl()}/autofill/batches/${batch.id}/apply`,
@@ -915,14 +1343,38 @@ function ImportBatchProcessPage() {
 
   const handleApproveAndApply = async () => {
     if (!batch || !isApprover) return;
+    if (!locked && isImp04) {
+      const badSpdvItems = itemsRef.current.filter((it) => {
+        const ed = editedItemsRef.current[it.id];
+        if (!ed?.selectedForApply || ed?.hanhDongDuKien === "BO_QUA" || it.trangThaiDoiSoat === "DA_AP_DUNG") {
+          return false;
+        }
+        return (
+          (Array.isArray(ed.spdvInvalidTokens) && ed.spdvInvalidTokens.length > 0) ||
+          (Array.isArray(ed.spdvDirtyLegacyTokens) && ed.spdvDirtyLegacyTokens.length > 0)
+        );
+      });
+      if (badSpdvItems.length > 0) {
+        showWarning(
+          "Còn dòng sai định dạng nhóm SP/DV",
+          `Còn ${badSpdvItems.length} dòng có mã nhóm hàng hóa/dịch vụ chưa hợp lệ hoặc chưa tách dấu phẩy (VD: dòng ${badSpdvItems.slice(0, 3).map((x) => x.dongSo).join(", ")}). Vui lòng quay lại bước Hiệu chỉnh để sửa.`
+        );
+        return;
+      }
+    }
     setLoading(true);
     try {
       const headers = getAuthHeaders();
+      if (!locked) {
+        clearAutoSaveTimer();
+        await persistDirtyItems({ silent: false, skipInvalid: false });
+      }
+
       const eligibleIds = [];
       const needMarkApprovedIds = [];
 
-      for (const it of items) {
-        const ed = editedItems[it.id];
+      for (const it of itemsRef.current) {
+        const ed = editedItemsRef.current[it.id];
         if (!ed?.selectedForApply || ed?.hanhDongDuKien === "BO_QUA" || it.trangThaiDoiSoat === "DA_AP_DUNG") {
           continue;
         }
@@ -1158,6 +1610,68 @@ function ImportBatchProcessPage() {
     );
   };
 
+  const renderGoodsSingleLine = (it, maxWidthClass = "max-w-[260px]") => {
+    const payload = it.normalizedPayloadJson || {};
+    const { singleLine, items: goodsItems } = formatGoodsSummarySingleLine(
+      payload.spdvDetails,
+      payload.chiTietNhomSPDV || payload.danhMucChiTietSPDV || ""
+    );
+    if (!singleLine) return null;
+    return (
+      <Tooltip
+        title={
+          <div className="space-y-1 text-[11px] max-w-[420px] max-h-[260px] overflow-y-auto">
+            {goodsItems.map((g, idx) => (
+              <div key={idx} className="leading-snug">
+                {g.label ? <b>[{g.label}] </b> : null}
+                <span>{g.text}</span>
+              </div>
+            ))}
+          </div>
+        }
+      >
+        <div className={`text-[10px] text-slate-500 truncate cursor-help ${maxWidthClass}`}>
+          <span className="font-medium text-slate-600">DMHH:</span> {singleLine}
+        </div>
+      </Tooltip>
+    );
+  };
+
+  const renderNiceClassAndGoodsInline = (it, maxWidthClass = "max-w-[260px]") => {
+    const payload = it.normalizedPayloadJson || {};
+    const spdvState = extractItemNiceClassState(payload);
+    const classText = formatNiceClassHorizontal(spdvState.validCodes);
+    const hasGoods = Boolean(
+      (Array.isArray(payload.spdvDetails) && payload.spdvDetails.some((d) => d?.danhMucChiTietSPDV)) ||
+      payload.chiTietNhomSPDV ||
+      payload.danhMucChiTietSPDV
+    );
+    if (!classText && !spdvState.needsFix && !hasGoods) return null;
+    return (
+      <div className="space-y-0.5 text-[11px] mt-1">
+        {classText && (
+          <div className="text-slate-700 whitespace-normal break-words leading-snug">
+            <span className="font-medium text-slate-600">
+              Nhóm{spdvState.validCodes.length > 1 ? ` (${spdvState.validCodes.length})` : ""}:
+            </span>{" "}
+            <span className="font-mono font-medium text-[#006666]">{classText}</span>
+          </div>
+        )}
+        {spdvState.dirtyLegacyTokens.length > 0 && (
+          <div className="text-[10px] text-rose-600 whitespace-normal break-words">
+            Chưa tách dấu phẩy: <b>{spdvState.dirtyLegacyTokens.join(", ")}</b>
+          </div>
+        )}
+        {spdvState.invalidTokens.length > 0 && (
+          <div className="text-[10px] text-rose-600 whitespace-normal break-words">
+            Mã nhóm lỗi: <b>{spdvState.invalidTokens.join(", ")}</b>
+          </div>
+        )}
+        {renderGoodsSingleLine(it, maxWidthClass)}
+      </div>
+    );
+  };
+
   const renderProposedSummary = (it) => {
     const payload = it.normalizedPayloadJson || {};
     const primaryVal = payload[typeMeta.primaryDateKey];
@@ -1179,12 +1693,14 @@ function ImportBatchProcessPage() {
     if (payload.soBang) parts.push(`Bằng: ${payload.soBang}`);
     if (payload.ngayCapBang) parts.push(`Cấp: ${formatDateVi(payload.ngayCapBang)}`);
     if (payload.ngayHetHanBang) parts.push(`Hết hạn: ${formatDateVi(payload.ngayHetHanBang)}`);
-    if (parts.length === 0) return payload.tenNhanHieu || "—";
+    const niceBlock = renderNiceClassAndGoodsInline(it, "max-w-[280px]");
+    if (parts.length === 0 && !niceBlock) return payload.tenNhanHieu || "—";
     return (
-      <div className="space-y-0.5 text-[11px]">
+      <div className="space-y-0.5 text-[11px] min-w-[210px] max-w-[320px]">
         {parts.map((p, idx) => (
           <div key={idx}>{p}</div>
         ))}
+        {niceBlock}
       </div>
     );
   };
@@ -1311,6 +1827,15 @@ function ImportBatchProcessPage() {
               <Button size="small" onClick={() => handleBulkSelectAction("skip_unchanged")}>
                 Bỏ qua dòng không đổi
               </Button>
+              <Select
+                size="small"
+                value={null}
+                placeholder="Đổi hướng xử lý dòng đã chọn..."
+                style={{ width: 215 }}
+                popupMatchSelectWidth={false}
+                options={ACTION_OPTIONS.filter((opt) => !opt.disabled)}
+                onChange={handleBulkChangeActionForSelected}
+              />
               {isImp04 && (
                 <Button
                   size="small"
@@ -1358,6 +1883,7 @@ function ImportBatchProcessPage() {
           batch={batch}
           activeStep={stageMeta.stepNum}
           activeStepKey={stageMeta.stepKey}
+          onBeforeStepChange={handleBeforeStepChange}
           rightExtra={
             <DeleteBatchButton batch={batch} onDeleted={() => navigate("/vn/import/overview")} />
           }
@@ -1498,7 +2024,12 @@ function ImportBatchProcessPage() {
                                   <span className="text-slate-400">Chưa có</span>
                                 )}
                               </td>
-                              {isImp04 && <td className="p-2">{renderFieldDiffs(it)}</td>}
+                              {isImp04 && (
+                                <td className="p-2 min-w-[220px] max-w-[320px]">
+                                  {renderFieldDiffs(it)}
+                                  {renderNiceClassAndGoodsInline(it, "max-w-[280px]")}
+                                </td>
+                              )}
                               {isImp04 && <td className="p-2 min-w-[210px]">{renderResolutionSummary(it)}</td>}
                               <td className="p-2">{formatActionLabel(it.hanhDongDuKien)}</td>
                               <td className="p-2 text-center">
@@ -1613,26 +2144,28 @@ function ImportBatchProcessPage() {
                     <table className="w-full text-xs border-collapse">
                       <thead className="sticky top-0 bg-slate-100 z-10">
                         <tr className="border-b text-slate-700">
-                          <th className="p-2 text-center">Chọn</th>
-                          <th className="p-2 text-center">Dòng</th>
-                          <th className="p-2 text-left">Số đơn / Hồ sơ</th>
-                          {isImp04 && <th className="p-2 text-left">Nhãn hiệu</th>}
-                          <th className="p-2 text-left">
+                          <th className="p-2 text-center w-[54px]">Chọn / #</th>
+                          <th className="p-2 text-left min-w-[130px]">Số đơn / Hồ sơ</th>
+                          <th className="p-2 text-left min-w-[155px]">Xử lý</th>
+                          {isImp04 && <th className="p-2 text-left min-w-[140px]">Nhãn hiệu</th>}
+                          <th className="p-2 text-left min-w-[160px]">
                             {isImp04 ? "So sánh / Hiện có" : "Dữ liệu hiện có"}
                           </th>
-                          <th className="p-2 text-left">
-                            {isPrimaryDateField ? `${typeMeta.primaryDateLabel} (DD/MM/YYYY)` : "Dữ liệu đề xuất"}
+                          <th className="p-2 text-left min-w-[235px]">
+                            {isPrimaryDateField
+                              ? isImp04
+                                ? `${typeMeta.primaryDateLabel} & Nhóm SP/DV`
+                                : `${typeMeta.primaryDateLabel} (DD/MM/YYYY)`
+                              : "Dữ liệu đề xuất"}
                           </th>
-                          {isImp04 && <th className="p-2 text-left">Khách hàng &amp; GUQ</th>}
-                          <th className="p-2 text-left">Xử lý</th>
-                          <th className="p-2 text-left">Lý do / Ghi chú</th>
-                          <th className="p-2 text-center">Trạng thái</th>
+                          {isImp04 && <th className="p-2 text-left min-w-[220px]">Khách hàng &amp; GUQ</th>}
+                          <th className="p-2 text-left min-w-[175px]">Lý do / Ghi chú</th>
                         </tr>
                       </thead>
                       <tbody>
                         {paginatedItems.length === 0 ? (
                           <tr>
-                            <td colSpan={isImp04 ? 10 : 8} className="p-6 text-center text-slate-400">
+                            <td colSpan={isImp04 ? 8 : 6} className="p-6 text-center text-slate-400">
                               Không có dòng phù hợp bộ lọc.
                             </td>
                           </tr>
@@ -1643,7 +2176,7 @@ function ImportBatchProcessPage() {
                             const snapshot = it.currentDbSnapshotJson || {};
                             const rowLocked = locked || it.trangThaiDoiSoat === "DA_AP_DUNG";
                             return (
-                              <tr key={it.id} className="border-b hover:bg-slate-50">
+                              <tr key={it.id} className="border-b hover:bg-slate-50 align-top">
                                 <td className="p-2 text-center">
                                   <Checkbox
                                     checked={Boolean(ed.selectedForApply)}
@@ -1652,8 +2185,8 @@ function ImportBatchProcessPage() {
                                       updateEditedField(it.id, { selectedForApply: e.target.checked })
                                     }
                                   />
+                                  <div className="text-[10px] text-slate-400 mt-0.5">#{it.dongSo}</div>
                                 </td>
-                                <td className="p-2 text-center">{it.dongSo}</td>
                                 <td className="p-2">
                                   <div className="font-mono font-semibold">{it.soDon || "—"}</div>
                                   <div className="text-[11px] text-slate-500">
@@ -1665,9 +2198,27 @@ function ImportBatchProcessPage() {
                                     </div>
                                   )}
                                 </td>
-                                {isImp04 && <td className="p-2">{renderBrandPreview(it)}</td>}
-                                <td className="p-2">{renderFieldDiffs(it)}</td>
-                                <td className="p-2 min-w-[165px]">
+                                <td className="p-2 min-w-[155px] space-y-1.5">
+                                  <Select
+                                    size="small"
+                                    className="w-full"
+                                    disabled={rowLocked}
+                                    value={ed.hanhDongDuKien || "CAP_NHAT_BO_SUNG"}
+                                    options={ACTION_OPTIONS}
+                                    onChange={(val) =>
+                                      updateEditedField(it.id, {
+                                        hanhDongDuKien: val,
+                                        selectedForApply: val !== "BO_QUA",
+                                      })
+                                    }
+                                  />
+                                  <div>
+                                    {renderStatusTag(it.trangThaiDoiSoat, REVIEW_STATUS_META)}
+                                  </div>
+                                </td>
+                                {isImp04 && <td className="p-2 max-w-[190px]">{renderBrandPreview(it)}</td>}
+                                <td className="p-2 min-w-[160px] max-w-[230px]">{renderFieldDiffs(it)}</td>
+                                <td className={`p-2 ${isImp04 ? "min-w-[235px] max-w-[330px]" : "min-w-[165px]"} space-y-1.5`}>
                                   <Input
                                     size="small"
                                     disabled={rowLocked}
@@ -1681,6 +2232,31 @@ function ImportBatchProcessPage() {
                                       updateEditedField(it.id, { proposedPrimaryVal: e.target.value })
                                     }
                                   />
+                                  {isImp04 && (
+                                    <>
+                                      <NiceClassMultiSelect
+                                        value={ed.maSPDVList}
+                                        disabled={rowLocked}
+                                        invalidTokens={ed.spdvInvalidTokens}
+                                        dirtyLegacyTokens={ed.spdvDirtyLegacyTokens}
+                                        onChange={(nextCodes) =>
+                                          updateEditedField(it.id, {
+                                            maSPDVList: nextCodes,
+                                            spdvInvalidTokens: [],
+                                            spdvDirtyLegacyTokens: [],
+                                            spdvEdited: true,
+                                          })
+                                        }
+                                        onQuickClean={() =>
+                                          updateEditedField(it.id, {
+                                            spdvDirtyLegacyTokens: [],
+                                            spdvEdited: true,
+                                          })
+                                        }
+                                      />
+                                      {renderGoodsSingleLine(it, "max-w-[310px]")}
+                                    </>
+                                  )}
                                   {isImp04 && (payload.soBang || payload.ngayCapBang || payload.ngayHetHanBang) && (
                                     <div className="text-[10px] text-slate-500 mt-1 space-y-0.5">
                                       {payload.soBang && <div>Bằng: {payload.soBang}</div>}
@@ -1708,7 +2284,7 @@ function ImportBatchProcessPage() {
                                     (Boolean(ed.idKhachHang) || !ed.createNewCustomerIfMissing);
 
                                   return (
-                                    <td className="p-2 min-w-[240px] space-y-1.5">
+                                    <td className="p-2 min-w-[220px] max-w-[300px] space-y-1.5">
                                       {renderResolutionSummary(it)}
                                       {selectedExistingChanged ? (
                                         <div>
@@ -1812,22 +2388,7 @@ function ImportBatchProcessPage() {
                                     </td>
                                   );
                                 })()}
-                                <td className="p-2 min-w-[165px]">
-                                  <Select
-                                    size="small"
-                                    className="w-full"
-                                    disabled={rowLocked}
-                                    value={ed.hanhDongDuKien || "CAP_NHAT_BO_SUNG"}
-                                    options={ACTION_OPTIONS}
-                                    onChange={(val) =>
-                                      updateEditedField(it.id, {
-                                        hanhDongDuKien: val,
-                                        selectedForApply: val !== "BO_QUA",
-                                      })
-                                    }
-                                  />
-                                </td>
-                                <td className="p-2 min-w-[210px]">
+                                <td className="p-2 min-w-[175px]">
                                   {it.luuYTraSoat && (
                                     <div className="text-[11px] text-amber-700 leading-snug mb-1">
                                       {it.luuYTraSoat}
@@ -1845,9 +2406,6 @@ function ImportBatchProcessPage() {
                                     }
                                   />
                                 </td>
-                                <td className="p-2 text-center">
-                                  {renderStatusTag(it.trangThaiDoiSoat, REVIEW_STATUS_META)}
-                                </td>
                               </tr>
                             );
                           })
@@ -1860,13 +2418,26 @@ function ImportBatchProcessPage() {
                     </>
                   )}
 
-                  <div className="flex flex-wrap justify-between gap-2 pt-2">
-                    <Button onClick={() => navigate(`/vn/import/batch/${batch.id}/match`)}>
+                  <div className="flex flex-wrap justify-between items-center gap-2 pt-2">
+                    <Button onClick={() => handleBeforeStepChange().then((ok) => ok && navigate(`/vn/import/batch/${batch.id}/match`))}>
                       Quay lại
                     </Button>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!locked && (
+                        <span className="text-xs px-1">
+                          {autoSaveState === "saving" ? (
+                            <span className="text-slate-500">Đang tự lưu...</span>
+                          ) : dirtyCount > 0 ? (
+                            <span className="text-amber-600">Chưa lưu ({dirtyCount} dòng)</span>
+                          ) : autoSaveState === "saved" ? (
+                            <span className="text-emerald-600">Đã lưu tự động</span>
+                          ) : autoSaveState === "error" ? (
+                            <span className="text-rose-600">Tự lưu lỗi — bấm Lưu nháp</span>
+                          ) : null}
+                        </span>
+                      )}
                       <Button disabled={locked} onClick={handleSaveDraft}>
-                        Lưu nháp
+                        {dirtyCount > 0 ? `Lưu nháp (${dirtyCount})` : "Lưu nháp"}
                       </Button>
                       {requireApproval ? (
                         <Button

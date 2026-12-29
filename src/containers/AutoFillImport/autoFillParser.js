@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { formatNiceClassCode2Digits, parseNiceClassInput } from "./niceClassHelper";
 
 export const IMPORT_TYPES = {
   "IMP-01": {
@@ -1181,14 +1182,8 @@ export const parseSpreadsheetForAutoFill = async (file, explicitTypeCode = null)
     }
 
     if (payload.dsNhomSPDV) {
-      const classes = Array.from(
-        new Set(
-          String(payload.dsNhomSPDV)
-            .split(/[,;|]/)
-            .map((s) => normalizeNiceClassCode(s))
-            .filter(Boolean)
-        )
-      );
+      const parsedClasses = parseNiceClassInput(payload.dsNhomSPDV);
+      const classes = parsedClasses.validCodes;
       if (classes.length > 0) {
         payload.dsNhomSPDV = classes.join(", ");
         payload.maSPDVList = classes;
@@ -1208,6 +1203,16 @@ export const parseSpreadsheetForAutoFill = async (file, explicitTypeCode = null)
             }));
           }
         }
+      }
+      if (parsedClasses.invalidTokens.length > 0) {
+        payload.invalidSPDVTokens = parsedClasses.invalidTokens;
+        rowErrors.push(
+          `Mã nhóm hàng hóa/dịch vụ không hợp lệ: ${parsedClasses.invalidTokens.join(", ")} (chỉ nhận nhóm 01–45)`
+        );
+      } else if (parsedClasses.wasAutoCleaned && classes.length > 0) {
+        rowWarnings.push(
+          `Đã tự chuẩn hóa nhóm SP/DV thành: ${classes.map(formatNiceClassCode2Digits).join(", ")}`
+        );
       }
     }
 
@@ -1383,8 +1388,8 @@ export const downloadTemplateXlsx = (importTypeCode = "IMP-01") => {
           "Tên người nộp đơn": "CÔNG TY MẪU VIỆT NAM",
           "Địa chỉ người nộp đơn": "Hà Nội, Việt Nam",
           "Tên đại diện": "Công ty Cổ phần Tư vấn Sở hữu trí tuệ IPAC",
-          "Nhóm hàng hóa/dịch vụ": "09",
-          "Danh mục hàng hóa/dịch vụ": "Phần mềm máy tính",
+          "Nhóm hàng hóa/dịch vụ": "03, 05",
+          "Danh mục hàng hóa/dịch vụ": "[03: Mỹ phẩm]; [05: Dược phẩm]",
           "Tổng phí, lệ phí khai trên đơn (VND)": 925000,
           "Giấy ủy quyền": "Bản sao; bản gốc sẽ nộp sau",
         },

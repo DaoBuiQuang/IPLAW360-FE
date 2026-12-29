@@ -9,6 +9,10 @@ import ExportWordModal from "../../components/ExportFile/ExportWordModal.js";
 import 'dayjs/locale/vi';
 import { showSuccess, showError } from "../../components/commom/Notification";
 import { Spin } from "antd";
+import {
+    formatGoodsSummarySingleLine,
+    formatNiceClassHorizontal,
+} from "../AutoFillImport/niceClassHelper";
 function ApplicationDetail() {
     const role = useSelector((state) => state.auth.role);
     const navigate = useNavigate();
@@ -23,6 +27,8 @@ function ApplicationDetail() {
     const [tenNhanHieu, setTenNhanHieu] = useState("");
     const [linkAnh, setLinkAnh] = useState("");
     const [maSPDVList, setMaSPDVList] = useState([]);
+    const [spdvDetails, setSpdvDetails] = useState([]);
+    const [expandGoodsList, setExpandGoodsList] = useState(false);
 
     const [ngayHoanThanhHSTL_DuKien, setNgayHoanThanhHSTL_DuKien] = useState(null);
     const [ngayHoanThanhHSTL, setNgayHoanThanhHSTL] = useState(null);
@@ -123,7 +129,8 @@ function ApplicationDetail() {
                 setLinkAnh(response.nhanHieu.linkAnh);
                 setTrangThaiDon(response.trangThaiDon);
                 setBuocXuLy(response.buocXuLy);
-                setMaSPDVList(response.maSPDVList)
+                setMaSPDVList(Array.isArray(response.maSPDVList) ? response.maSPDVList : []);
+                setSpdvDetails(Array.isArray(response.spdvDetails) ? response.spdvDetails : []);
                 setNgayNopDon(formatDate(response.ngayNopDon));
                 setNgayHoanThanhHSTL_DuKien(formatDate(response.ngayHoanThanhHoSoTaiLieu_DuKien));
                 setNgayHoanThanhHSTL(formatDate(response.ngayHoanThanhHoSoTaiLieu));
@@ -203,14 +210,54 @@ function ApplicationDetail() {
                             <div className="text-left"><span className="font-medium">Bước xử lý:</span> {buocXuLy}</div>
 
                             {/* Sản phẩm dịch vụ */}
-                            <div className="md:col-span-2 text-left">
-                                <span className="font-medium">Sản phẩm dịch vụ:</span>
-                                <ul className="list-disc list-inside ml-4 mt-1 text-gray-700">
-                                    {maSPDVList?.map((item, index) => (
-                                        <li key={index}>Mã SPDV: {item}</li>
-                                    ))}
-                                </ul>
-                            </div>
+                            {(() => {
+                                const classDisplay = formatNiceClassHorizontal(maSPDVList);
+                                const goodsSummary = formatGoodsSummarySingleLine(spdvDetails);
+                                return (
+                                    <div className="md:col-span-2 text-left space-y-1">
+                                        <div>
+                                            <span className="font-medium">
+                                                Nhóm sản phẩm/dịch vụ
+                                                {Array.isArray(maSPDVList) && maSPDVList.length > 1
+                                                    ? ` (${maSPDVList.length} nhóm)`
+                                                    : ""}
+                                                :
+                                            </span>{" "}
+                                            <span className="text-gray-800 whitespace-normal break-words">
+                                                {classDisplay || "—"}
+                                            </span>
+                                        </div>
+                                        {goodsSummary.singleLine && (
+                                            <div className="text-sm text-gray-700">
+                                                <span className="font-medium text-gray-800">Danh mục hàng hóa/dịch vụ:</span>{" "}
+                                                {expandGoodsList ? (
+                                                    <div className="mt-1 space-y-1 pl-2 border-l-2 border-teal-200">
+                                                        {goodsSummary.items.map((item, idx) => (
+                                                            <div key={idx} className="leading-snug">
+                                                                {item.label ? <b>[{item.label}] </b> : null}
+                                                                <span>{item.text}</span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                ) : (
+                                                    <span className="inline-block max-w-full align-bottom truncate" title={goodsSummary.singleLine}>
+                                                        {goodsSummary.singleLine}
+                                                    </span>
+                                                )}
+                                                {goodsSummary.singleLine.length > 100 && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setExpandGoodsList((v) => !v)}
+                                                        className="ml-2 text-xs text-teal-700 underline bg-transparent border-0 p-0 cursor-pointer"
+                                                    >
+                                                        {expandGoodsList ? "Thu gọn" : "Xem đầy đủ"}
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })()}
 
                             {/* Các mốc thời gian khác */}
                             <div className="text-left m-0 p-0">

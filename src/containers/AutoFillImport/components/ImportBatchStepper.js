@@ -28,6 +28,7 @@ export function ImportPageHeader({
   activeStep = 0, // 1..7 hoặc 1..5 cho quy trình tạo/xử lý lô, 0 với các màn danh sách
   activeStepKey = null,
   rightExtra = null,
+  onBeforeStepChange = null,
 }) {
   const navigate = useNavigate();
   const auth = useSelector((state) => state.auth || {});
@@ -40,8 +41,13 @@ export function ImportPageHeader({
   const isApprover =
     isAdminRole(auth.role) || String(auth.role || "").trim().toLowerCase() === "manager";
 
-  const handleStepClick = (stepItem) => {
+  const handleStepClick = async (stepItem) => {
     if (!batch?.id) return;
+    if (activeStepKey && stepItem.key === activeStepKey) return;
+    if (typeof onBeforeStepChange === "function") {
+      const canProceed = await onBeforeStepChange(stepItem);
+      if (canProceed === false) return;
+    }
     if (stepItem.key === "match") navigate(`/vn/import/batch/${batch.id}/match`);
     if (stepItem.key === "review") navigate(`/vn/import/batch/${batch.id}/review`);
     if (stepItem.key === "pending") navigate("/vn/import/queue/pending");
