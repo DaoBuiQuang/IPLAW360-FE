@@ -15,6 +15,7 @@ const initialState = {
     loaded: false,
     supported: true,
     pendingApprovalCount: 0,
+    pendingSystemApprovalCount: 0,
     updatedAt: null,
     updatedBy: null,
   },
