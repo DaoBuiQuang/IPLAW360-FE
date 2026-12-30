@@ -3,7 +3,7 @@ import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { Alert, Tag } from "antd";
 import { isAdminRole, isTraineeRole } from "../../../features/accountRoles";
-import { BATCH_STEPS, BATCH_STATUS_META, renderStatusTag } from "../autoFillConstants";
+import { BATCH_STATUS_META, getBatchSteps, renderStatusTag } from "../autoFillConstants";
 
 export function TraineeImportGuard({ children }) {
   const role = useSelector((state) => state.auth?.role || "");
@@ -25,16 +25,29 @@ export function TraineeImportGuard({ children }) {
 export function ImportPageHeader({
   title,
   batch = null,
-  activeStep = 0, // 1..7 cho quy trình tạo/xử lý lô, 0 với các màn danh sách
+  activeStep = 0, // 1..7 hoặc 1..5 cho quy trình tạo/xử lý lô, 0 với các màn danh sách
+  activeStepKey = null,
   rightExtra = null,
+  onBeforeStepChange = null,
 }) {
   const navigate = useNavigate();
   const auth = useSelector((state) => state.auth || {});
+  const requireApproval = useSelector((state) =>
+    Boolean(state.ui?.autoFillSettings?.requireApproval)
+  );
+  const steps = getBatchSteps(requireApproval);
+  const matchedStep = activeStepKey ? steps.find((s) => s.key === activeStepKey) : null;
+  const resolvedActiveStepId = matchedStep ? matchedStep.id : activeStep;
   const isApprover =
     isAdminRole(auth.role) || String(auth.role || "").trim().toLowerCase() === "manager";
 
-  const handleStepClick = (stepItem) => {
+  const handleStepClick = async (stepItem) => {
     if (!batch?.id) return;
+    if (activeStepKey && stepItem.key === activeStepKey) return;
+    if (typeof onBeforeStepChange === "function") {
+      const canProceed = await onBeforeStepChange(stepItem);
+      if (canProceed === false) return;
+    }
     if (stepItem.key === "match") navigate(`/vn/import/batch/${batch.id}/match`);
     if (stepItem.key === "review") navigate(`/vn/import/batch/${batch.id}/review`);
     if (stepItem.key === "pending") navigate("/vn/import/queue/pending");
@@ -48,19 +61,19 @@ export function ImportPageHeader({
         <h1 className="text-lg md:text-xl font-bold text-[#009999] m-0 text-left">{title}</h1>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Tag color={isApprover ? "green" : "blue"}>
-            {isApprover ? "Người duyệt" : "Nhân sự nhập"} ({auth.maNhanSu || "NV"})
+          <Tag color={requireApproval && isApprover ? "green" : "blue"}>
+            {requireApproval && isApprover ? "Người duyệt" : "Nhân sự nhập"} ({auth.maNhanSu || "NV"})
           </Tag>
           {rightExtra}
         </div>
       </div>
 
-      {activeStep > 0 && (
+      {resolvedActiveStepId > 0 && (
         <div className="mt-3 pt-3 border-t border-slate-100 space-y-2">
           <div className="flex flex-wrap gap-1.5">
-            {BATCH_STEPS.map((st) => {
-              const isCurrent = st.id === activeStep;
-              const isDone = st.id < activeStep;
+            {steps.map((st) => {
+              const isCurrent = st.id === resolvedActiveStepId;
+              const isDone = st.id < resolvedActiveStepId;
               const clickable = Boolean(batch?.id && st.id >= 3);
               return (
                 <button

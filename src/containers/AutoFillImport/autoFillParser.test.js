@@ -220,4 +220,86 @@ describe("autoFillParser - VietnamTrademarkNet (IMP-04)", () => {
     expect(normalizeApplicantGroupKey("")).toBe("");
     expect(normalizeApplicantGroupKey(null)).toBe("");
   });
+
+  test("parseSpreadsheetForAutoFill xử lý các tình huống biên của cột Nhóm SP/DV", async () => {
+    const file = buildMockXlsxFile([
+      {
+        "Số đơn": "4-2026-00001",
+        "Ngày nộp đơn": "2026-12-01",
+        "Nhãn hiệu": "Case 1",
+        Nhóm: "05 05",
+        "Chủ đơn": "A",
+      },
+      {
+        "Số đơn": "4-2026-00002",
+        "Ngày nộp đơn": "2026-12-01",
+        "Nhãn hiệu": "Case 2",
+        Nhóm: "03\n05\n05",
+        "Chủ đơn": "A",
+      },
+      {
+        "Số đơn": "4-2026-00003",
+        "Ngày nộp đơn": "2026-12-01",
+        "Nhãn hiệu": "Case 3",
+        Nhóm: "Nhóm 03, Nhóm 05,",
+        "Chủ đơn": "A",
+      },
+      {
+        "Số đơn": "4-2026-00004",
+        "Ngày nộp đơn": "2026-12-01",
+        "Nhãn hiệu": "Case 4",
+        Nhóm: "0505",
+        "Chủ đơn": "A",
+      },
+      {
+        "Số đơn": "4-2026-00005",
+        "Ngày nộp đơn": "2026-12-01",
+        "Nhãn hiệu": "Case 5",
+        Nhóm: "3.5",
+        "Chủ đơn": "A",
+      },
+      {
+        "Số đơn": "4-2026-00006",
+        "Ngày nộp đơn": "2026-12-01",
+        "Nhãn hiệu": "Case 6",
+        Nhóm: "03-05",
+        "Chủ đơn": "A",
+      },
+      {
+        "Số đơn": "4-2026-00007",
+        "Ngày nộp đơn": "2026-12-01",
+        "Nhãn hiệu": "Case 7",
+        Nhóm: "03, abc",
+        "Chủ đơn": "A",
+      },
+    ]);
+
+    const result = await parseSpreadsheetForAutoFill(file, "IMP-04");
+    const [r1, r2, r3, r4, r5, r6, r7] = result.items;
+
+    expect(r1.rowErrors).toHaveLength(0);
+    expect(r1.normalizedPayloadJson.maSPDVList).toEqual(["5"]);
+    expect(r1.normalizedPayloadJson.dsNhomSPDV).toBe("5");
+    expect(r1.luuYTraSoat).toMatch(/Đã tự chuẩn hóa nhóm SP\/DV thành: 05/);
+
+    expect(r2.rowErrors).toHaveLength(0);
+    expect(r2.normalizedPayloadJson.maSPDVList).toEqual(["3", "5"]);
+    expect(r2.luuYTraSoat).toMatch(/03, 05/);
+
+    expect(r3.rowErrors).toHaveLength(0);
+    expect(r3.normalizedPayloadJson.maSPDVList).toEqual(["3", "5"]);
+
+    expect(r4.rowErrors[0]).toMatch(/0505/);
+    expect(r4.normalizedPayloadJson.invalidSPDVTokens).toEqual(["0505"]);
+
+    expect(r5.rowErrors[0]).toMatch(/3\.5/);
+    expect(r5.normalizedPayloadJson.invalidSPDVTokens).toEqual(["3.5"]);
+
+    expect(r6.rowErrors[0]).toMatch(/03-05/);
+    expect(r6.normalizedPayloadJson.invalidSPDVTokens).toEqual(["03-05"]);
+
+    expect(r7.normalizedPayloadJson.maSPDVList).toEqual(["3"]);
+    expect(r7.normalizedPayloadJson.invalidSPDVTokens).toEqual(["abc"]);
+    expect(r7.rowErrors[0]).toMatch(/abc/);
+  });
 });

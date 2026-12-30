@@ -126,7 +126,7 @@ function ImportErrorReportPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-xs border-collapse">
                 <thead>
-                  <tr className="bg-slate-100 border-b text-slate-700">
+                  <tr className="bg-[#009999] text-white border-b">
                     <th className="p-2.5 text-center">Dòng</th>
                     <th className="p-2.5 text-left">Số đơn</th>
                     <th className="p-2.5 text-center">Trạng thái</th>

@@ -18,6 +18,17 @@ export const BATCH_STEPS = [
   { id: 7, key: "result", label: "7. Kết quả" },
 ];
 
+export const BATCH_STEPS_DIRECT = [
+  { id: 1, key: "upload", label: "1. Tải file" },
+  { id: 2, key: "validate", label: "2. Kiểm cấu trúc" },
+  { id: 3, key: "match", label: "3. Đối chiếu" },
+  { id: 4, key: "review", label: "4. Hiệu chỉnh" },
+  { id: 5, key: "result", label: "5. Kết quả" },
+];
+
+export const getBatchSteps = (requireApproval = true) =>
+  requireApproval ? BATCH_STEPS : BATCH_STEPS_DIRECT;
+
 export const BATCH_STATUS_META = {
   MOI_TAO: { label: "Mới tạo", color: "default" },
   CHO_DUYET: { label: "Chờ đối soát / duyệt", color: "gold" },
@@ -143,6 +154,22 @@ export const REJECTED_BATCH_STATUSES = [
   "AP_DUNG_MOT_PHAN",
 ];
 
+export const DIRECT_IN_PROGRESS_BATCH_STATUSES = [
+  "MOI_TAO",
+  "CHO_DUYET",
+  "CHO_RA_SOAT",
+  "CHO_DOI_SOAT",
+  "CHO_PHE_DUYET",
+  "DA_DUYET",
+];
+
+export const DIRECT_ERROR_BATCH_STATUSES = [
+  "LOI",
+  "MOT_PHAN",
+  "DA_AP_DUNG_MOT_PHAN",
+  "AP_DUNG_MOT_PHAN",
+];
+
 export const APPLIED_BATCH_STATUSES = ["DA_AP_DUNG", "HOAN_TAT"];
 
 const WRITTEN_BATCH_STATUSES = [
@@ -170,16 +197,18 @@ export const isBatchLockedStatus = (batch) =>
       batch.snapshotLockedAt)
   );
 
-export const resolveBatchNextRoute = (batch) => {
+export const resolveBatchNextRoute = (batch, requireApproval = true) => {
   if (!batch?.id) return "/vn/import/overview";
   const st = batch.trangThaiBatch;
   if (APPLIED_BATCH_STATUSES.includes(st) || st === "LOI") {
     return `/vn/import/batch/${batch.id}/result`;
   }
   if (st === "CHO_PHE_DUYET" || st === "BI_TU_CHOI") {
-    return `/vn/import/batch/${batch.id}/approve`;
+    return requireApproval
+      ? `/vn/import/batch/${batch.id}/approve`
+      : `/vn/import/batch/${batch.id}/review`;
   }
-  return `/vn/import/batch/${batch.id}/review`;
+  return `/vn/import/batch/${batch.id}/match`;
 };
 
 const RAW_SQL_ERROR_PATTERN =
@@ -234,6 +263,8 @@ export const AUDIT_ACTION_LABELS_VI = {
   REVISED: "Mở lại hiệu chỉnh",
   APPLIED: "Phê duyệt & cập nhật",
   APPROVED_APPLIED: "Phê duyệt & cập nhật",
+  APPROVED_AND_APPLIED: "Phê duyệt & cập nhật",
+  DIRECT_APPLIED: "Tự động nhập liệu (không qua duyệt)",
   APPLY_CONFLICT: "Xung đột dữ liệu khi cập nhật",
 };
 

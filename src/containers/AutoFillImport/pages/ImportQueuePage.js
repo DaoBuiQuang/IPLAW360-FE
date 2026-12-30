@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
 import { Button, Spin } from "antd";
@@ -13,18 +14,34 @@ import {
   formatSourceLabel,
   renderStatusTag,
 } from "../autoFillConstants";
+import { fetchAutoFillSettings } from "../autoFillSettingsService";
 import { ImportPageHeader, TraineeImportGuard } from "../components/ImportBatchStepper";
 import DeleteBatchButton from "../components/DeleteBatchButton";
 
 function ImportQueuePage() {
   const { tab } = useParams();
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const autoFillSettings = useSelector((state) => state.ui?.autoFillSettings || {});
   const isRejectedView = tab === "rejected";
 
   const [loading, setLoading] = useState(false);
   const [batches, setBatches] = useState([]);
 
+  useEffect(() => {
+    if (!autoFillSettings.loaded) {
+      fetchAutoFillSettings(dispatch);
+    }
+  }, [dispatch, autoFillSettings.loaded]);
+
+  useEffect(() => {
+    if (autoFillSettings.loaded && !autoFillSettings.requireApproval) {
+      navigate("/vn/import/overview", { replace: true });
+    }
+  }, [autoFillSettings.loaded, autoFillSettings.requireApproval, navigate]);
+
   const fetchBatches = useCallback(async () => {
+    if (!autoFillSettings.loaded || !autoFillSettings.requireApproval) return;
     setLoading(true);
     try {
       const res = await callAPI({
@@ -38,7 +55,7 @@ function ImportQueuePage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [autoFillSettings.loaded, autoFillSettings.requireApproval]);
 
   useEffect(() => {
     fetchBatches();
@@ -98,7 +115,7 @@ function ImportQueuePage() {
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 overflow-x-auto">
             <table className="w-full text-xs border-collapse">
               <thead>
-                <tr className="bg-slate-100 border-b text-slate-700">
+                <tr className="bg-[#009999] text-white border-b">
                   <th className="p-2.5 text-left">Mã lô</th>
                   <th className="p-2.5 text-left">Nguồn / Tệp</th>
                   <th className="p-2.5 text-center">Lần sửa</th>

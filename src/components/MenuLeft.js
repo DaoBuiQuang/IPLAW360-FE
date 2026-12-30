@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { openPath, setOpenAtLevel } from "../features/uiSlice";
 import { isTimesheetOnlyRole, isTraineeRole, isAdminRole, TIMESHEET_HOME } from "../features/accountRoles";
 import callAPI from "../utils/api";
+import { fetchAutoFillSettings } from "../containers/AutoFillImport/autoFillSettingsService";
 import logoweb from "../assets/image/logo-web-big.jpg";
 
 function MenuLeft() {
@@ -26,6 +27,16 @@ function MenuLeft() {
   // ✅ Dùng Redux thay cho useState
   const dispatch = useDispatch();
   const openMenu = useSelector((s) => s.ui.openMenu);
+  const autoFillSettings = useSelector((s) => s.ui.autoFillSettings);
+  const showImportApprovalMenus = Boolean(
+    autoFillSettings?.loaded && autoFillSettings?.requireApproval
+  );
+
+  useEffect(() => {
+    if (!timesheetOnly && !isTrainee && role && !autoFillSettings?.loaded) {
+      fetchAutoFillSettings(dispatch);
+    }
+  }, [dispatch, timesheetOnly, isTrainee, role, autoFillSettings?.loaded]);
   useEffect(() => {
     if (timesheetOnly) dispatch(openPath({ path: [{ parent: "root", key: "timesheet" }] }));
   }, [dispatch, timesheetOnly]);
@@ -282,18 +293,22 @@ function MenuLeft() {
                         <span className="text-left w-full">Tải tệp nhập liệu</span>
                       </NavLink>
                     </li>
-                    <li>
-                      <NavLink to="/vn/import/queue/pending" className={navLinkClass}>
-                        <Clock size={14} />
-                        <span className="text-left w-full">Chờ phê duyệt</span>
-                      </NavLink>
-                    </li>
-                    <li>
-                      <NavLink to="/vn/import/queue/rejected" className={navLinkClass}>
-                        <XCircle size={14} />
-                        <span className="text-left w-full">Bị từ chối</span>
-                      </NavLink>
-                    </li>
+                    {showImportApprovalMenus && (
+                      <>
+                        <li>
+                          <NavLink to="/vn/import/queue/pending" className={navLinkClass}>
+                            <Clock size={14} />
+                            <span className="text-left w-full">Chờ phê duyệt</span>
+                          </NavLink>
+                        </li>
+                        <li>
+                          <NavLink to="/vn/import/queue/rejected" className={navLinkClass}>
+                            <XCircle size={14} />
+                            <span className="text-left w-full">Bị từ chối</span>
+                          </NavLink>
+                        </li>
+                      </>
+                    )}
                     <li>
                       <NavLink to="/vn/import/history" className={navLinkClass}>
                         <HistoryBarIcon size={14} />
