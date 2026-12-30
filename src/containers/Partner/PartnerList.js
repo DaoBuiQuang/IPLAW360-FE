@@ -5,6 +5,8 @@ import Select from "react-select";
 import { useSelector } from 'react-redux';
 import { useTranslation } from "react-i18next";
 import { Modal, Pagination } from "antd";
+import { isTraineeRole } from "../../features/accountRoles";
+import { ENABLE_SYSTEM_IMPORT } from "../SystemImport/systemImportConfig";
 function PartnerList() {
   const { t } = useTranslation();
   const role = useSelector((state) => state.auth.role);
@@ -112,6 +114,14 @@ function PartnerList() {
             >
               Thêm mới
             </button>
+            {ENABLE_SYSTEM_IMPORT && !isTraineeRole(role) && (
+              <button
+                onClick={() => navigate("/system/import/upload/DOI_TAC")}
+                className="bg-teal-700 hover:bg-teal-800 text-white px-5 py-3 rounded-lg shadow-md transition"
+              >
+                Nhập Excel
+              </button>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap gap-3">

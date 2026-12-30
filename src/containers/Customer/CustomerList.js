@@ -9,6 +9,8 @@ import { Modal, Spin, Pagination } from "antd";
 import { useTranslation } from "react-i18next";
 import { openTraineeRequestModal } from "../../utils/traineeRequestHelper";
 import { showError, showWarning } from "../../components/commom/Notification";
+import { isTraineeRole } from "../../features/accountRoles";
+import { ENABLE_SYSTEM_IMPORT } from "../SystemImport/systemImportConfig";
 
 const EXPORT_BATCH_SIZE = 500;
 const EXPORT_MAX_PAGES = 100;
@@ -417,6 +419,14 @@ function CustomerList() {
             >
               {exporting ? "Đang xuất..." : t("xuatExcel")}
             </button>
+            {ENABLE_SYSTEM_IMPORT && !isTraineeRole(role) && (
+              <button
+                onClick={() => navigate("/system/import/upload/KHACH_HANG")}
+                className="bg-teal-700 hover:bg-teal-800 text-white px-5 py-3 rounded-lg shadow-md transition"
+              >
+                Nhập Excel
+              </button>
+            )}
             <button
               onClick={() => setShowFieldModal(true)}
               className="bg-[#009999] hover:bg-[#007a7a] text-white px-5 py-3 rounded-lg shadow-md transition"

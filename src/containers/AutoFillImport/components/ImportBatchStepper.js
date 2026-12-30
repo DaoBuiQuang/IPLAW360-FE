@@ -29,6 +29,8 @@ export function ImportPageHeader({
   activeStepKey = null,
   rightExtra = null,
   onBeforeStepChange = null,
+  basePath = "/vn/import",
+  pendingPath = null,
 }) {
   const navigate = useNavigate();
   const auth = useSelector((state) => state.auth || {});
@@ -48,11 +50,11 @@ export function ImportPageHeader({
       const canProceed = await onBeforeStepChange(stepItem);
       if (canProceed === false) return;
     }
-    if (stepItem.key === "match") navigate(`/vn/import/batch/${batch.id}/match`);
-    if (stepItem.key === "review") navigate(`/vn/import/batch/${batch.id}/review`);
-    if (stepItem.key === "pending") navigate("/vn/import/queue/pending");
-    if (stepItem.key === "approve") navigate(`/vn/import/batch/${batch.id}/approve`);
-    if (stepItem.key === "result") navigate(`/vn/import/batch/${batch.id}/result`);
+    if (stepItem.key === "match") navigate(`${basePath}/batch/${batch.id}/match`);
+    if (stepItem.key === "review") navigate(`${basePath}/batch/${batch.id}/review`);
+    if (stepItem.key === "pending") navigate(pendingPath || `${basePath}/queue/pending`);
+    if (stepItem.key === "approve") navigate(`${basePath}/batch/${batch.id}/approve`);
+    if (stepItem.key === "result") navigate(`${basePath}/batch/${batch.id}/result`);
   };
 
   return (

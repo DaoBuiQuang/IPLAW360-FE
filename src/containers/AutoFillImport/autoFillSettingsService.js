@@ -15,6 +15,7 @@ export async function fetchAutoFillSettings(dispatch) {
     const next = {
       requireApproval: Boolean(data?.requireApproval),
       pendingApprovalCount: Number(data?.pendingApprovalCount || 0),
+      pendingSystemApprovalCount: Number(data?.pendingSystemApprovalCount || 0),
       updatedAt: data?.updatedAt || null,
       updatedBy: data?.updatedBy || null,
       loaded: true,
@@ -27,6 +28,7 @@ export async function fetchAutoFillSettings(dispatch) {
       const fallback = {
         requireApproval: true,
         pendingApprovalCount: 0,
+        pendingSystemApprovalCount: 0,
         loaded: true,
         supported: false,
       };
@@ -49,6 +51,7 @@ export async function updateAutoFillSettings(dispatch, requireApproval) {
     setAutoFillSettings({
       requireApproval: Boolean(data?.requireApproval ?? requireApproval),
       pendingApprovalCount: Number(data?.pendingApprovalCount || 0),
+      pendingSystemApprovalCount: Number(data?.pendingSystemApprovalCount || 0),
       updatedAt: data?.updatedAt || new Date().toISOString(),
       updatedBy: data?.updatedBy || null,
       loaded: true,

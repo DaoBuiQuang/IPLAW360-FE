@@ -204,6 +204,10 @@ import TraineeManagement from "../containers/Trainee/TraineeManagement";
 import TraineeMyRequests from "../containers/Trainee/TraineeMyRequests";
 import TraineeRequestGlobalHost from "../components/commom/TraineeRequestGlobalHost";
 import GlobalTableScrollEnhancer from "../components/commom/GlobalTableScrollEnhancer";
+import { ENABLE_SYSTEM_IMPORT } from "../containers/SystemImport/systemImportConfig";
+import SystemImportOverviewPage from "../containers/SystemImport/pages/SystemImportOverviewPage";
+import SystemImportUploadPage from "../containers/SystemImport/pages/SystemImportUploadPage";
+import SystemImportBatchPage from "../containers/SystemImport/pages/SystemImportBatchPage";
 
 const timesheetAccountRoutes = [
   TIMESHEET_HOME, "/timesheet/matter",
@@ -330,6 +334,13 @@ const AppRoutes = ({ notification, setNotification }) => {
           <Route path="/vn/import/queue/:tab" element={<ImportQueuePage />} />
           <Route path="/vn/import/history" element={<ImportHistoryPage />} />
           <Route path="/vn/import/errors" element={<ImportErrorReportPage />} />
+          {ENABLE_SYSTEM_IMPORT && (
+            <>
+              <Route path="/system/import" element={<SystemImportOverviewPage />} />
+              <Route path="/system/import/upload/:entityType" element={<SystemImportUploadPage />} />
+              <Route path="/system/import/batch/:batchId/:stage" element={<SystemImportBatchPage />} />
+            </>
+          )}
           <Route path="/dai-dien-shtt-list" element={<DaiDienSHTTList />} />
 
           <Route path="/applicationlist" element={<ApplicationList></ApplicationList>} />

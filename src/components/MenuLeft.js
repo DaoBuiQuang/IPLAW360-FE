@@ -12,6 +12,7 @@ import { openPath, setOpenAtLevel } from "../features/uiSlice";
 import { isTimesheetOnlyRole, isTraineeRole, isAdminRole, TIMESHEET_HOME } from "../features/accountRoles";
 import callAPI from "../utils/api";
 import { fetchAutoFillSettings } from "../containers/AutoFillImport/autoFillSettingsService";
+import { ENABLE_SYSTEM_IMPORT } from "../containers/SystemImport/systemImportConfig";
 import logoweb from "../assets/image/logo-web-big.jpg";
 
 function MenuLeft() {
@@ -31,6 +32,9 @@ function MenuLeft() {
   const showImportApprovalMenus = Boolean(
     autoFillSettings?.loaded && autoFillSettings?.requireApproval
   );
+  const pendingSystemApprovalCount = Number(
+    autoFillSettings?.pendingSystemApprovalCount || 0
+  );
 
   useEffect(() => {
     if (!timesheetOnly && !isTrainee && role && !autoFillSettings?.loaded) {
@@ -49,6 +53,13 @@ function MenuLeft() {
             { parent: "root", key: "vietnam" },
             { parent: "vietnam", key: "quanlynhaplieu_vn" },
           ],
+        })
+      );
+    }
+    if (!timesheetOnly && location.pathname.startsWith("/system/import")) {
+      dispatch(
+        openPath({
+          path: [{ parent: "root", key: "system" }],
         })
       );
     }
@@ -723,6 +734,36 @@ function MenuLeft() {
             "Hệ thống",
             (open) => <Settings size={16} color={open ? "#009999" : undefined} />,
             <>
+              {ENABLE_SYSTEM_IMPORT && !isTrainee && (
+                <li className="mb-1">
+                  <NavLink
+                    to="/system/import"
+                    className={({ isActive }) =>
+                      `flex items-center space-x-2 p-2 rounded-lg w-full transition font-semibold border ${
+                        isActive
+                          ? "bg-orange-600 text-white border-orange-600 shadow-sm"
+                          : "bg-orange-50 text-orange-700 border-orange-300 hover:bg-orange-100 hover:border-orange-500"
+                      }`
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <UploadCloud size={14} className="shrink-0" />
+                        <span className="text-left w-full">Nhập dữ liệu (Excel)</span>
+                        {isAdmin && showImportApprovalMenus && pendingSystemApprovalCount > 0 && (
+                          <span
+                            className={`ml-auto px-1.5 py-0.5 text-[10px] font-bold rounded-full ${
+                              isActive ? "bg-white text-orange-600" : "bg-orange-600 text-white"
+                            }`}
+                          >
+                            {pendingSystemApprovalCount}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </NavLink>
+                </li>
+              )}
               <li>
                 <NavLink to="/customerlist" className={navLinkClass}>
                   <Users size={14} />
