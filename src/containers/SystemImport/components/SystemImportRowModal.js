@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, Button, Checkbox, Input, Modal, Select, Tag } from "antd";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Sparkles } from "lucide-react";
+import callAPI from "../../../utils/api";
 import {
   MATCH_STATUS_META,
   formatFriendlyImportError,
@@ -33,6 +34,7 @@ function SystemImportRowModal({
   const [targetEntityId, setTargetEntityId] = useState(null);
   const [lyDoHieuChinh, setLyDoHieuChinh] = useState("");
   const [saving, setSaving] = useState(false);
+  const [generatingCode, setGeneratingCode] = useState(false);
 
   const snapshot = useMemo(() => parseJsonObject(item?.currentDbSnapshotJson) || null, [item]);
   const diffJson = useMemo(() => parseJsonObject(item?.diffJson) || null, [item]);
@@ -99,10 +101,77 @@ function SystemImportRowModal({
     }
   };
 
+  const handleGenerateNewCode = async () => {
+    const nameForGen = String(formValues.tenVietTatKH || formValues.tenKhachHang || "").trim();
+    if (!nameForGen) {
+      showWarning("Thiếu thông tin", "Cần có Tên KH hoặc Tên viết tắt trước khi sinh mã mới.");
+      return;
+    }
+    setGeneratingCode(true);
+    try {
+      const res = await callAPI({
+        method: "post",
+        endpoint: "/customer/generate-code-customer",
+        data: { tenVietTatKH: nameForGen },
+      });
+      const nextCode = String(res?.maKhachHang || "").trim();
+      if (nextCode) {
+        setFormValues((prev) => ({ ...prev, maKhachHang: nextCode }));
+        setTargetEntityId(null);
+        setHanhDongDuKien("TAO_MOI");
+        setSelectedForApply(true);
+      }
+    } catch (err) {
+      showError("Không sinh được mã mới", formatFriendlyImportError(err));
+    } finally {
+      setGeneratingCode(false);
+    }
+  };
+
+  const handleUseSuggestedCode = (suggestedCode) => {
+    if (!suggestedCode) return;
+    setFormValues((prev) => ({ ...prev, maKhachHang: suggestedCode }));
+    setTargetEntityId(null);
+    setHanhDongDuKien("TAO_MOI");
+    setSelectedForApply(true);
+  };
+
   const renderFieldInput = (field) => {
     const val = formValues[field.key] ?? "";
     const onChange = (nextVal) =>
       setFormValues((prev) => ({ ...prev, [field.key]: nextVal ?? "" }));
+
+    if (field.key === "maKhachHang" && entityType === "KHACH_HANG" && !locked) {
+      const suggested = snapshot?.suggestedNewCode || "";
+      return (
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-1.5">
+            <Input
+              value={val}
+              onChange={(e) => onChange(e.target.value)}
+            />
+            <Button
+              size="small"
+              icon={<Sparkles size={12} />}
+              loading={generatingCode}
+              onClick={handleGenerateNewCode}
+            >
+              Tự sinh mã mới
+            </Button>
+          </div>
+          {suggested && (
+            <Button
+              size="small"
+              type="dashed"
+              className="border-teal-500 text-[#009999]"
+              onClick={() => handleUseSuggestedCode(suggested)}
+            >
+              Dùng mã {suggested}
+            </Button>
+          )}
+        </div>
+      );
+    }
 
     if (field.inputType === "country") {
       return (

@@ -1,9 +1,14 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { Button, Input, Modal, Select, Tag } from "antd";
 import { AlertTriangle, ChevronDown, ChevronUp, Plus, Trash2, Check } from "lucide-react";
 import { showError, showSuccess, showWarning } from "../../../components/commom/Notification";
+import callAPI from "../../../utils/api";
 import { formatFriendlyImportError } from "../../AutoFillImport/autoFillConstants";
-import { resolveSystemImportRef } from "../systemImportConfig";
+import {
+  fetchSystemImportBatchDetail,
+  parseJsonObject,
+  resolveSystemImportRef,
+} from "../systemImportConfig";
 
 const OPTIONAL_REF_META = [
   { field: "maNhanSu", label: "Nhân sự", color: "blue", lookupKey: "staffs" },
@@ -11,24 +16,98 @@ const OPTIONAL_REF_META = [
   { field: "maQuocGia", label: "Quốc gia", color: "purple", lookupKey: "countries" },
 ];
 
-const suggestPartnerCode = (rawName) => {
-  const cleaned = String(rawName || "")
+const normalizeCompareText = (raw) =>
+  String(raw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+const stripLegalPrefix = (rawName) =>
+  String(rawName || "")
+    .normalize("NFC")
+    .replace(
+      /^(?:tổng\s+công\s+ty|tập\s+đoàn|công\s+ty\s+cổ\s+phần|công\s+ty\s+cp|ctcp|công\s+ty\s+luật\s+tnhh|công\s+ty\s+luật|công\s+ty\s+tnhh\s+mtv|công\s+ty\s+tnhh|cty\s+tnhh|văn\s+phòng\s+luật\s+sư|công\s+ty|ms\.?|mr\.?|mrs\.?|dr\.?)\s+/i,
+      ""
+    )
+    .trim();
+
+const getCodePrefix = (rawName) => {
+  const short = stripLegalPrefix(rawName);
+  const firstChar = short
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/đ/gi, "D")
-    .toUpperCase()
-    .replace(/[^A-Z0-9\s]/g, " ")
-    .trim();
-  const words = cleaned.split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "";
-  if (words.length === 1) return words[0].slice(0, 12);
-  const acronym = words.map((w) => w[0]).join("").slice(0, 8);
-  return acronym.length >= 2 ? acronym : cleaned.replace(/\s+/g, "").slice(0, 12);
+    .charAt(0)
+    .toUpperCase();
+  return /^[A-Z]$/.test(firstChar) ? firstChar : "D";
+};
+
+const getNextPartnerSequence = (prefix, existingPartners = []) => {
+  const pattern = new RegExp(`^${prefix}(\\d{5})$`);
+  const existingSet = new Set();
+  let maxNum = 0;
+
+  for (const p of existingPartners) {
+    const code = String(p?.value || p?.maDoiTac || "").trim().toUpperCase();
+    if (!code) continue;
+    existingSet.add(code);
+    if (code.startsWith("IPAC")) continue;
+    const match = code.match(pattern);
+    if (match) {
+      const n = Number.parseInt(match[1], 10);
+      if (Number.isFinite(n) && n > maxNum) maxNum = n;
+    }
+  }
+
+  return { nextNum: maxNum + 1, existingSet };
+};
+
+const formatSequenceCode = (prefix, startNum, existingSet) => {
+  let num = Math.max(1, startNum);
+  let candidate = `${prefix}${String(num).padStart(5, "0")}`;
+  while (existingSet.has(candidate)) {
+    num += 1;
+    candidate = `${prefix}${String(num).padStart(5, "0")}`;
+  }
+  return candidate;
+};
+
+const findMatchingCustomerCode = (rawPartnerName, customers = [], existingPartnerCodes = new Set()) => {
+  const targetNorm = normalizeCompareText(rawPartnerName);
+  if (!targetNorm) return "";
+  const targetStripped = normalizeCompareText(stripLegalPrefix(rawPartnerName));
+
+  let best = null;
+  for (const c of customers) {
+    const code = String(c?.maKhachHang || "").trim().toUpperCase();
+    if (!/^[A-Z]\d{5}$/.test(code) || existingPartnerCodes.has(code)) continue;
+    const nameNorm = normalizeCompareText(c?.tenKhachHang);
+    if (!nameNorm) continue;
+    const nameStripped = normalizeCompareText(stripLegalPrefix(c?.tenKhachHang));
+
+    if (nameNorm === targetNorm) {
+      return code;
+    }
+    if (
+      targetStripped &&
+      nameStripped &&
+      (nameStripped === targetStripped ||
+        nameStripped.startsWith(`${targetStripped} `) ||
+        nameNorm.startsWith(`${targetNorm} `))
+    ) {
+      if (!best) best = code;
+    }
+  }
+  return best || "";
 };
 
 function SystemImportMissingRefsPanel({
   batchId,
   summary,
+  items = [],
   lookups,
   locked,
   onResolved,
@@ -47,6 +126,9 @@ function SystemImportMissingRefsPanel({
     email: "",
   });
   const [creatingPartner, setCreatingPartner] = useState(false);
+  const countryManuallyChangedRef = useRef(false);
+  const codeManuallyChangedRef = useRef(false);
+  const activeCreateRawRef = useRef(null);
 
   const unresolved = summary?.unresolvedRefsSummary || null;
   const partnerMissing = useMemo(
@@ -135,18 +217,137 @@ function SystemImportMissingRefsPanel({
     }
   };
 
+  const resolveValidCountryCode = (code) => {
+    const clean = String(code || "").trim();
+    if (!clean) return "";
+    const countries = lookups?.countries || [];
+    const exact = countries.find(
+      (c) => String(c.value || "").toLowerCase() === clean.toLowerCase()
+    );
+    return exact ? exact.value : "";
+  };
+
+  const findMostCommonCountryFromItems = (entry, sourceItems = []) => {
+    const rawKey = String(entry?.rawValue || "").trim().toLowerCase();
+    const sampleSet = new Set(
+      (Array.isArray(entry?.sampleCodes) ? entry.sampleCodes : []).map((c) =>
+        String(c || "").trim().toUpperCase()
+      )
+    );
+    const counts = new Map();
+
+    for (const it of sourceItems) {
+      const diff = parseJsonObject(it?.diffJson) || {};
+      const refRaw = String(diff?.unresolvedRefs?.maDoiTac?.raw || "").trim().toLowerCase();
+      const targetCode = String(it?.targetEntityCode || "").trim().toUpperCase();
+      if ((rawKey && refRaw === rawKey) || (targetCode && sampleSet.has(targetCode))) {
+        const payload = parseJsonObject(it?.normalizedPayloadJson) || {};
+        const validCode = resolveValidCountryCode(payload.maQuocGia);
+        if (validCode) {
+          counts.set(validCode, (counts.get(validCode) || 0) + 1);
+        }
+      }
+    }
+
+    let bestCode = "";
+    let bestCount = 0;
+    for (const [code, cnt] of counts.entries()) {
+      if (cnt > bestCount) {
+        bestCode = code;
+        bestCount = cnt;
+      }
+    }
+    return bestCode;
+  };
+
   const openCreatePartnerModal = (entry) => {
-    const defaultCountry = (lookups?.countries || []).some((c) => c.value === "VN")
-      ? "VN"
-      : lookups?.countries?.[0]?.value || "";
+    const defaultCountry = resolveValidCountryCode("VN") || lookups?.countries?.[0]?.value || "";
+    const suggestedFromEntry = resolveValidCountryCode(entry?.suggestedMaQuocGia);
+    const suggestedFromItems = suggestedFromEntry
+      ? ""
+      : findMostCommonCountryFromItems(entry, items);
+    const initialCountry = suggestedFromEntry || suggestedFromItems || defaultCountry;
+
+    const existingPartners = lookups?.partners || [];
+    const prefix = getCodePrefix(entry.rawValue);
+    const { nextNum: partnerNextNum, existingSet: partnerCodeSet } = getNextPartnerSequence(
+      prefix,
+      existingPartners
+    );
+    const initialCode = formatSequenceCode(prefix, partnerNextNum, partnerCodeSet);
+    const targetRaw = entry.rawValue;
+
+    countryManuallyChangedRef.current = false;
+    codeManuallyChangedRef.current = false;
+    activeCreateRawRef.current = targetRaw;
     setCreateModalItem(entry);
     setNewPartner({
-      maDoiTac: suggestPartnerCode(entry.rawValue),
-      tenDoiTac: entry.rawValue || "",
-      maQuocGia: defaultCountry,
+      maDoiTac: initialCode,
+      tenDoiTac: targetRaw || "",
+      maQuocGia: initialCountry,
       nguoiLienHe: "",
       email: "",
     });
+
+    // Ưu tiên khớp lại mã KH cùng tên trên hệ thống; nếu không có thì xin số tiếp theo từ BE
+    const shortNameForGen = stripLegalPrefix(targetRaw) || targetRaw;
+    Promise.allSettled([
+      callAPI({
+        method: "post",
+        endpoint: "/customers/by-name",
+        data: { searchText: targetRaw },
+      }),
+      callAPI({
+        method: "post",
+        endpoint: "/customer/generate-code-customer",
+        data: { tenVietTatKH: shortNameForGen },
+      }),
+    ]).then(([custRes, genRes]) => {
+      if (activeCreateRawRef.current !== targetRaw || codeManuallyChangedRef.current) return;
+
+      const customerList =
+        custRes.status === "fulfilled" && Array.isArray(custRes.value) ? custRes.value : [];
+      const matchedCustomerCode = findMatchingCustomerCode(
+        targetRaw,
+        customerList,
+        partnerCodeSet
+      );
+      if (matchedCustomerCode) {
+        setNewPartner((prev) => ({ ...prev, maDoiTac: matchedCustomerCode }));
+        return;
+      }
+
+      if (genRes.status === "fulfilled") {
+        const genCode = String(genRes.value?.maKhachHang || "").trim().toUpperCase();
+        const genMatch = genCode.match(new RegExp(`^${prefix}(\\d{5})$`));
+        if (genMatch) {
+          const genNum = Number.parseInt(genMatch[1], 10);
+          const nextBest = Math.max(partnerNextNum, Number.isFinite(genNum) ? genNum : 1);
+          const finalCode = formatSequenceCode(prefix, nextBest, partnerCodeSet);
+          setNewPartner((prev) => ({ ...prev, maDoiTac: finalCode }));
+        }
+      }
+    });
+
+    // Fallback: nếu khách hàng chưa nằm trên trang hiện tại, tra nhanh theo sampleCode đầu tiên
+    if (!suggestedFromEntry && !suggestedFromItems && entry?.sampleCodes?.[0] && batchId) {
+      fetchSystemImportBatchDetail(batchId, {
+        searchText: entry.sampleCodes[0],
+        pageIndex: 1,
+        pageSize: 5,
+      })
+        .then((res) => {
+          if (activeCreateRawRef.current !== targetRaw || countryManuallyChangedRef.current) return;
+          const fetchedItems = Array.isArray(res?.items) ? res.items : [];
+          const foundCountry = findMostCommonCountryFromItems(entry, fetchedItems);
+          if (foundCountry) {
+            setNewPartner((prev) => ({ ...prev, maQuocGia: foundCountry }));
+          }
+        })
+        .catch(() => {
+          // Giữ nguyên giá trị mặc định nếu tra cứu nhanh thất bại
+        });
+    }
   };
 
   const handleSubmitCreatePartner = async () => {
@@ -174,6 +375,7 @@ function SystemImportMissingRefsPanel({
         },
       });
       showSuccess("Đã tạo nhanh Đối tác", res?.message || `Đã thêm "${maDoiTac}" và khớp lại khách hàng.`);
+      activeCreateRawRef.current = null;
       setCreateModalItem(null);
       await onPartnerCreated?.();
       await onResolved?.();
@@ -360,7 +562,11 @@ function SystemImportMissingRefsPanel({
       <Modal
         open={Boolean(createModalItem)}
         title="Tạo nhanh Đối tác mới"
-        onCancel={() => !creatingPartner && setCreateModalItem(null)}
+        onCancel={() => {
+          if (creatingPartner) return;
+          activeCreateRawRef.current = null;
+          setCreateModalItem(null);
+        }}
         onOk={handleSubmitCreatePartner}
         confirmLoading={creatingPartner}
         okText="Tạo & khớp lại"
@@ -374,9 +580,12 @@ function SystemImportMissingRefsPanel({
               Mã đối tác <span className="text-red-500">*</span>
             </label>
             <Input
-              placeholder="VD: CARRYIP"
+              placeholder="VD: C00055"
               value={newPartner.maDoiTac}
-              onChange={(e) => setNewPartner((p) => ({ ...p, maDoiTac: e.target.value }))}
+              onChange={(e) => {
+                codeManuallyChangedRef.current = true;
+                setNewPartner((p) => ({ ...p, maDoiTac: e.target.value }));
+              }}
             />
           </div>
           <div>
@@ -398,7 +607,10 @@ function SystemImportMissingRefsPanel({
               className="w-full"
               placeholder="Chọn quốc gia"
               value={newPartner.maQuocGia || undefined}
-              onChange={(val) => setNewPartner((p) => ({ ...p, maQuocGia: val || "" }))}
+              onChange={(val) => {
+                countryManuallyChangedRef.current = true;
+                setNewPartner((p) => ({ ...p, maQuocGia: val || "" }));
+              }}
               options={lookups?.countries || []}
             />
           </div>

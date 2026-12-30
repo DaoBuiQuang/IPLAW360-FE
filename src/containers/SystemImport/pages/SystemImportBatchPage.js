@@ -55,6 +55,14 @@ const FILTER_TABS = [
   { key: "MATCH_UNCHANGED", label: "Không đổi" },
 ];
 
+const formatCountryOptionLabel = (c) => {
+  const name = String(c?.tenQuocGia || "").trim();
+  const code = String(c?.maQuocGia || "").trim();
+  if (!name) return code;
+  if (!code || name.toLowerCase().includes(`(${code.toLowerCase()})`)) return name;
+  return `${name} (${code})`;
+};
+
 function SystemImportBatchPage() {
   const { batchId, stage } = useParams();
   const navigate = useNavigate();
@@ -126,7 +134,7 @@ function SystemImportBatchPage() {
         setLookups({
           countries: (Array.isArray(countriesRes) ? countriesRes : []).map((c) => ({
             value: c.maQuocGia,
-            label: `${c.tenQuocGia} (${c.maQuocGia})`,
+            label: formatCountryOptionLabel(c),
           })),
           partners: (Array.isArray(partnersRes) ? partnersRes : []).map((p) => ({
             value: p.maDoiTac,
@@ -147,7 +155,7 @@ function SystemImportBatchPage() {
           ...prev,
           countries: (Array.isArray(countriesRes) ? countriesRes : []).map((c) => ({
             value: c.maQuocGia,
-            label: `${c.tenQuocGia} (${c.maQuocGia})`,
+            label: formatCountryOptionLabel(c),
           })),
         }));
       }
@@ -276,6 +284,26 @@ function SystemImportBatchPage() {
       await loadDetail();
     } catch (err) {
       showError("Không đổi được hướng xử lý", formatFriendlyImportError(err));
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleApplySuggestedCode = async (item, suggestedCode) => {
+    if (locked || !suggestedCode) return;
+    const payload = parseJsonObject(item.normalizedPayloadJson) || {};
+    setActionBusy(true);
+    try {
+      await reviewSystemImportItem(item.id, {
+        normalizedPayloadJson: { ...payload, [meta.codeField]: suggestedCode },
+        hanhDongDuKien: "TAO_MOI",
+        selectedForApply: true,
+        targetEntityId: null,
+      });
+      showSuccess("Đã đổi mã gợi ý", `Dòng ${item.dongSo || ""} → ${suggestedCode}`);
+      await loadDetail();
+    } catch (err) {
+      showError("Không đổi được mã gợi ý", formatFriendlyImportError(err));
     } finally {
       setActionBusy(false);
     }
@@ -513,6 +541,7 @@ function SystemImportBatchPage() {
           <SystemImportMissingRefsPanel
             batchId={batch.id}
             summary={summary}
+            items={items}
             lookups={lookups}
             locked={locked}
             onResolved={loadDetail}
@@ -650,6 +679,8 @@ function SystemImportBatchPage() {
                     items.map((item) => {
                       const payload = parseJsonObject(item.normalizedPayloadJson) || {};
                       const diff = parseJsonObject(item.diffJson) || {};
+                      const snapshot = parseJsonObject(item.currentDbSnapshotJson) || {};
+                      const suggestedNewCode = snapshot?.suggestedNewCode || "";
                       const fillCount = Array.isArray(diff.fillEmptyFields) ? diff.fillEmptyFields.length : 0;
                       const diffCount = Array.isArray(diff.valueDiffFields) ? diff.valueDiffFields.length : 0;
                       const disabledRow = locked || item.trangThaiDoiSoat === "DA_AP_DUNG" || actionBusy;
@@ -715,6 +746,16 @@ function SystemImportBatchPage() {
                             )}
                             {item.luuYTraSoat && (
                               <div className="text-amber-700 break-words">{item.luuYTraSoat}</div>
+                            )}
+                            {!disabledRow && item.matchStatus === "MATCH_CONFLICT" && suggestedNewCode && (
+                              <Button
+                                size="small"
+                                type="dashed"
+                                className="border-teal-500 text-[#009999] mt-1"
+                                onClick={() => handleApplySuggestedCode(item, suggestedNewCode)}
+                              >
+                                Dùng mã {suggestedNewCode}
+                              </Button>
                             )}
                           </td>
                           <td className="p-2 text-center">
